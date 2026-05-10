@@ -413,6 +413,6 @@ A completion report for plugin eval must include:
 - scenario families executed
 - findings by severity before and after fixes
 - remaining accepted exceptions, if any
-- `plan.md` updates
+- durable decision record updates
 - subagent usage status
 - 코드 탐색 MCP usage status or skip reason
