@@ -503,7 +503,17 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if raw["status"] == "pass" else 1
         if args.command == "render-report":
             report = render_report(paths.output_dir)
-            print(json.dumps({"status": "pass", "report": report["source_raw_path"]}, ensure_ascii=False))
+            print(
+                json.dumps(
+                    {
+                        "status": "pass",
+                        "report": (paths.output_dir / "report" / "report.json").as_posix(),
+                        "report_html": (paths.output_dir / "report" / "report.html").as_posix(),
+                        "source_raw": report["source_raw_path"],
+                    },
+                    ensure_ascii=False,
+                )
+            )
             return 0
         if args.command == "validate-run":
             result = validate_run(paths.output_dir)
