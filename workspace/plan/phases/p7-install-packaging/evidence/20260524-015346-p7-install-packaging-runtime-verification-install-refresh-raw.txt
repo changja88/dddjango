@@ -1,0 +1,2 @@
+Added plugin `dddjango` from marketplace `dddjango-local`.
+Installed plugin root: /Users/me/.codex/plugins/cache/dddjango-local/dddjango/0.1.10
