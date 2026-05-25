@@ -1,5 +1,0 @@
-Marketplace `dddjango-local`
-/Users/me/Desktop/dddjango/.agents/plugins/marketplace.json
-
-PLUGIN                   STATUS              VERSION  PATH
-dddjango@dddjango-local  installed, enabled  0.1.10   /Users/me/Desktop/dddjango/dddjango
