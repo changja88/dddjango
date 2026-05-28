@@ -1,5 +1,0 @@
-MARKETPLACE             ROOT
-openai-primary-runtime  /Users/me/.cache/codex-runtimes/codex-primary-runtime/plugins/openai-primary-runtime
-openai-bundled          /Users/me/.codex/.tmp/bundled-marketplaces/openai-bundled
-openai-curated          /Users/me/.codex/.tmp/plugins
-dddjango-local          /Users/me/Desktop/dddjango

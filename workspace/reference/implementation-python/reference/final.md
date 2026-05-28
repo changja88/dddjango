@@ -12,7 +12,7 @@
 | P1 classification | sufficient |
 
 > Python에서만 적용되는 관례, 패턴, 기법을 정리한 문서.
-> 클린코드 범용 원칙(네이밍, 함수 설계, SOLID 등)은 `workspace/reference/implementation-cleancode/reference/final.md`에서 다룬다.
+> 클린코드 범용 원칙(네이밍, 함수 설계, SOLID 등)은 `workspace/reference/discipline-cleancode/reference/final.md`에서 다룬다.
 > Python 3.10+ 이후 도입된 기능을 적극 채택하며, 최신 패턴을 기본으로 제시한다.
 
 ---
@@ -2143,7 +2143,19 @@ def to_str(bytes_or_str):
 
 루프 뒤 else 블록은 루프가 완료되면 실행된다. 직관에 반하므로 사용하지 마라.
 
-### 19.6 밑줄 관례 [슬기로운 파이썬 트릭]
+### 19.6 명명 규칙 [PEP 8] [슬기로운 파이썬 트릭]
+
+| 대상 | 스타일 | 예시 |
+|------|--------|------|
+| 모듈 | snake_case | `my_module.py` |
+| 패키지 | lowercase | `mypackage` |
+| 클래스 | PascalCase | `MyClass` |
+| 예외 | PascalCase + Error 접미사 | `ValueError` |
+| 함수/메서드 | snake_case | `calculate_total()` |
+| 변수 | snake_case | `user_count` |
+| 상수 | UPPER_SNAKE_CASE | `MAX_RETRY_COUNT` |
+
+밑줄 관례:
 
 | 패턴 | 의미 |
 |------|------|
@@ -2157,7 +2169,7 @@ def to_str(bytes_or_str):
 
 ## 20. 디자인 패턴 (Python 고유 구현)
 
-범용 디자인 패턴의 개념은 `workspace/reference/implementation-cleancode/reference/final.md`를 참조한다.
+범용 디자인 패턴의 개념은 `workspace/reference/discipline-cleancode/reference/final.md`를 참조한다.
 
 ### 20.1 `__init_subclass__` 레지스트리 패턴
 
@@ -2224,7 +2236,7 @@ config = Config.from_env()
 
 ## 21. Repository / Unit of Work
 
-Repository/Unit of Work 등 아키텍처 패턴은 향후 `workspace/reference/architecture-implementation-patterns/reference/final.md` source reference로 분리한다. 그 전까지는 `workspace/reference/source-reference-audit/reference/final.md`의 implementation patterns fallback 기준을 따른다.
+Repository, Unit of Work, 핵사고날(포트/어댑터), CQRS, outbox, ACL 등 구조 패턴의 선택 기준은 `architecture-ddd`(§5 아키텍처, §6 구현 패턴)가 소유하고, Django ORM 환경에서의 적용은 `implementation-django`(§16 서비스 레이어)가 담당한다. 이 문서는 그 패턴들을 표현할 때 쓰는 Python 경계 도구(`Protocol`/ABC, 타입 기반 협력)만 다룬다.
 
 ---
 
@@ -2479,6 +2491,7 @@ def find_anagrams(word: str) -> list[str]:
 - 모듈: 첫 줄에 목적, 이후 공개 함수/클래스 목록
 - 클래스: 목적 + 중요 공개 애트리뷰트/메서드
 - 함수: 목적 + Args + Returns + Raises
+- 스크립트: 사용법(usage) 메시지 — 명령행 구문, 환경 변수, 입출력 파일
 - 타입 어노테이션과 중복되면 둘 중 하나만 유지
 
 ---

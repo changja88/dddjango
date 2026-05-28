@@ -61,8 +61,8 @@ Django Ninja skill은 HTTP 요청과 응답을 Django application/service/usecas
 - REST resource, URL, HTTP method, status code, header, content negotiation,
   pagination strategy, versioning, rate limit, idempotency contract는
   `architecture-api`가 결정한다.
-- aggregate, state transition, invariant, policy, usecase boundary는
-  `architecture-ddd`와 `architecture-implementation-patterns`가 결정한다.
+- aggregate, state transition, invariant, policy, usecase boundary, 구조 패턴
+  (repository/UoW/핵사고날/CQRS/outbox/ACL) 선택은 `architecture-ddd`가 결정한다.
 - ORM query, selector, service, transaction, migration, cache, security
   implementation은 `implementation-django`가 담당한다.
 - pytest fixture, factory, mock/test-double, concurrency test mechanics는
@@ -115,6 +115,49 @@ Operation 구현 기준:
 - create operation은 성공 시 `201`과 필요하면 `Location` header 계약을 맞춘다.
 - delete 또는 no-body update는 `204`를 사용하고 body를 반환하지 않는다.
 - async operation에서 ORM을 직접 호출하지 않도록 Django async ORM 제약을 확인한다.
+- 성공뿐 아니라 **가능한 모든 status를 `response={...}`에 선언한다** — 알려진 도메인/검증 오류(404·409·422 등)까지 포함한다. 선언하지 않은 status는 OpenAPI/Swagger에 드러나지 않아 client가 계약으로 알 수 없다.
+- **오류 응답도 ninja schema로 반환한다** — operation 안에서 `return status, ErrorSchema(...)` 튜플로 돌려주면 ninja가 그 status의 schema로 직렬화·문서화한다. 수제 `HttpResponse`/`JsonResponse`로 직접 만들면 response 매핑을 우회해 OpenAPI에 드러나지 않는다(§6.2).
+- **operation을 문서화한다** — `summary`·`description`·`tags`를 decorator 인자로 주어 Swagger UI의 그룹과 설명을 채운다. 외부 client가 읽는 계약 문서다.
+- **반환 타입을 명시한다** — `-> object`처럼 정보 없는 타입을 쓰지 않는다. 직렬화 자체는 `response=`가 결정하지만, 반환 타입 annotation은 사람·mypy를 위한 계약 표현이다(예: `tuple[int, OrderOut | ErrorOut]`).
+
+```python
+from django.http import HttpRequest
+from ninja import Router, Schema
+
+router = Router()
+
+
+class OrderIn(Schema):        # request body
+    product_id: int
+    quantity: int
+
+
+class OrderOut(Schema):       # response body -- public field만 노출
+    id: int
+    status: str
+
+
+class ErrorOut(Schema):       # 오류도 명시적 schema로 계약화 (본문 형식은 §6.2 Problem Details)
+    detail: str
+
+
+# 성공·오류 status를 모두 response에 선언하고(OpenAPI 계약), summary/tags로 문서화한다
+@router.post(
+    "/orders",
+    response={201: OrderOut, 404: ErrorOut, 409: ErrorOut},
+    summary="주문 생성",
+    description="재고가 충분하면 주문을 만들고 201, 부족하면 409로 거절한다.",
+    tags=["orders"],
+)
+def create_order(request: HttpRequest, payload: OrderIn) -> tuple[int, OrderOut | ErrorOut]:
+    try:
+        order = place_order(product_id=payload.product_id, quantity=payload.quantity)  # service 호출
+    except ProductNotFound as exc:
+        return 404, ErrorOut(detail=str(exc))      # 수제 HttpResponse가 아니라 (status, schema) 튜플
+    except InsufficientStock as exc:
+        return 409, ErrorOut(detail=str(exc))
+    return 201, OrderOut(id=order.id, status=order.status)
+```
 
 ---
 
@@ -142,6 +185,18 @@ schema를 분리한다.
 - list/detail/create/update의 field set이 실제로 같은가
 - permission에 따라 field visibility가 달라지는 경우 별도 response mapping이
   필요한가
+
+```python
+from ninja import ModelSchema
+from myapp.models import Article
+
+
+# 노출할 필드를 명시한다 -- 내부/관리/보안 민감 필드는 넣지 않는다
+class ArticleOut(ModelSchema):
+    class Meta:
+        model = Article
+        fields = ["id", "title", "published_at"]
+```
 
 ### 3.3 Resolver와 computed field
 
@@ -194,9 +249,23 @@ Filtering, sorting, search parameter는 public API contract다. Django Ninja
 - 허용 filter와 sort key를 명시한다.
 - user-controlled ORM field name을 그대로 받지 않는다.
 - DB table/model 내부 구조가 public parameter에 새지 않게 한다.
-- reusable read logic, query optimization, N+1 방지는 selector/QuerySet method로
-  위임한다.
+- reusable read logic, query optimization, N+1 방지는 `implementation-django`의
+  selector/QuerySet method로 위임한다.
 - 검색, sparse fieldset, 복합 filter는 `architecture-api`의 계약이 먼저 있어야 한다.
+
+```python
+from typing import Optional
+from ninja import FilterSchema, Query
+
+
+class OrderFilter(FilterSchema):
+    status: Optional[str] = None       # 허용 filter key만 명시한다
+
+
+@router.get("/orders", response=list[OrderOut])
+def list_orders(request, filters: Query[OrderFilter]):
+    return select_orders(filters=filters)   # 실제 query는 selector/QuerySet로 위임
+```
 
 ### 5.2 Pagination
 
@@ -212,6 +281,16 @@ Pagination strategy는 API contract가 결정한다.
 
 Django Ninja의 pagination decorator나 `RouterPaginated` 같은 framework 기능을
 사용할 수 있지만, strategy와 response shape는 프로젝트 계약과 맞아야 한다.
+
+```python
+from ninja.pagination import paginate, PageNumberPagination
+
+
+@router.get("/orders", response=list[OrderOut])
+@paginate(PageNumberPagination)        # page size 상한 등은 NINJA_PAGINATION_* 설정으로
+def list_orders(request):
+    return select_orders()             # paginate가 queryset을 잘라 페이지를 만든다
+```
 
 ---
 
@@ -251,8 +330,40 @@ API error는 legacy compatibility contract가 명시적으로 다른 형식을 �
 - `instance`는 request/problem id 같은 식별자가 있을 때 포함한다.
 - extension field는 문서화되어 있고 client가 무시해도 안전해야 한다.
 
-Django Ninja에서는 `api.exception_handler(...)` 또는 `NinjaAPI` subclass로
-application/domain exception과 validation error를 Problem Details로 변환한다.
+Django Ninja에서 도메인/애플리케이션 예외를 Problem Details로 변환하는 위치는 두 가지이며,
+둘 다 **response schema 매핑을 우회하지 않는 것**이 핵심이다.
+
+- **Operation-local 변환**: 특정 operation에서만 의미 있는 알려진 예외는 그 operation 안에서
+  잡아 `return status, ErrorSchema(...)` 튜플로 돌려준다. 해당 status가 `response={...}`에
+  선언돼 있어야 ninja가 그 schema로 직렬화하고 OpenAPI에 드러난다(§2.2).
+- **중앙 exception_handler**: 여러 operation을 가로지르는 공통 예외나 framework validation
+  error는 `api.exception_handler(...)` 또는 `NinjaAPI` subclass로 한 곳에서 변환한다.
+
+operation 함수 본문에서 수제 `HttpResponse`/`JsonResponse`로 body를 직접 만들면 그 응답은
+`response=` 계약 밖이라 OpenAPI/Swagger에 드러나지 않는다 — client가 계약으로 알 수 없는 오류
+형식이 된다. Problem Details body도 가능한 한 schema로 표현해 문서화 가능하게 둔다.
+
+```python
+from ninja import NinjaAPI
+from django.http import JsonResponse
+
+api = NinjaAPI()
+
+
+# application/domain 예외를 RFC 9457 형식으로 변환한다
+@api.exception_handler(OrderConflict)
+def on_order_conflict(request, exc):
+    return JsonResponse(
+        {
+            "type": "about:blank",
+            "title": "Order conflict",
+            "status": 409,
+            "detail": str(exc),
+        },
+        status=409,
+        content_type="application/problem+json",
+    )
+```
 
 ---
 
@@ -315,6 +426,23 @@ Django Ninja `TestClient`는 Router/API operation을 HTTP adapter 수준에서 �
 - idempotency replay와 conflict
 - DRF-to-Ninja compatibility
 
+```python
+from ninja.testing import TestClient
+
+
+def test_create_order_returns_201():
+    client = TestClient(router)
+    res = client.post("/orders", json={"product_id": 7, "quantity": 2})
+    assert res.status_code == 201
+    assert res.json()["status"] == "created"
+
+
+def test_invalid_quantity_returns_422():
+    client = TestClient(router)
+    res = client.post("/orders", json={"product_id": 7, "quantity": 0})
+    assert res.status_code == 422
+```
+
 ### 9.2 검증 보고 기준
 
 검증 보고에는 실제 실행한 명령이나 검토한 artifact만 쓴다.
@@ -366,8 +494,9 @@ Django Ninja Router/Schema, service validation, exception handler, TestClient �
   `implementation-django-ninja`를 사용한다.
 - pytest fixture, factory, mock/test-double 세부 구현이 주 작업이면
   `implementation-test`를 사용한다.
-- risky domain work가 DDD, DB, API, Django, tests를 함께 건드리면
-  `workflow-dddjango-subagents`를 먼저 사용한다.
+- risky domain work가 DDD, DB, API, Django, tests를 함께 건드리면 각 영역의
+  owning reference(`architecture-ddd`, `architecture-db`, `architecture-api`,
+  `implementation-django`)를 함께 확인한다.
 
 ---
 
