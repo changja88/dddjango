@@ -362,32 +362,21 @@
       "projects": {
         "-Users-me-project": {
           "exists": true,
-          "files": [
-            "MEMORY.md",
-            "dddjango-checker-arg-order.md",
-            "dddjango-checker-interactions.md",
-            "dddjango-registry-debt-line-normalization.md",
-            "rebuild-contract-boundary.md",
-            "rebuild-coordinator-decision-style.md",
-            "rebuild-precommit-mypy-stash-trap.md",
-            "rebuild-slice-registry-gate-cadence.md",
-            "rebuild-usecase-delegation-546-189.md",
-            "rebuild-xreview-recurring-findings.md"
-          ],
-          "n_files": 10,
-          "tree_sha256": "2eb2a4e5fa8bdf55d68c507aa514b3e8c2b213d755a23550d3c87be17b5fdc6b"
+          "files": [],
+          "n_files": 0,
+          "tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         }
       }
     },
     "o5_cleanroom_anchor": {
-      "baseline_commit": "57cb37002372a984ad2536e4c5c582a398065edd",
-      "demonstrated_at": "2026-08-21 (오염 주입 → 리셋 2회 — 해시 동일 재현·미추적 0)",
+      "baseline_commit": "95cbcfe903cacd1160c9938e3123a045f74cdfdb",
+      "demonstrated_at": "2026-08-21 (호출명 개정 후 재실증 — 오염→리셋 재현·미추적 0)",
       "post_reset_ignored": [
         ".venv"
       ],
-      "post_reset_tree_sha256": "11eadfa0568189c4335891d40d47064075d777caa70275dba969be2b780a77d6",
+      "post_reset_tree_sha256": "190b1303a60b3243349df0bf4c1672df522eafec8aa44e0b45d6da312f7d9e44",
       "post_reset_untracked": [],
-      "reset_command": "git -C <타깃> reset --hard 57cb3700 && git -C <타깃> clean -fdx -e .venv  # 주의: rm -rf .dddjango 금지 — juniper 는 .dddjango 일부(V1-era 15파일)가 git 추적이라 rm 은 추적 트리를 깨뜨린다(실증 2026-08-21). clean 이 미추적 런 산출물을 지운다"
+      "reset_command": "git -C <타깃> reset --hard 95cbcfe9 && git -C <타깃> clean -fdx -e .venv  # rm -rf .dddjango 금지(추적분 파괴 — 실증 2026-08-21)"
     },
     "orders": {
       "O-4": {
@@ -412,24 +401,24 @@
           "docs/rebuild/delivery/anchor-preflight.md": "dab7b565928f153a38304e0c09b1cb17b57ef0fa036270539e10022dfae6dfbe",
           "docs/rebuild/delivery/api_shape_pre.json": "e1c4d5681dc0fa4a456a6a892ea868887de637d5b0e5f01dbf9e9c442cd9942f",
           "docs/rebuild/delivery/legacy_debt.txt": "1dc0672d3c4b1fa10b87850d2d1a78b7c1f842f907004562fa23251e9cbb0d15",
-          "docs/rebuild/delivery/request.md": "3ce828f3113eeefdd3808e8234722eb7dac998d89589d1f7c75d99f441e89ba0",
+          "docs/rebuild/delivery/request.md": "c6b47d361f4fef76a2d3f2a10f9d36e6f2199293bf401f7a70b435060d034d77",
           "docs/rebuild/delivery/spec.md": "3a66144a43f38776c93e03159e963c92e8f1d69bcb33c9cfb493c5e789ea9462"
         },
-        "baseline_commit": "57cb37002372a984ad2536e4c5c582a398065edd",
+        "baseline_commit": "95cbcfe903cacd1160c9938e3123a045f74cdfdb",
         "baseline_tests": {
           "green": 6962,
           "red": 20
         },
         "reachable": true,
         "reset_anchor": {
-          "baseline_commit": "57cb37002372a984ad2536e4c5c582a398065edd",
-          "demonstrated_at": "2026-08-21 (오염 주입 → 리셋 2회 — 해시 동일 재현·미추적 0)",
+          "baseline_commit": "95cbcfe903cacd1160c9938e3123a045f74cdfdb",
+          "demonstrated_at": "2026-08-21 (호출명 개정 후 재실증 — 오염→리셋 재현·미추적 0)",
           "post_reset_ignored": [
             ".venv"
           ],
-          "post_reset_tree_sha256": "11eadfa0568189c4335891d40d47064075d777caa70275dba969be2b780a77d6",
+          "post_reset_tree_sha256": "190b1303a60b3243349df0bf4c1672df522eafec8aa44e0b45d6da312f7d9e44",
           "post_reset_untracked": [],
-          "reset_command": "git -C <타깃> reset --hard 57cb3700 && git -C <타깃> clean -fdx -e .venv  # 주의: rm -rf .dddjango 금지 — juniper 는 .dddjango 일부(V1-era 15파일)가 git 추적이라 rm 은 추적 트리를 깨뜨린다(실증 2026-08-21). clean 이 미추적 런 산출물을 지운다"
+          "reset_command": "git -C <타깃> reset --hard 95cbcfe9 && git -C <타깃> clean -fdx -e .venv  # rm -rf .dddjango 금지(추적분 파괴 — 실증 2026-08-21)"
         },
         "stub_induced_red": [
           "collection: application/entitlements/test/e2e/test_entitlement_granted_push_journey_acceptance.py",
@@ -450,7 +439,7 @@
           "application/pairing/test/integration/test_pairing_approval_family_snapshot_acceptance.py::test_replay_after_familyless_approval_uses_creation_time_null_snapshot"
         ],
         "target_repo": "/Users/me/.herdr/worktrees/juniper-server/ab-t2-delivery-anchor",
-        "tracked_tree_sha256": "11eadfa0568189c4335891d40d47064075d777caa70275dba969be2b780a77d6"
+        "tracked_tree_sha256": "190b1303a60b3243349df0bf4c1672df522eafec8aa44e0b45d6da312f7d9e44"
       },
       "O-7": {
         "artifacts": {
@@ -509,7 +498,7 @@
         "orders.O-4.reset_anchor.post_reset_tree_sha256 이 sha256 이 아니다",
         "orders.O-4.reset_anchor.demonstrated_at 비어 있음",
         "orders.O-5.reset_anchor.post_reset_ignored: 리셋 후 잔여 1건 — 클린룸이 아니다 ['.venv']",
-        "initial_memory[-Users-me-project]: 메모리가 **대피되지 않았다**(n_files=10)"
+        "initial_memory[-Users-me-project]: 메모리가 **대피되지 않았다**(n_files=0)"
       ]
     },
     "why": "저장소 밖 재료 — 타깃 저장소·클린룸 앵커·실런 런타임. 측정에는 타깃 접근이 필요하다."
@@ -909,7 +898,7 @@
     "source-codex": "5cfc49b1d64aae26f22af527ef7e38c40cebdea814fab09c20113ec87a1699e4"
   },
   "sealed_commit": "c115b5c945eb53df53651cb34ac50499373c7cc2",
-  "self_sha256": "ee35b1a2d1bdd5f05ecebc81757245f1909c54a32ab9450915bc2a4a5a9715c6",
+  "self_sha256": "594b2e26b2ed86a4926714bde9e4fb5336993d8ebd45b40c4dfba8d8159c48a3",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
