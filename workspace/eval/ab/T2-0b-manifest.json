@@ -336,39 +336,32 @@
   "cache_parity": {
     "claude": {
       "checked": 68,
-      "mismatch": [
-        "dddjango/.claude-plugin/plugin.json",
-        "dddjango/commands/dddjango.md"
-      ],
+      "mismatch": [],
       "missing": [],
-      "root": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.15.1",
-      "status": "drift"
+      "root": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.16.0",
+      "status": "ok"
     },
     "codex": {
       "checked": 33,
-      "mismatch": [
-        "codex-dddjango/.codex-plugin/plugin.json",
-        "codex-dddjango/skills/dddjango/SKILL.md"
-      ],
+      "mismatch": [],
       "missing": [],
-      "root": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.15.1",
-      "status": "drift"
+      "root": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.16.0",
+      "status": "ok"
     }
   },
   "claude_install": {
-    "git_commit_sha": "c115b5c945eb53df53651cb34ac50499373c7cc2",
-    "install_path": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.15.1",
+    "git_commit_sha": "b84a7bfcde66eb6fc174ba4bcc646b3e47cdd1b7",
+    "install_path": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.16.0",
     "key": "dddjango@changja88-dddjango",
     "source": "installed_plugins.json",
-    "version": "2.15.1"
+    "version": "2.16.0"
   },
   "external_annex": {
     "initial_memory": {
       "policy": "런 전 대피(이름 변경)·18런 뒤 복구. 삭제 금지. 런마다 사전 확인.",
       "projects": {
         "-Users-me-project": {
-          "exists": true,
-          "files": [],
+          "exists": false,
           "n_files": 0,
           "tree_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         }
@@ -406,11 +399,11 @@
           "docs/rebuild/delivery/KEEP-LIST.txt": "62b4e08cdecb209f9e40a96292a9f8cfa6c3af0e97690a0347d63fb9bac0155a",
           "docs/rebuild/delivery/anchor-preflight.md": "dab7b565928f153a38304e0c09b1cb17b57ef0fa036270539e10022dfae6dfbe",
           "docs/rebuild/delivery/api_shape_pre.json": "e1c4d5681dc0fa4a456a6a892ea868887de637d5b0e5f01dbf9e9c442cd9942f",
-          "docs/rebuild/delivery/legacy_debt.txt": "1dc0672d3c4b1fa10b87850d2d1a78b7c1f842f907004562fa23251e9cbb0d15",
+          "docs/rebuild/delivery/legacy_debt.txt": "eb39906157c77eda8098c4f82a1d2d224c62fac3f4baf351c5da62569840be19",
           "docs/rebuild/delivery/request.md": "c6b47d361f4fef76a2d3f2a10f9d36e6f2199293bf401f7a70b435060d034d77",
           "docs/rebuild/delivery/spec.md": "3a66144a43f38776c93e03159e963c92e8f1d69bcb33c9cfb493c5e789ea9462"
         },
-        "baseline_commit": "95cbcfe903cacd1160c9938e3123a045f74cdfdb",
+        "baseline_commit": "b6b95d0d4844d2cd20a6558d5395868505a3a732",
         "baseline_tests": {
           "green": 6962,
           "red": 20
@@ -445,7 +438,7 @@
           "application/pairing/test/integration/test_pairing_approval_family_snapshot_acceptance.py::test_replay_after_familyless_approval_uses_creation_time_null_snapshot"
         ],
         "target_repo": "/Users/me/.herdr/worktrees/juniper-server/ab-t2-delivery-anchor",
-        "tracked_tree_sha256": "190b1303a60b3243349df0bf4c1672df522eafec8aa44e0b45d6da312f7d9e44"
+        "tracked_tree_sha256": "9ac7d08ee6f710faed40587994e308e609858ed785936fd1827e6de41ebacad7"
       },
       "O-7": {
         "artifacts": {
@@ -503,8 +496,7 @@
         "orders.O-4.reset_anchor.reset_command 비어 있음",
         "orders.O-4.reset_anchor.post_reset_tree_sha256 이 sha256 이 아니다",
         "orders.O-4.reset_anchor.demonstrated_at 비어 있음",
-        "orders.O-5.reset_anchor.post_reset_ignored: 리셋 후 잔여 1건 — 클린룸이 아니다 ['.venv']",
-        "initial_memory[-Users-me-project]: 메모리가 **대피되지 않았다**(n_files=0)"
+        "orders.O-5.reset_anchor.post_reset_ignored: 리셋 후 잔여 1건 — 클린룸이 아니다 ['.venv']"
       ]
     },
     "why": "저장소 밖 재료 — 타깃 저장소·클린룸 앵커·실런 런타임. 측정에는 타깃 접근이 필요하다."
@@ -758,7 +750,7 @@
     "protocol": {
       "files": {
         "Makefile": "92d05530355e8ebdcbfb9bddcbe2cbd9a75165b42e9e5e140c1678c152acc3f3",
-        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "7987ef55e005073a919266169bf17ab3eaf7051f9fbfc8bc9d5e2f8b362033ff",
+        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "586124fc5a9c49e6c0df6ebb93b8c3d4d5ad14cc90a61f2b4cbf5fb0f9f503e3",
         "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a39ba66e58cb8bde5ad8f84d630b6fd9b04300f7130d4bbc2d149751c2f6c492",
         "workspace/plan/templates/request-template.md": "531bb5c0e9b147d51665981bc3218aa027ddc4170101ea920ecc8a87f7018fe4",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
@@ -773,7 +765,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "ac23b6d0046995807209b38c08b03f10555d6ec419db2fc2b61988163bd7a7f7",
+      "tree_sha256": "eb95895535adafb1def4646541f3351a54106a52f468c30f6ee2f86b328ee0a5",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -897,14 +889,14 @@
   },
   "script_trees": {
     "cache-claude": "5cfc49b1d64aae26f22af527ef7e38c40cebdea814fab09c20113ec87a1699e4",
-    "cache-claude_path": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.15.1/scripts",
+    "cache-claude_path": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.16.0/scripts",
     "cache-codex": "5cfc49b1d64aae26f22af527ef7e38c40cebdea814fab09c20113ec87a1699e4",
-    "cache-codex_path": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.15.1/skills/dddjango/scripts",
+    "cache-codex_path": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.16.0/skills/dddjango/scripts",
     "source-claude": "5cfc49b1d64aae26f22af527ef7e38c40cebdea814fab09c20113ec87a1699e4",
     "source-codex": "5cfc49b1d64aae26f22af527ef7e38c40cebdea814fab09c20113ec87a1699e4"
   },
-  "sealed_commit": "4ba46889c87a22b28ac2fd9ccc5b8b4248569519",
-  "self_sha256": "6df1e067da3f9bb7bcb4055e591c295c07e92aeba6aa654dafda815943708613",
+  "sealed_commit": "b84a7bfcde66eb6fc174ba4bcc646b3e47cdd1b7",
+  "self_sha256": "c1185b740c43736f6be35dfdb95abec675adc753eb808120c4c25fd480cb4622",
   "status": "sealed",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
