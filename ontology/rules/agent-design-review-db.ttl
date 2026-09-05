@@ -387,7 +387,7 @@ djr:R-3363 a djr:Prohibition ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/design-review-db.md/s001> ;
     djr:kind djr:kind-prose ;
     djr:order 3 ;
-    djr:text "tools: Read, Grep, Glob\n"@ko .
+    djr:text "tools: Read, Grep, Glob, ToolSearch, mcp__codesearch__initial_instructions, mcp__codesearch__list_memories, mcp__codesearch__read_memory, mcp__codesearch__get_symbols_overview, mcp__codesearch__find_symbol, mcp__codesearch__find_referencing_symbols, mcp__codesearch__find_declaration, mcp__codesearch__find_implementations, mcp__codesearch__get_diagnostics_for_file\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/design-review-db.md/s001/b4> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/design-review-db.md/s001> ;
