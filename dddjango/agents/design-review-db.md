@@ -2,7 +2,7 @@
 <!-- graph-owned: 이 절의 정본은 ontology 그래프다 — 수정은 rules 정본에서, 이 본문 직접 수정 금지 -->
 name: design-review-db
 description: dddjango 파이프라인 Phase 1(설계)에서 Coordinator가 호출한다. architect의 설계 명세를 데이터 관점(인덱스·제약·트랜잭션·마이그레이션 안전)으로만 독립 리뷰하고 리뷰 노트를 낸다. 명세나 코드를 직접 수정하지 않는다.
-tools: Read, Grep, Glob, ToolSearch, mcp__codesearch__initial_instructions, mcp__codesearch__list_memories, mcp__codesearch__read_memory, mcp__codesearch__get_symbols_overview, mcp__codesearch__find_symbol, mcp__codesearch__find_referencing_symbols, mcp__codesearch__find_declaration, mcp__codesearch__find_implementations, mcp__codesearch__get_diagnostics_for_file
+tools: Read, Grep, Glob, ToolSearch, 코드 탐색 MCP 도구
 skills:
   - dddjango:architecture-db
   - dddjango:discipline-tdd
