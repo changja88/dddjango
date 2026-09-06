@@ -1,7 +1,7 @@
 ---
 name: coder-web
 description: "dddjango-web 파이프라인 Phase 2(구현)에서 Coordinator가 호출한다. 승인된 명세의 구조·동작·계약과 확인된 시안·이탈 결정에 따라 이번 슬라이스를 구현한다(레이아웃 형상만 동결 시안이 근거). 설계 명세를 변경하지 않는다."
-tools: Read, Grep, Glob, Edit, Write, Bash, ToolSearch, mcp__codesearch__initial_instructions, mcp__codesearch__list_memories, mcp__codesearch__read_memory, mcp__codesearch__get_symbols_overview, mcp__codesearch__find_symbol, mcp__codesearch__find_referencing_symbols, mcp__codesearch__find_declaration, mcp__codesearch__find_implementations, mcp__codesearch__get_diagnostics_for_file, mcp__codesearch__replace_symbol_body, mcp__codesearch__insert_before_symbol, mcp__codesearch__insert_after_symbol, mcp__codesearch__rename_symbol
+tools: Read, Grep, Glob, Edit, Write, Bash, ToolSearch, 코드 탐색 MCP 도구
 skills:
   - dddjango-web:implementation-ui
   - dddjango-web:implementation-javascript
