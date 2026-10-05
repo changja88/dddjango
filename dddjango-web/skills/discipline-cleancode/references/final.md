@@ -1,21 +1,7 @@
-# 범용 클린 코드 원칙 종합 가이드
+# 범용 클린 코드 원칙 종합 가이드 (Python·Django)
 
-
-> 이 문서는 다음 자료들의 핵심 원칙을 언어 비종속적으로 종합한 것이다.
-> 코드 예시는 Python으로 작성되었으나, 원칙 자체는 모든 프로그래밍 언어에 적용된다.
->
-> **출처 약어:**
-> - **[CC]** Clean Code (로버트 C. 마틴)
-> - **[IP]** 켄트벡의 구현 패턴
-> - **[OO]** 객체지향의 사실과 오해 (조영호)
-> - **[PC]** 파이썬 클린코드 2nd (마리아노 아나야)
-> - **[APoSD]** A Philosophy of Software Design (존 오스터하우트)
-> - **[CodeC]** Code Complete (스티브 맥코넬)
-> - **[PP]** The Pragmatic Programmer (데이빗 토마스, 앤드류 헌트)
-> - **[Ref]** Refactoring (마틴 파울러)
-> - **[WELC]** Working Effectively with Legacy Code (마이클 페더스)
-> - **[Google]** Google Python Style Guide
-> - **[PEP]** PEP 문서 (Python 공식)
+> **출처:** dddjango `discipline-cleancode` final 소스판(2026-06-12 반입) 합성 서지 — [CC] Clean Code(로버트 C. 마틴) · [IP] 켄트 벡의 구현 패턴 · [OO] 객체지향의 사실과 오해(조영호) · [PC] 파이썬 클린코드 2nd(마리아노 아나야) · [APoSD] A Philosophy of Software Design(존 오스터하우트) · [CodeC] Code Complete(스티브 맥코넬) · [PP] The Pragmatic Programmer(토마스·헌트) · [Ref] Refactoring(마틴 파울러) · [WELC] Working Effectively with Legacy Code(마이클 페더스). + 제1 규약 §10-5 · PEP 8(치환 관례).
+> 본문 속 `(규약 §N)`·출처 태그(`[CC]` 등)는 **출처 표기**이며 로드 대상이 아니다 — 규칙 자체는 본문에 자족적으로 서술된다. 로드 가능한 위임은 "스킬명 + §번호(또는 주제)"뿐.
 
 ---
 
@@ -36,9 +22,9 @@
 - §13. 중복 제거와 DRY
 - §14. 협력과 의존성 관리
 - §15. 리팩토링
-- §16. 레거시 코드 다루기 (dddjango-web 단서: 영구 테스트 없음 — 임시 렌더/브라우저 검증·증적 보존)
+- §16. 레거시 코드 다루기 (dddjango-web 단서: 생성 코드엔 행위 검증 테스트 산출[green=pytest web_test]·레거시 특성화 테스트는 비강제 — 안전망은 py_compile·manage.py check 래칫·백스톱·테스트)
 - §17. 설계 철학과 프로세스
-- §18. dddjango-web 코드 규율 — 반복>상속
+- §18. dddjango-web 코드 규율 — 반복>상속 (원본 §18 Python 관용구는 비승계 — implementation-python이 대체)
 - 핵심 요약 체크리스트 (말미 — 전 범주 1줄 요약표)
 
 ---
@@ -302,28 +288,6 @@ for team_index, team in enumerate(teams):
         scores[team_index][player_index] = player.score
 ```
 
-### 2.14 매직 값과 상수 승격 판정 [PP] [Ref]
-
-리터럴을 상수·Enum으로 승격할지는 "문자열이냐"가 아니라 **오타의 실패 모드**와 **철자의 계약성**으로 판정한다. 리터럴 오타는 조용한 항상-False로 잠복하고, 심볼 오타는 `AttributeError`로 즉사한다.
-
-**승격 판정 원리**:
-
-1. 값들의 **닫힌 집합의 원소**이면서 **우리 코드가 그 값으로 분기·판정·필터**하면 **집합 단위 타입**으로 — 1곳째부터. 표시 상태·종류(type code)가 여기다. 낱개 상수 나열(`DUPLICATE_REPLAY = "duplicate_replay"`)이 아니라 집합 하나의 타입으로 — "이 상태가 전부인가"를 한 곳에서 답한다. **과승격 방지**: 분기 없이 저장·중계만 하는 pass-through 값은 강제 대상이 아니고, 상류(API 계약)가 소유한 열린 집합은 분기에 쓰는 값만 멤버로 두되 미지 값 처리 방침(UNKNOWN 폴백 또는 명시 거부)을 함께 정한다. 이름이 type/kind라는 이유만으로 승격하지 않는다.
-2. 닫힌 집합이 아니라도 **같은 지식의 철자를 서로 다른 파일 2곳 이상이 공유**하면 명명 상수로. 우연히 값이 같을 뿐 다른 지식이면 합치지 않는다(나이 상한 150과 층수 상한 150은 별개 — §13.1). 같은 파일 안 반복이 같은 지식이면 §13.1 지식-중복 판정이 우선한다 — 파일 임계는 승격 *강제* 시점일 뿐 DRY를 완화하지 않는다.
-3. 나머지는 리터럴 그대로 둔다.
-
-**리터럴 허용 목록** (승격하지 않는다):
-
-- 사람 대상 서술 — 로그·예외 메시지·이메일 제목(열거가 아니라 문장, 비교 대상 아님)
-- Enum·상수 **정의부 자체**의 우변(리터럴의 유일한 서식지)
-- `Literal[...]`로 타입이 잠긴 인자 자리(`open(path, "r")` — 타입 체커가 오타를 잡는다)
-- 외부 프로토콜이 소유한 문자열(content type·vendor 코드·프로토콜 에러 코드) — 단 분기 조건이 되는 순간 경계(client)에서 내부 타입으로 정규화하고 원시 리터럴이 경계 밖으로 새지 않게 한다
-- 식별자형·구조 문자열(dict 키·kwargs·separator·설정 키·환경변수명)
-
-**짝 규칙(소비 규율)**: 집합 타입이 선언된 값의 비교·분기·필터·대입·기본값은 반드시 그 심볼로 참조한다 — 선언하고 리터럴로 소비하면 위반이다. 비교는 `==`로 한다(`is` 금지 — 문자열 Enum 값은 경계에서 plain str로 흐르므로 `is`는 수화 누락 시 오타 없이도 조용한 False를 만든다). 단 심볼 치환은 판별·승격 규율을 면책하지 않는다: 복합 표시 판정의 소유(view_model 술어·state 승격)는 `architecture-web`이 정한다. 표시 값의 형태는 state 계약(`architecture-web` §3)을 따른다 — 프리미티브+불변 dataclass뿐, 값 객체 승격은 web에 없는 개념이다.
-
-**숫자 부칙**: 비교·계산에 등장하는 의미 있는 숫자는 1회부터 명명 상수(ruff/pylint magic-value-comparison과 대상 동일·더 강한 수위). `0`·`±1`·루프 인덱스·수식의 본질적 구성 숫자(근의 공식의 2·4)는 면제.
-
 ---
 
 ## §3. 함수와 메서드 설계
@@ -542,6 +506,8 @@ class OrderProcessor:
 
 ---
 
+---
+
 ## §4. 주석과 문서화
 
 > **통합 원칙**: 구현 주석(인라인 주석)은 최소화하되, 인터페이스 주석(독스트링, 공개 API 문서)은 적극적으로 작성한다. **[CC] + [APoSD]**
@@ -610,7 +576,7 @@ count += 1  # 재시도 횟수를 추적하여 최대 3회 초과 시 중단하�
 
 ### 4.7 독스트링 작성법
 
-독스트링은 **무엇을** 문서화할지가 원칙이다 — 모듈/클래스/함수/스크립트의 동작·입출력·예외·호출 제약을 설명한다(§4.6). 독스트링·줄 길이 표기 규칙은 `implementation-ui` §3을 따른다 — 공개 함수·클래스는 한 줄 독스트링, 줄 길이는 프로젝트 포매터 관례.
+독스트링은 **무엇을** 문서화할지가 원칙이다 — 모듈/클래스/함수/스크립트의 동작·입출력·예외·호출 제약을 설명한다(§4.6). 구체 양식(`"""` 삼중 큰따옴표, 첫 줄 요약 뒤 빈 줄 관례)과 Python 작성 규칙은 PEP 257과 implementation-python §2를 따른다.
 
 ---
 
@@ -624,7 +590,7 @@ count += 1  # 재시도 횟수를 추적하여 최대 3회 초과 시 중단하�
 
 500줄이 넘지 않고 대부분 200줄 정도인 파일로도 커다란 시스템을 구축할 수 있다. **[CC]**
 
-구체적 수치 등 독스트링·줄 길이 표기 규칙은 `implementation-ui` §3을 따른다 — 줄 길이는 프로젝트 포매터 관례다.
+코드/주석의 구체적 줄 길이(line length) 수치는 프로젝트 포매터 관례와 국소 `ruff.toml` 린트 설정으로 강제한다.
 
 ### 5.3 일관성이 핵심이다 [PC]
 
@@ -829,6 +795,8 @@ class RequestRouter:
 
 ---
 
+---
+
 ## §8. 객체 설계 원칙
 
 ### 8.1 행동이 상태를 결정한다 [OO]
@@ -981,17 +949,17 @@ class EventStreamer: ...
 
 #### Django/dddjango-web 경계에서의 책임 분리
 
-웹 프레임워크 코드는 도메인 규칙, 입출력 변환, 저장소 접근, 렌더링, 권한/인증, 트랜잭션 경계가 한 함수나 클래스에 모이기 쉽다. 이때 파일 이름이나 계층 이름보다 **변경 이유**가 우선 판단 기준이다.
+UI 프레임워크 코드는 도메인 규칙, 입출력 변환, 저장소 접근, 렌더링, 권한/인증, 상태 전이가 한 함수나 클래스에 모이기 쉽다. 이때 파일 이름이나 계층 이름보다 **변경 이유**가 우선 판단 기준이다.
 
 | 스멜 | 증상 | 클린 코드 관점의 판단 |
 |------|------|-----------------------|
-| **Fat Model** | Django model이 ORM 매핑, 도메인 상태 전이, 외부 알림, 결제/재고/권한 정책, 조회 포맷까지 모두 처리한다 | 데이터와 불변식을 가까이 두는 것은 좋지만, 외부 I/O나 유스케이스 흐름까지 model에 넣으면 변경 이유가 섞인다. |
-| **Fat View / Fat Router** | view, Django Ninja router, DRF view가 요청 파싱 뒤 권한, 상태 전이, 계산, 저장, 알림, 응답 포맷을 긴 절차로 모두 수행한다 | framework entrypoint는 얇게 유지한다 — web/ 화면 코드에서는 view가 진입점이고, client 호출·표시 상태 조립은 view_model 소관이다. |
-| **Fat Schema / Serializer** | schema나 serializer가 validation을 넘어 주문 상태 변경, 가격 계산, DB 조회, 외부 호출을 수행한다 | 입출력 계약과 도메인 정책이 섞여 테스트와 재사용이 어려워진다. |
-| **Template business logic** | template tag, include, HTMX partial에서 권한/상태/가격 정책을 직접 계산한다 | 렌더링 관심사가 도메인 규칙을 숨기면 변경 누락과 중복이 커진다. |
+| **Fat Model** | model 클래스가 직렬화/저장소 매핑, 도메인 상태 전이, 외부 알림, 결제/재고/권한 정책, 조회 포맷까지 모두 처리한다 | 데이터와 불변식을 가까이 두는 것은 좋지만, 외부 I/O나 유스케이스 흐름까지 model에 넣으면 변경 이유가 섞인다. |
+| **Fat View / Fat VM** | view 함수나 VM이 요청 처리 뒤 권한, 상태 전이, 계산, 저장, 알림, 화면 갱신을 긴 절차로 모두 수행한다 | framework entrypoint는 얇게 유지하고, 의도 있는 application/service 함수나 도메인 객체에 정책을 맡긴다. |
+| **Fat DTO / Mapper** | DTO나 from_json/to_json 매퍼가 validation을 넘어 주문 상태 변경, 가격 계산, DB 조회, 외부 호출을 수행한다 | 입출력 계약과 도메인 정책이 섞여 테스트와 재사용이 어려워진다. |
+| **Template business logic** | 템플릿 태그·필터, include 부품, HTMX 조각에서 권한/상태/가격 정책을 직접 계산한다 | 렌더링 관심사가 도메인 규칙을 숨기면 변경 누락과 중복이 커진다. |
 | **Service dumping ground** | 모든 로직을 `services.py`로 옮겼지만 함수들이 서로 다른 정책과 I/O를 공유 전역처럼 사용한다 | 이름만 service인 얕은 모듈은 책임 분리가 아니다. 유스케이스, 도메인 규칙, 조회, 외부 연동의 변경 이유를 다시 나눠야 한다. |
 
-다만 모든 Django model method가 Fat Model인 것은 아니다. 단일 엔티티의 불변식, 상태 질의, 표현 독립적인 작은 행위는 model이나 값 객체에 두는 편이 더 응집도 높을 수 있다. 반대로 화면 분해·fragment 경계·표시 상태의 소유·승격처럼 설계 결정이 먼저 필요한 문제는 클린 코드 스멜로만 처리하지 않고 `architecture-web`으로 라우팅한다. transaction·aggregate 경계·REST contract 같은 백엔드 설계 문제는 이 플러그인 범위 밖이다 — 필요한 API가 없으면 «/dddjango로 발주»를 안내한다.
+다만 모든 model method가 Fat Model인 것은 아니다. 단일 엔티티의 불변식, 상태 질의, 표현 독립적인 작은 행위는 model이나 값 객체에 두는 편이 더 응집도 높을 수 있다. 반대로 설계 결정이 먼저 필요한 문제는 클린 코드 스멜로만 처리하지 않고 소유 스킬로 라우팅한다 — 애그리거트 경계·판정 소유는 architecture-ddd §4·§5, 서버 계약·Either는 architecture-data §3·§7, 상태·에러 표시는 architecture-state §4.
 
 ### 9.2 개방/폐쇄 원칙 (OCP) [PC] [CC]
 
@@ -1066,6 +1034,8 @@ class JSONEventParser:
 
 ### 9.5 의존성 역전 원칙 (DIP) [PC]
 
+> **dddjango-web 단서**: 아래 DIP 일반론은 원전 이론 보존이다 — dddjango-web은 **DI 없음·직접 생성이 확정**이다(UseCase·Repo·DataSource는 사용처가 직접 생성 — architecture-ddd §10 비채택 표). "구체 클래스 직접 의존"을 나쁜 예로 읽지 말고, 변동 축이 실재할 때의 추상화 경계 사고법으로만 읽는다.
+
 구체적 구현이 아닌 추상화에 의존하라. 세부 사항은 추상화에 의존해야 한다.
 
 ```python
@@ -1085,6 +1055,8 @@ class EventStreamer:
 ```
 
 > "일반적으로 구체적인 구현이 추상 컴포넌트보다 훨씬 더 자주 바뀔 것이다. 이런 이유로 추상화를 사용한다." **[PC]**
+
+---
 
 ---
 
@@ -1459,6 +1431,8 @@ class GraphEditor:
         self._tool.on_mouse_up(x, y)    # 조건문 없음
 ```
 
+> Python 고유 구현 트릭은 implementation-python §2(PEP 8 선별)·§6(Python 문법)을 참조한다.
+
 ---
 
 ## §11. 상태 관리
@@ -1532,6 +1506,8 @@ class Rectangle:
 
 ---
 
+---
+
 ## §12. 오류 처리
 
 > **통합 원칙**: 오류 처리는 두 단계로 접근한다. **1순위**: 오류 조건 자체를 설계에서 제거한다 **[APoSD]**. **2순위**: 설계로 제거할 수 없는 오류는 예외와 계약(DbC)으로 처리한다 **[CC] [PC]**.
@@ -1559,8 +1535,6 @@ class TextBuffer:
 
 ### 12.2 2순위: 오류 코드보다 예외를 사용하라 [CC]
 
-> dddjango-web 경계 단서: «물건이 없다·이미 있다·규칙이 거절한다»는 예외가 아니라 «답»이다 — API 계약이 4xx 응답으로 돌려주는 실패는 client가 계약 오류 표현으로 정규화하고 view_model이 표시 상태로 옮긴다(예외는 client가 raise하고, VM이 잡아 표시 상태로 분기한다 — view로 흘리지 않는다). 이 절의 raise 우선은 그 밖의 일반 오류 처리다.
-
 오류 코드를 반환하면 호출자는 오류 코드를 곧바로 처리해야 하고, 명령/조회 분리 규칙을 위반한다.
 
 ```python
@@ -1578,12 +1552,9 @@ except PageDeletionError as error:
     logger.error(error)
 ```
 
-### 12.3 Try/Catch 분리는 의도와 인지 경계를 따른다 [CC]
+### 12.3 Try/Catch 블록은 분리하라 [CC]
 
-정상 동작과 오류 처리 동작을 분리하면 이해하고 수정하기 쉬워진다. 이는 모든
-`catch`를 별도 함수로 추출하라는 절대 명령이 아니라, 정상 흐름과 오류 흐름의
-의도가 한 눈에 구분되게 하는 인지 경계 원칙이다. `try`에는 처리 대상의 최외곽
-호출만 두고, 실제로 처리할 수 있는 구체 예외만 잡는다(§12.7).
+정상 동작과 오류 처리 동작을 분리하면 이해하고 수정하기 쉬워진다.
 
 ```python
 # --- 좋은 예 ---
@@ -1598,14 +1569,6 @@ def delete_page_and_all_references(page):
     registry.delete_reference(page.name)
     config_keys.delete_key(page.name.make_key())
 ```
-
-web 구조 표준은 오류→표시 매핑의 소유자를 VM으로 정한다 — **VM이** client의
-계약 예외를 잡아 표시 상태(state)로 조립하는 규율은 `architecture-web` §3을 따른다.
-VM 안의 작은 구체 `catch`와 준비된 표시 상태의 직접 반환은 이 분리 원칙의 위반이
-아니며, 분리 원칙을 맞추기 위해서만 mapping helper/factory/handler를 추출하지
-않는다. 단, 이 자격은 광범위 catch를 허용하지 않으며, `try` 범위를 넓히거나
-정상/오류 흐름을 뒤섞는 근거가 되지 않는다. resource cleanup·예외 추상화의
-소유와 규율도 각각 그대로 따른다.
 
 ### 12.4 올바른 추상화 수준에서 예외를 처리하라 [PC]
 
@@ -1655,7 +1618,7 @@ def add_positive_numbers(a: float, b: float) -> float:
 
 ### 12.7 방어적 프로그래밍 [CodeC]
 
-잘못된 입력으로부터 프로그램을 보호하라. "외부"를 어디로 정할지 결정하고, 그 경계에서 데이터를 검증하라. 예외는 구체적으로 잡는다 — 모든 예외를 무차별로 삼키면(bare/광범위 catch) 버그가 가려지므로, 실제로 처리할 수 있는 구체적 예외 유형만 명시한다.
+잘못된 입력으로부터 프로그램을 보호하라. "외부"를 어디로 정할지 결정하고, 그 경계에서 데이터를 검증하라. 예외는 구체적으로 잡는다 — 모든 예외를 무차별로 삼키면(bare `except`/광범위 catch) 버그가 가려지므로, 실제로 처리할 수 있는 구체적 예외 유형만 명시한다.
 
 #### 단언(Assertion) vs 오류 처리
 
@@ -1706,6 +1669,8 @@ def load_user_preferences(path: str) -> dict:
     except (FileNotFoundError, json.JSONDecodeError):
         return DEFAULT_PREFERENCES  # 기본값으로 계속 동작
 ```
+
+> **침묵 폴백과의 경계**: 위 "견고성 우선" 폴백이 합법인 것은 **의도가 명시된 설계 결정**(기본 설정으로 계속 동작)이기 때문이다 — 잡은 예외를 아무 표시 없이 빈 값으로 바꿔 실패 자체를 숨기는 침묵 폴백과 다르다. dddjango-web에서 서버 호출 실패는 폴백이 아니라 Either로 운반한다(실패 쪽을 버리는 코드 금지 — architecture-data §3).
 
 ---
 
@@ -1887,6 +1852,8 @@ class HTMLReportRenderer:
 
 ### 14.6 가역성 (Reversibility) [PP]
 
+> **dddjango-web 단서**: 아래 Repository 인터페이스 예제는 원전 이론 보존이다 — dddjango-web의 Repo는 **구체 클래스 1개(인터페이스 없음)**가 확정이다(architecture-ddd §10 비채택 표·architecture-data §1). DB 교체 가역성은 서버(백엔드) 관심사이고, web의 가역성은 계층 경계(import 매트릭스)가 담보한다.
+
 되돌리기 어려운 결정을 피하라. 추상화를 통해 핵심 결정을 교체 가능하게 만들라.
 
 ```python
@@ -1914,6 +1881,9 @@ class MongoUserRepository:
 
 # DB를 바꿔도 UserRepository를 사용하는 코드는 변경 불필요
 ```
+
+---
+
 
 ---
 
@@ -2266,6 +2236,8 @@ def get_insurance_rate(age: int, gender: str, smoker: bool) -> float:
 
 ## §16. 레거시 코드 다루기
 
+> **dddjango-web 단서**: dddjango-web은 **생성 코드의 외부 관찰 행위를 두드리는 검증 테스트를 산출한다**(coder 필수 산출·green=`pytest web_test`·신규 BC는 백스톱 TG가 강제) — 단 레거시 전체를 감싸는 특성화 테스트·Seam 도입 같은 *대규모 레거시 테스트 인프라*는 비강제다. 이 절의 테스트 전제 장치(Seam·특성화 테스트·Sensing)는 원전(WELC) 이론으로 보존하되, dddjango-web에서 동작 보존의 안전망은 **py_compile·`manage.py check` green 래칫·결정적 백스톱·G2 행위 대조 + 행위 검증 테스트**다. Sprout/Wrap(기존 코드를 최소로 건드리는 변경 기법)은 그대로 유효하며, "기존 코드 수정 불요구" 경계 규칙(discipline-houserules §7)과 한 방향이다.
+
 ### 16.1 레거시 코드의 정의 [WELC]
 
 > **레거시 코드란 테스트가 없는 코드다.**
@@ -2382,20 +2354,18 @@ class Employee:
         ...
 ```
 
-### 16.5 임시 특성화 probe (Characterization Tests) [WELC]
+### 16.5 특성화 테스트 (Characterization Tests) [WELC] — dddjango-web 레거시엔 비적용(생성 코드는 행위 검증 테스트로 대체·레거시 특성화는 원전 보존)
 
-레거시 구현을 이해하기 위해 “올바른 동작”이 아니라 **현재 동작을 포착**하는 임시 probe다. 현재 구현은 계약의 증거일 뿐 오라클이 아니므로, 특성화 결과를 영구 회귀 테스트나 구현 완료 증거로 곧바로 고정하지 않는다.
-
-dddjango-web 단서: 생성 앱에는 영구 테스트 파일을 두지 않는다. 특성화 probe는 일회성 조사 스크립트이며 실행 코드는 폐기한다. 실행 결과·스크린샷·미실행 사유는 산출물 폴더에 남긴다. 검증의 범위와 완료 기준은 implementation-ui §2·discipline-web-houserules §7을 따른다. 현재 동작 관찰은 승인된 시안·명세를 대신하는 오라클이 아니다.
+"올바른 동작"을 검증하는 것이 아니라, **현재 동작을 포착**하는 테스트. 리팩토링 전에 안전망으로 작성한다.
 
 ```python
-# probe_legacy_tax.py — 일회성 조사 스크립트. test_*.py가 아니다.
-# 실행 후 폐기한다 — 저장소에 남기지 않는다.
-from legacy_pricing import legacy_calculate_tax
+def test_legacy_calculate_tax_captures_current_behavior() -> None:
+    # '올바른' 결과가 아닌 '현재' 결과를 기대한다.
+    assert legacy_calculate_tax(1000) == 103.5
+    assert legacy_calculate_tax(0) == 0
+    assert legacy_calculate_tax(-500) == -51.75  # 음수 입력에 대한 현재 동작
 
-print(legacy_calculate_tax(1000))   # 현재 동작: 103.5
-print(legacy_calculate_tax(0))      # 현재 동작: 0
-print(legacy_calculate_tax(-500))   # 현재 동작: -51.75 — 음수 입력도 그대로 계산
+    # 이 테스트가 있으면, 리팩토링 중 동작 변경을 즉시 감지할 수 있다
 ```
 
 ### 16.6 Sensing과 Separation [WELC]
@@ -2411,7 +2381,7 @@ print(legacy_calculate_tax(-500))   # 현재 동작: -51.75 — 음수 입력도
 
 ### 17.1 설계 단계에서 두 번 설계하고, 구현 단계에서 빠르게 다듬어라 [APoSD] [CC] [OO]
 
-> **통합 원칙**: 주요 아키텍처/인터페이스 결정은 최소 두 가지 근본적으로 다른 접근법을 비교한다 **[APoSD]**. 세부 구현은 빠르게 작성한 후 안전망을 유지하며 반복적으로 리팩토링한다 **[CC] [OO]**.
+> **통합 원칙**: 주요 아키텍처/인터페이스 결정은 최소 두 가지 근본적으로 다른 접근법을 비교한다 **[APoSD]**. 세부 구현은 빠르게 작성한 후 테스트를 유지하며 반복적으로 리팩토링한다 **[CC] [OO]**.
 
 **설계 단계 (Design It Twice)** [APoSD]:
 - 모든 주요 설계 결정에 대해 최소 **두 가지 근본적으로 다른 접근법**을 고려하라
@@ -2421,7 +2391,7 @@ print(legacy_calculate_tax(-500))   # 현재 동작: -51.75 — 음수 입력도
 **구현 단계 (빠르게 구현 후 리팩토링)** [CC] [OO]:
 1. 처음에는 길고 복잡해도 좋다
 2. 다듬고 또 다듬는다
-3. 다듬는 와중에도 안전망(py_compile·`manage.py check`·결정적 백스톱)은 항상 green이고, 화면은 육안으로 재확인한다
+3. 다듬는 와중에도 항상 단위 테스트는 통과한다 — dddjango-web 번역: **py_compile·`manage.py check` green 래칫 + 행위 검증 테스트가 그 자리다**(층별 신규 이슈 0 유지·green=`pytest web_test`; 단 레거시 전체를 감싸는 특성화 테스트는 비강제 — §16·테스트 규율은 discipline-test·implementation-test)
 
 > "설계를 간단히 끝내고 최대한 빨리 구현에 돌입하라. 머릿속에 객체의 협력 구조가 번뜩인다면 그대로 코드를 구현하기 시작하라." **[OO]**
 
@@ -2503,16 +2473,18 @@ def calculate_total_with_tax(order_data: dict) -> float:
 
 ---
 
+---
+
 ## §18. dddjango-web 코드 규율 — 반복>상속
 
-> 출처: dddart 제1 규약 §10-5 ①(2026-06-12 확정)의 web 현지화 — dddjango 소스판에 없는 신설 절.
+> 출처: dddart 제1 규약 §10-5 ①(2026-06-12 확정) — dddjango에 없는 dddart 신설 절의 web 이식.
 
 **패턴의 공통화(상속·믹스인)보다 정식 예제의 반복이 우선한다.**
 
-- **base 클래스·공용 헬퍼로 패턴을 추상화하지 않는다**: `BaseView`·`BaseViewModel`·`ErrorHandlingMixin`·공용 렌더 헬퍼 류의 삼총사 계층 패턴 추상화 금지. view의 URL 바인딩-VM 호출-render 흐름, VM의 client 호출-정규화-표시 상태 조립 흐름, fragment 분기 몇 줄, `{% include %}` 호출 — 이런 구조 패턴은 화면마다 같은 모양으로 **반복해서 쓴다**.
-- ***왜*** — 상속·믹스인 공통화는 전 구현(전 화면)을 한 몸으로 묶는 결합 표면이다: base가 바뀌면 전부 바뀌고, 한 화면의 특수 요구가 base에 옵션 매개변수를 증식시킨다. 그리고 이 코드의 작성자는 AI coder다 — 사람의 DRY 본능(타이핑 절약)과 트레이드오프가 다르다. **AI에겐 반복이 더 결정적이다**: 정식 예제를 그대로 찍는 생성이 base 계층의 암묵 동작을 추론하는 생성보다 오류 표면이 좁다.
-- **§13(중복 제거·DRY)과의 경계 — "표시 지식의 중복"과 "표기의 반복"을 가른다**: 같은 표시 지식(표시 상태 조립 규칙·포맷 규칙·부품의 생김새)이 두 곳에 살면 §13대로 모은다 — 단 모이는 곳은 base 클래스가 아니라 **view_model·state**(표시 규칙)와 **design_system**(부품 생김새·토큰)이다. 반면 구조 패턴의 반복(fragment 분기 3줄·include 호출·컨텍스트 조립 1줄)은 지식이 아니라 표기다 — 모으지 않는다.
-- **공용이 전면 금지인 것은 아니다**: `base/base.html`(공통 문서 골격)과 design_system 부품·토큰은 규범이 자리를 정한 정상 거주자다(배치 사실은 `discipline-web-houserules`). 금지는 **삼총사 계층 패턴의 추상화**(view·view_model·state의 base 계층·공용 렌더 헬퍼)이지, 규범이 자리를 정한 공통 골격·부품이 아니다.
+- **base 클래스·공용 헬퍼로 패턴을 추상화하지 않는다**: `BaseVM`·`ErrorHandlingMixin`·`StateMixin` 류의 ViewModel 계층 패턴 추상화 금지. 에러 2채널 처리 몇 줄(architecture-state §4 정식 예제), UseCase 위임 한 줄, Repo의 safe_api_call 감싸기 — 이런 구조 패턴은 생성 위치마다 같은 모양으로 **반복해서 쓴다**.
+- ***왜*** — 상속·믹스인 공통화는 전 구현(전 VM)을 한 몸으로 묶는 결합 표면이다: base가 바뀌면 전부 바뀌고, 한 화면의 특수 요구가 base에 옵션 매개변수를 증식시킨다. 그리고 이 코드의 작성자는 AI coder다 — 사람의 DRY 본능(타이핑 절약)과 트레이드오프가 다르다. **AI에겐 반복이 더 결정적이다**: 정식 예제를 그대로 찍는 생성이 base 계층의 암묵 동작을 추론하는 생성보다 오류 표면이 좁다.
+- **§13(중복 제거·DRY)과의 경계 — "지식의 중복"과 "표기의 반복"을 가른다**: 같은 비즈니스 지식(판정·계산·상태 전이)이 두 곳에 살면 §13대로 모은다 — 단 모이는 곳은 base 클래스가 아니라 **도메인**(애그리거트 메서드·domain_service·specification — architecture-ddd §5 강등 규칙)이다. 반면 구조 패턴의 반복(에러 처리 몇 줄·match 2분기·위임 1줄)은 지식이 아니라 표기다 — 모으지 않는다.
+- **공용 함수가 전면 금지인 것은 아니다**: `safe_api_call` 같은 횡단 기반 함수는 common 입장 판별(discipline-houserules §6)을 통과한 정상 거주자다. 금지는 **계층 패턴의 추상화**(ViewModel·Repo·UseCase의 base 계층)이지, BC 무관 도구 함수가 아니다.
 
 ---
 
@@ -2535,7 +2507,7 @@ def calculate_total_with_tax(order_data: dict) -> float:
 | 객체 | 인터페이스에 맞춰 코딩하라 | [OO] [IP] |
 | 객체 | 묻지 말고 시켜라 (Tell, Don't Ask) | [OO] |
 | SOLID | 단일 책임, 개방/폐쇄, 리스코프 치환 | [PC] [CC] |
-| SOLID | 인터페이스 분리, 의존성 역전 | [PC] |
+| SOLID | 인터페이스 분리, 의존성 역전 (dddjango-web: DIP는 §9.5 단서 — 직접 생성 확정) | [PC] |
 | 설계 | DRY는 지식 단위로 판단 (표기 반복의 경계는 §18) | [PP] |
 | 설계 | 로직과 데이터를 함께 유지 | [IP] |
 | 설계 | 변화율에 따라 분리 | [IP] |
@@ -2548,4 +2520,4 @@ def calculate_total_with_tax(order_data: dict) -> float:
 | 프로세스 | YAGNI: 현재에 집중하라 | [PC] |
 | 프로세스 | 깨진 창문 즉시 수리 | [PP] |
 | 리팩토링 | 코드 스멜 감지 및 기법 적용 | [Ref] |
-| 레거시 | Seam, Sprout, Wrap, 특성화 probe (dddjango-web: §16 단서 — 안전망은 백스톱·육안) | [WELC] |
+| 레거시 | Seam, Sprout, Wrap, 특성화 테스트 (dddjango-web: §16 단서 — 안전망은 래칫·백스톱) | [WELC] |

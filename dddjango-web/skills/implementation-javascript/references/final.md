@@ -1,12 +1,12 @@
 # UI JavaScript 구현 레퍼런스
 
-승인된 화면 요구의 브라우저 UI 동작을 구현·감수할 때 필요한 표기다. dddjango-web의 UI 동작 계약·기능별 배치·host 외부 로드 규칙을 전제로 하며, 이를 변경하는 권한은 포함하지 않는다. 필요한 `## §N.` 절만 읽는다.
+승인된 화면 요구의 브라우저 UI 동작을 구현·감수할 때 필요한 표기다. dddjango-web의 승인된 명세·기능별 배치·root_view의 외부 로드 규칙을 전제로 하며, 이를 변경하는 권한은 포함하지 않는다. 필요한 `## §N.` 절만 읽는다.
 
 ## §1. 책임과 최소 구현
 
 | 기술 | 이 플러그인에서 담당할 것 | JS로 옮기지 않을 것 |
 |---|---|---|
-| Python/Django | 요청 처리, form 검증, VM의 서버 표시 데이터 조립, API 계약 소비 | 업무 권한·가격·저장 결과의 최종 판정 |
+| Python/Django | 요청 처리, 도메인 판정, VM의 State 조립, API 계약 소비 | 업무 권한·가격·저장 결과의 최종 판정 |
 | HTML | 서버가 결정한 데이터의 구조·의미·기본 폼 동작 | JS 문자열로 별도의 서버 화면 템플릿 작성 |
 | HTMX | 사용자 동작에 따른 요청과 서버 HTML 교체 | 같은 업무 요청을 fetch/XHR로 중복 수행 |
 | CSS | 토큰·레이아웃·시각 상태·전환 | JS에 색·간격·애니메이션 시스템 재정의 |
@@ -16,15 +16,21 @@ HTMX는 부분 교체를 할 수 있는 요청·HTML 교체 도구다. 실시간
 
 native `<details>/<summary>`가 요구를 충족하면 그것을 쓴다. JS 기능을 찾기 위해 원래 없던 상호작용을 추가하지 않는다. [MDN details](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details)
 
-한 기능은 사용자에게 보이는 동작 단위다. **한 기능의 JS는 파일 하나**이며 내부 함수 수와는 무관하다. 초기화·이벤트·정리를 함께 둔다. 새 웹 트리가 적용된 환경의 경로는 `web/static/js/<기능>.js`이고 이름은 snake_case다. 경로·벤더·중복 이름 충돌의 판정은 houserules에서 받는다. 이 규칙은 프로젝트 결정이며 일반 JavaScript 언어 규칙이 아니다. 기존 트리가 다르면 이 문서만으로 파일을 옮기지 않는다.
+한 기능은 사용자에게 보이는 동작 단위다. **한 기능의 JS는 파일 하나**이며 내부 함수 수와는 무관하다. 초기화·이벤트·정리를 함께 둔다. 경로는 `web/static/js/<기능>.js`이고 이름은 snake_case다(discipline-houserules §1·§4). 경로·외부 JS 사본 자리·중복 이름 충돌의 판정은 discipline-houserules에서 받는다. 이 규칙은 프로젝트 결정이며 일반 JavaScript 언어 규칙이 아니다. 기존 트리가 다르면 이 문서만으로 파일을 옮기지 않는다.
 
 같은 화면의 다른 기능을 `ui.js`에 합치거나, 한 기능을 init/events/cleanup 파일로 나누지 않는다. 여러 인스턴스는 같은 파일을 공유하되 상태는 해당 root에 귀속한다. 상태 저장·로딩을 위해 새 프레임워크나 전역 레지스트리를 만들 필요는 없다.
 
 ## §2. 로드·DOM 계약·이벤트
 
-페이지 수명 동안 외부 기능 스크립트를 한 번 로드한다. 실제 `{% static %}` 인자와 로드 위치는 승인된 host/template 규칙에서 받는다. fragment에 실행 스크립트를 반복 포함하거나 inline handler·`hx-on`/`js:` 표현식으로 기능 코드를 흩어놓지 않는다.
+페이지 수명 동안 외부 기능 스크립트를 한 번 로드한다. 실행 태그는 그 기능을 쓰는 페이지 템플릿의 `{% block scripts %}`에 `{% static 'web/js/<기능>.js' %}`로 둔다(implementation-django §2·§11). 조각 응답에 실행 스크립트를 반복 포함하거나 inline handler·`hx-on`/`js:` 표현식으로 기능 코드를 흩어놓지 않는다(implementation-htmx §9).
 
-- 기존 classic 정책이면 `defer`와 파일 내부 범위를 쓸 수 있다. 기존 module 정책이면 그 방식을 따른다. module에 defer를 더해도 같은 효과가 추가되는 것은 아니다. `async`는 DOM·의존 스크립트 순서를 보장하는 대체물이 아니다. [WHATWG script](https://html.spec.whatwg.org/multipage/scripting.html#the-script-element)
+```django
+{% block scripts %}
+  <script src="{% static 'web/js/password_visibility.js' %}" defer></script>
+{% endblock scripts %}
+```
+
+- classic 스크립트는 `defer`와 파일 내부 범위를 쓴다. 기존 module 정책이 있으면 그 방식을 따른다. module에 defer를 더해도 같은 효과가 추가되는 것은 아니다. `async`는 DOM·의존 스크립트 순서를 보장하는 대체물이 아니다 — 쓰지 않는다. [WHATWG script](https://html.spec.whatwg.org/multipage/scripting.html#the-script-element)
 - 초기 DOM을 읽는 코드가 늦게 실행될 수도 있으면 `document.readyState`가 `loading`인지에 따라 DOMContentLoaded 대기 또는 즉시 초기화한다. 한 번 등록한 이벤트 위임만으로 충분하면 최초 DOM 스캔도 필요 없다. [MDN DOMContentLoaded](https://developer.mozilla.org/en-US/docs/Web/API/Document/DOMContentLoaded_event)
 - 기능은 명시적 root와 그 안의 역할을 나타내는 `data-*` 표식을 사용한다. CSS 클래스 이름을 동작 계약으로 추정하지 않는다. 반복 UI의 전역 ID 중복, document에서 첫 요소만 찾는 선택을 피한다.
 - 위임에서 `event.target`의 Element 여부를 확인하고 `closest`로 실제 제어 요소를 찾는다. 중첩된 독립 기능을 허용하는 명세라면 가장 가까운 소유 root가 일치하는지도 확인한다.
@@ -76,7 +82,7 @@ native `<details>/<summary>`가 요구를 충족하면 그것을 쓴다. JS 기�
 
 ## §3. HTMX와 UI 수명
 
-설치된 HTMX 버전을 먼저 확인한다. 아래는 2.x 이벤트 계약을 소비한다. 새 버전·확장·다른 swap 방식이 있으면 해당 공식 계약을 확인하며 자동 업그레이드는 하지 않는다. [HTMX events](https://htmx.org/events/)
+설치된 HTMX는 2.0.10 고정 판이다(implementation-htmx §1 — 기존 설치를 소비하는 프로젝트는 그 판을 먼저 확인한다). 아래는 2.x 이벤트 계약을 소비한다. 다른 swap 방식이 있으면 해당 공식 계약을 확인하며 자동 업그레이드는 하지 않는다. [HTMX events](https://htmx.org/events/)
 
 | 상황 | 필요한 처리 |
 |---|---|
@@ -94,7 +100,7 @@ native `<details>/<summary>`가 요구를 충족하면 그것을 쓴다. JS 기�
 - 정리 대상이 root 자신 또는 root를 포함한 제거 영역이면 그 root의 자원을 해제한다.
 - 정리 대상이 살아 있는 root 안의 자식이면 **그 자식이 해당 자원의 실제 종속 노드인지** 확인한다. 독립 안내문·장식 노드의 삭제만으로 부모 기능의 선택 상태를 지우지 않는다. `detail.elt.closest(rootSelector)` 결과만으로 부모 전체를 정리하지 않는다.
 - root는 유지되고 input·제어·출력 등 기능의 자식이 교체되는 계약이라면, 제거되는 참조를 무효화하고 새 노드를 다시 연결하거나 동작 시 현재 노드를 조회한다. “root 초기화 완료”만 보고 오래된 자식 참조를 계속 사용하지 않는다.
-- pre-swap에서 페이지 전체를 무조건 정리하지 않는다. `hx-preserve`처럼 살아남거나 이동하는 요소가 있는 화면은 그 상태 보존을 실제 swap에서 확인한다. 히스토리 기능이 있는 화면은 저장된 DOM과 JS 인스턴스가 같은 수명을 가진다고 가정하지 않는다. [HTMX preserve](https://htmx.org/attributes/hx-preserve/), [HTMX history](https://htmx.org/docs/#history)
+- pre-swap에서 페이지 전체를 무조건 정리하지 않는다. 살아남거나 이동하는 요소가 있는 화면은 그 상태 보존을 실제 swap에서 확인한다. 히스토리 기능이 있는 화면은 저장된 DOM과 JS 인스턴스가 같은 수명을 가진다고 가정하지 않는다. [HTMX history](https://htmx.org/docs/#history)
 
 HTMX 바깥의 DOM 제거 경로가 승인된 기능에 있다면 그 제거 코드도 소유 자원 정리를 호출해야 한다. 단지 가능성이 있다는 이유로 document 전체 MutationObserver를 추가하지 않는다.
 
@@ -123,7 +129,7 @@ Promise 뒤에 UI를 갱신하는 코드는 두 가지를 확인한다.
 
 문자열은 `textContent`나 폼 요소의 `value`로 넣는다. 사용자 문자열·파일명·API 메시지를 `innerHTML`로 해석하지 않는다. 승인된 서버 HTML 교체는 HTMX 계약이 담당한다. [MDN textContent](https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent)
 
-서버에서 전달한 구조화 값이 필요하면 implementation-ui의 허용된 전달 방식과 템플릿 escaping을 소비한다. Django `json_script`는 비실행 JSON 데이터이며 `textContent`를 JSON.parse하여 읽는다. 이를 실행 JS 허용과 혼동하지 않는다. 수동 JSON 문자열 조립, 템플릿 값을 실행 소스에 끼워 넣기, eval은 데이터 전달 방식이 아니다. 단일 값은 정상 escape된 quoted data 속성으로 충분할 수 있다. [Django json_script](https://docs.djangoproject.com/en/5.2/ref/templates/builtins/#json-script)
+서버에서 전달한 구조화 값이 필요하면 템플릿의 자동 이스케이프(implementation-django §6)를 지난 값만 소비한다. Django `json_script`는 비실행 JSON 데이터이며 `textContent`를 JSON.parse하여 읽는다. 이를 실행 JS 허용과 혼동하지 않는다. 수동 JSON 문자열 조립, 템플릿 값을 실행 소스에 끼워 넣기, eval은 데이터 전달 방식이 아니다. 단일 값은 정상 escape된 quoted `data-*` 속성으로 충분할 수 있다. 값은 State가 준 것이다 — 템플릿이 계산해 넣지 않는다. [Django json_script](https://docs.djangoproject.com/en/5.2/ref/templates/builtins/#json-script)
 
 클라이언트 표시 검사는 사용자 편의를 위한 것이다. HTML 조작이나 JS 생략으로 우회해도 서버의 입력 검증·인증·인가가 유지되어야 한다. 이 스킬의 UI 요구를 계기로 토큰·세션·업무 상태를 localStorage에 옮기거나 별도 API 호출 계층을 만들지 않는다.
 
@@ -133,11 +139,11 @@ Promise 뒤에 UI를 갱신하는 코드는 두 가지를 확인한다.
 
 disclosure에는 펼침 상태와 제어 대상 관계를, dialog에는 초점 진입·Tab 이동·Escape·종료 뒤 복귀를 해당 패턴에 맞춘다. 모든 제어에 dialog의 키보드 규칙을 적용하지 않는다. native 요소가 제공하는 처리를 중복 구현하지 않는다. 원래 초점 대상이 제거됐다면 명세의 다음 동작에 맞는 살아 있는 대상으로 이동한다. [W3C disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/), [W3C modal dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)
 
-복사·선택 같은 상태 안내는 필요한 경우 템플릿의 status/live 영역을 사용하되, 시안에 없는 토스트·모션·모달을 새로 만들지 않는다. 시각 값과 전환은 CSS가 소유한다. 기존 motion 러너의 판형이나 data-motion 계약을 이 스킬로 바꾸지 않는다.
+복사·선택 같은 상태 안내는 필요한 경우 템플릿의 status/live 영역을 사용하되, 시안에 없는 토스트·모션·모달을 새로 만들지 않는다. 시각 값과 전환은 CSS가 소유한다(implementation-django §10) — 상태는 클래스 이름이 아니라 `aria-*`·`data-*` 속성으로 바꾸고 CSS가 그 속성을 선택한다.
 
 ## §7. 구현 검증과 감수
 
-검증은 기능의 실제 위험에 비례한다. 단순 토글에 파일·네트워크·히스토리 검사를 모두 요구하지 않는다. 정적 구문 검사는 브라우저 수명 검증을 대신하지 않는다.
+검증은 기능의 실제 위험에 비례한다. 단순 토글에 파일·네트워크·히스토리 검사를 모두 요구하지 않는다. 정적 구문 검사는 브라우저 수명 검증을 대신하지 않는다. UI JS 동작의 검증은 브라우저 테스트(`<화면>_browser_test.py` — implementation-test §4)로 남긴다 — 아래 표는 그 테스트가 덮을 동작의 범위다.
 
 | 해당하는 조건 | 확인할 동작 |
 |---|---|
@@ -147,8 +153,8 @@ disclosure에는 펼침 상태와 제어 대상 관계를, dialog에는 초점 �
 | 자원 보유 | 재선택·clear·제거 뒤 해당 자원 종료, 유지된 UI는 정상 |
 | 비동기 완료 | 실패·늦은 완료·새 작업 뒤 오래된 완료·제거된 대상 |
 | 키보드/포커스 기능 | 키보드 조작, 상태 의미, 필요한 초점 이동·복귀 |
-| history/preserve 사용 | 해당 화면의 실제 복원·보존 경로 |
-| 공식 SDK 호출 | assets/sdk_boundary.js 로 init 감싸기·직접 교체 가로채기(분류표대로 — 수명 함수는 그대로)와 운영자 window.open·폼 제출 기록 전용 래퍼 → 인자·호출 순간 사용자 동작 상태를 기록해 명세와 대조 · 컨텍스트 단위 운영자 호스트 차단 하 실물 1회 인자 검증 · SDK 차단(일시 실패)·키 빈 값(설정 실패) 행 · 운영자 호스트만 막은 첫 화면 동일 |
+| history 사용 | 해당 화면의 실제 복원 경로 |
+| 외부 JS 사본 호출 | 사본이 불리지 않은 경우의 실패 동작, 명세가 정한 호출 인자 |
 
 브라우저 API의 성공·실패 타이밍을 제어한 테스트는 해당 상태 경로의 증거다. 그것을 실제 OS 권한·클립보드 성공이나 모든 브라우저 호환성 증거로 부르지 않는다. 수동 HTMX 이벤트는 멱등성 확인에 쓸 수 있지만 실제 HTTP swap 검사를 대신하지 않는다.
 
@@ -156,17 +162,20 @@ disclosure에는 펼침 상태와 제어 대상 관계를, dialog에는 초점 �
 
 완료 보고에는 변경한 기능 파일, 실제 실행한 조건과 결과, 검증하지 못한 적용 조건을 남긴다. 검사 실패를 피하려 기존 금지 규칙이나 테스트 기대값을 변경하지 않는다.
 
-## §8. 공식 SDK 소비
+## §8. 외부 JS 고정 사본 소비
 
-등재된 공식 SDK(houserules §9)를 부르는 기능 JS 의 표기다. 채택·등재는 이 스킬 밖이다.
+명세가 고른 외부 JS(라이브러리)를 기능 JS에서 쓰는 표기다. 무엇을 고르는가는 명세, 들이는 절차는 implementation-django §11 소유다.
 
-- **불러진 뒤에만**: SDK 전역(`window.Kakao` 류)이 없으면(차단·로드 실패) UI 동작 계약의 «일시 실패» 행대로 처리한다. 있다고 가정해 예외로 죽지 않는다.
-- **초기화는 문서 수명 1회**: 키가 있으면 문서 활성화(DOMContentLoaded·`htmx:load`) 때 운영자 SDK 의 초기화 여부 API(`Kakao.isInitialized()` 류)로 멱등하게 초기화한다. 클릭 처리 안에서 늦게 초기화해도 된다(초기화는 동기다). 키가 비면 초기화하지 않고 «설정 실패» 행(다시 시도 없음)으로 간다.
-- **부르는 순간 찾기**: 호출 함수는 `window.Kakao.Share.sendDefault(…)` 처럼 부르는 순간 전역 경로로 찾는다. 미리 꺼내 둔 참조를 쓰지 않는다 — 운영자 SDK 는 초기화 때 이름공간을 새로 대입한다(카카오 `this.Share=`).
-- **사용자 동작 안에서 동기 호출**: 앱 전환·팝업을 여는 호출은 클릭 처리 함수 안에서 `await` 없이 부른다. 필요한 서버 자료(공유 링크·그림 주소)는 클릭 **전**에 서버 렌더·HTMX 교체로 root 에 와 있어야 한다. 클릭 뒤 비동기 대기를 거치면 브라우저가 팝업·앱 전환을 막는다.
-- **범위**: 명세 «쓰는 SDK 기능»(`use_scope` — 핵심 함수 · `<이름공간>.*` · 이름 지정 함수) 밖 함수를 부르지 않는다. 묶음은 호출형·수명 함수만 덮는다 — 사용자 자료를 운영자에 올리는 함수(`uploadImage` 류)는 이름이 `use_scope` 에 있을 때만 부른다. 경로를 인자로 받는 범용 함수(`Kakao.API.request` 류)는 `use_scope` 에 적힌 경로만, 경로를 문자열 리터럴로 적어 부른다.
-- **결과를 모르면 성공을 말하지 않는다**: 결과를 돌려주지 않는 호출 뒤에 «보냈어요» 류 성공 표시를 만들지 않는다.
-- **보내는 값은 서버가 정한 값**: SDK 인자의 문구·주소·그림은 state 가 준 값을 그대로 쓴다. JS 에서 업무 문구를 조립하거나 가림 여부를 판정하지 않는다.
-- **SDK 가 그리는 UI 금지**: 우리 DOM 에 단추·위젯을 그리는 API(`create…Button` 류) 대신 호출형 API 를 쓴다.
-- **외부 코드·주소 금지**: script 요소를 만들지 않는다(`createElementNS` 포함 · 비실행 JSON 도 서버가 `json_script` 로 렌더한다). `createElement`·`createElementNS` 의 태그 인자에는 단일 문자열 리터럴만 넘긴다. `srcdoc` 을 대입하지 않고 `document.write` 를 쓰지 않는다. `import()`·문자열 실행(`eval`·`new Function`·문자열 `setTimeout`)을 쓰지 않는다. 기능 JS 에 외부 주소 리터럴(스킴이 붙은 문자열·도메인 꼴 문자열)을 적지 않는다 — 외부 주소(공유 링크·그림)는 서버가 state 로 넘긴다(W3C 이름공간 URI · 스킴만 든 `"https:"` 비교 · `'wss://' + location.host` 같은 `스킴://` 만 든 조각만 예외 · WV8). 네트워크 요청은 프로젝트 출처로만 한다. 정상 모양: 같은 출처 웹소켓은 `` `wss://${location.host}/…` `` 또는 `new URL(path, location.href)` 뒤 `protocol` 교체 · 바깥 링크 판정은 `new URL(href, location.href).origin !== location.origin` · 화면 문구 속 주소·이메일은 서버 state.
-- **검사용 코드 금지**: 테스트 전역·스텁 분기를 기능 JS 에 넣지 않는다. 검증은 브라우저 도구가 호출 경계에서 대체한다(§7).
+- **자리**: 사본은 `web/static/vendor/<라이브러리>/<버전>/<파일>` 고정 사본뿐이다(백스톱 PJ3) — 기능 JS가 그 파일을 고치거나 다른 자리에 복사하지 않는다.
+- **로드**: 그 라이브러리를 쓰는 페이지의 `{% block scripts %}`에서 기능 JS보다 앞에 `defer`로 한 번 싣는다. CDN 실행 태그(`<script src="https://…">`)는 쓰지 않는다(백스톱 PU2).
+
+```django
+{% block scripts %}
+  <script src="{% static 'web/vendor/<라이브러리>/<버전>/<파일>' %}" defer></script>
+  <script src="{% static 'web/js/<기능>.js' %}" defer></script>
+{% endblock scripts %}
+```
+
+- **기능 JS가 코드를 불러들이지 않는다**: script 요소 생성·원격 `import()`·`document.write`·`eval`·`new Function`·문자열 타이머로 코드를 들이거나 실행하지 않는다(백스톱 PU8).
+- **없을 수 있다**: 사본이 만든 전역이 없으면(로드 실패) 명세의 실패 동작대로 처리한다 — 전역이 있다고 가정해 예외로 죽지 않는다.
+- 라이브러리에 넘기는 값은 서버가 준 값이다(§5) — JS에서 업무 값을 만들거나 판정하지 않는다.
