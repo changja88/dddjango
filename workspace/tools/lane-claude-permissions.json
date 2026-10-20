@@ -6,8 +6,7 @@
       "Bash(cat:*)",
       "Bash(sed -n:*)",
       "Bash(mkdir -p:*)",
-      "Bash(touch:*)",
-      "Bash(코드 그래프 도구 query:*)"
+      "Bash(touch:*)"
     ]
   }
 }
