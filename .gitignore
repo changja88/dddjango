@@ -9,7 +9,6 @@
 
 # Local agent/browser tooling state
 .playwright-mcp/
-(코드 탐색 MCP 폴더)/
 .superpowers/
 
 # Python
