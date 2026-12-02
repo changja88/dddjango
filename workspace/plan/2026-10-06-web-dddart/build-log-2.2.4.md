@@ -1,6 +1,6 @@
 # 2.2.4 짓기 기록 — dddjango-web 2.2.4 (브라우저 시험은 샌드박스 밖에서)
 
-- 시작 10-10 02:50(KST) · 운영자 · 바탕 R main `bb627c5c`(배포된 2.2.3) · 사본 `<S>/web-224`(`git clone --shared` · push 막음) · 결정 · 판정 · 넣은 것: `plan-2.2.4.md` · 근거 기록 `<S>/web-224-notes/`
+- 시작 10-10 02:50(KST) · 운영자 · 바탕 R main `e9f3635c`(배포된 2.2.3) · 사본 `<S>/web-224`(`git clone --shared` · push 막음) · 결정 · 판정 · 넣은 것: `plan-2.2.4.md` · 근거 기록 `<S>/web-224-notes/`
 - `<S>` = `/private/tmp/claude-501/-Users-me-project/00000000-0000-0000-0000-000000000000/scratchpad`
 
 ## 진행

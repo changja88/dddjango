@@ -18,7 +18,7 @@ release 게이트 [2/7] 검증 세트에 등록되어 함께 돈다(Makefile).
 provenance 차분(승인 유입 채널 · 수리 배치 2 Part 2 · 2026-09-03) — 골격 «A(앵커) → lane 커밋 →
 main 위반 커밋 → lane 에서 `git merge --no-ff main`(M) → 판정». 고정 GIT_*_DATE(결정적 SHA).
   P0   flag 없음 → 현행 판형(귀속 3·exit 2) + 새 절 제목 3종 부재 + flag 유/무의 legacy·해소 절
-       동일·(귀속∪승인 유입) 집합 동일. P0′ 수리 전 사본(Part 1 tip `980ac2a` 의 scripts 트리)과
+       동일·(귀속∪승인 유입) 집합 동일. P0′ 수리 전 사본(Part 1 tip `d6c6bb3` 의 scripts 트리)과
        정규화(툴체인 행 전체·sidecar ts/run_id/record_id/file_raw 마스킹) 출력·sidecar byte 동일
   P1   목록={M}                            → 유입 3(파일)·귀속 0·exit 0·sidecar attributed_lines=[]
   P2   머지 뒤 lane 이 위반 파일 수정(커밋) → 귀속 3·`레인 커밋 수정`·exit 2 / P2w 미커밋 → `worktree 수정 중`
@@ -43,7 +43,7 @@ main 위반 커밋 → lane 에서 `git merge --no-ff main`(M) → 판정». 고
        «역방향/합성 머지 의심» 진단 1행·exit 무변(유입 3·exit 0)(P2 M-1) / P12r 같은 상태에 remote-tracking
        `refs/remotes/origin/lane`·태그를 얹어도 진단 1행(HEAD 브랜치 자신으로 계수 — 6단계 재검 MAJOR-2)
 
-병렬 실행(속도 개선 C1⑵ · 2026-10-01) — 옛 직렬 게이트(`b7af9831` 의 registry_gate.py 를 현행 검사기 트리에
+병렬 실행(속도 개선 C1⑵ · 2026-10-01) — 옛 직렬 게이트(`9f1f70dd` 의 registry_gate.py 를 현행 검사기 트리에
 덮어쓴 사본)와 새 게이트를 같은 픽스처에서 돌려 exit·stdout(툴체인 행 마스킹)·stderr·introduced·contract
 (휘발 필드 마스킹)를 대조한다. 새 게이트 실행마다 `$TMPDIR` 를 빈 전용 폴더로 줘 임시 폴더 누수를 센다.
   R1   레코드 수백 건 저장소(good_bc + bad_rules 15종 — 절반 앵커·절반 작업 트리) · 워커 1·3·8·기본 → 옛과 동일·누수 0
@@ -88,7 +88,7 @@ _GIT_ID: "list[str]" = ["-c", "user.email=smoke@dddjango", "-c", "user.name=smok
 # 결정적 SHA — 모든 커밋의 저자·커미터 시각 고정(provenance 케이스의 사슬·머지 SHA 가 런마다 같다).
 _GIT_DATE: str = "2026-09-03T00:00:00+0900"
 # P0′ 수리 전 사본 — 수리 배치 2 Part 1 tip(provenance 채널 도입 직전 실행기 트리).
-_PRE_REPAIR_COMMIT: str = "980ac2a"
+_PRE_REPAIR_COMMIT: str = "d6c6bb3"
 
 # 위반 재료: driving 잎이 애그리거트를 import(#96 계열 — 앵커 이후 «신규»로 심는다)
 _VIOLATION_REL: str = "application/orders/driving_layer/api/order/schema/schema_smoke.py"
@@ -284,9 +284,9 @@ def _pre_repair_gate(td: Path) -> "Path | None":
 # 옛(직렬) 게이트 = `_SERIAL_GATE_COMMIT` 의 registry_gate.py 를 현행 검사기 트리에 덮어쓴 사본(P0′ 판형).
 # 새 게이트 자기 설정끼리(워커 1 vs 기본)만 대조하면 병합 결함이 양쪽에 같이 숨는다 — 옛 코드와 직접 잰다.
 
-_SERIAL_GATE_COMMIT: str = "b7af9831"
+_SERIAL_GATE_COMMIT: str = "9f1f70dd"
 # F4-89 바로 앞 배포판(dddjango 2.21.2) — U2 «옛 출력과 같음» 대조의 옛 게이트. HEAD 로 잡으면 커밋 뒤 새 판 자신이 된다.
-_RELEASED_2212_COMMIT: str = "00603c0a"
+_RELEASED_2212_COMMIT: str = "84987771"
 _FIXTURES: Path = ROOT / "workspace" / "eval" / "fixtures"
 # 레코드가 여러 검사기에서 수백 건 나도록 겹치는 bad_rules — 앞 절반은 앵커에 커밋(legacy), 뒤 절반은 작업 트리.
 _MANY_BADS: "tuple[str, ...]" = (
@@ -1640,7 +1640,7 @@ class ListShrinkRegression(unittest.TestCase):
 
 
 # 숨김 뺀 앵커 · 임시 사본 뿌리 바로 앞 배포판(dddjango 2.24.2) — «판정이 옛 판과 같음» 대조의 옛 판(HEAD 금지).
-_RELEASED_2242_COMMIT: str = "d1d515fc"
+_RELEASED_2242_COMMIT: str = "e2d35cee"
 
 # F4-150 — `<project>/internal_api.py` 가 고정 칸이 되어(#429 허용 · #488 필수) 옛 배포판과 현행 check-layer-skeleton 의
 # 줄 수가 갈린다(의도된 규칙 변화). 옛 판 대조에서 그 셈만 가린다 — layer-skeleton 표 행 · legacy 머리 총수 ·

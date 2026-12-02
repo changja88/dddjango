@@ -35,7 +35,7 @@ TEST = Path(__file__).resolve().parent
 SCRIPTS = TEST.parent
 PLUGIN = SCRIPTS.parent
 REPO = SCRIPTS.parents[1]
-BASELINE = '082d7707'  # 고치기 전 판(배포된 dddjango-web 2.3.0) — 판마다 바탕 커밋으로 올린다
+BASELINE = '527e3867'  # 고치기 전 판(배포된 dddjango-web 2.3.0) — 판마다 바탕 커밋으로 올린다
 ENV = dict(os.environ, GIT_OPTIONAL_LOCKS='0', PYTHONDONTWRITEBYTECODE='1')
 for _name in ('FAKE_KILL_WHEN', 'FAKE_COUNTER', 'FAKE_MARK', 'DDDJANGO_WEB_SWITCH_PROBE'):
     ENV.pop(_name, None)

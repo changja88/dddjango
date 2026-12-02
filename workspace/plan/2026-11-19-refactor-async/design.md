@@ -4,7 +4,7 @@
 
 (v1.3: 둘째 좁은 재확인 T 의 새 중요 — 일반 R-3760 에서 기준선과 지금 판을 같은 꼴로 · isort 갈래는 구현 때 실제 isort 로 잼 · 검토 P 첫째 재확인 문면 고침)
 
-작성 2026-11-19 · 운영자. v1(17시대) → v1.1(18시대): 설계 독립 검토 T · P 처분(`DISPOSITION.md`) 반영 → v1.2: 좁은 재확인 T 의 남은 둘(정렬 맞춤과 일반 끝 검사 · 읽기만 꼴 `--no-fix --force-exclude`)과 사소 셋. 기준 배포판 2.41.0(`7a9302c4`). 근거: `work-a/REPORT.md` · `work-b/REPORT.md` · `work-b/DESIGN-DRAFT.md` · `work-c/REPORT.md` · `work-c/DESIGN-DRAFT.md` · `rev-t/REPORT.md` · `rev-p/`. 코드 초안: 탐침 `rev-p/probe-e/`(변형 E — `work-b/toy/probe-c` 에서 반환 때 참조를 놓는 한 줄) · P1 · P2 · P3 사본 `work-c/repo-exp/`.
+작성 2026-11-19 · 운영자. v1(17시대) → v1.1(18시대): 설계 독립 검토 T · P 처분(`DISPOSITION.md`) 반영 → v1.2: 좁은 재확인 T 의 남은 둘(정렬 맞춤과 일반 끝 검사 · 읽기만 꼴 `--no-fix --force-exclude`)과 사소 셋. 기준 배포판 2.41.0(`5517f62f`). 근거: `work-a/REPORT.md` · `work-b/REPORT.md` · `work-b/DESIGN-DRAFT.md` · `work-c/REPORT.md` · `work-c/DESIGN-DRAFT.md` · `rev-t/REPORT.md` · `rev-p/`. 코드 초안: 탐침 `rev-p/probe-e/`(변형 E — `work-b/toy/probe-c` 에서 반환 때 참조를 놓는 한 줄) · P1 · P2 · P3 사본 `work-c/repo-exp/`.
 
 ## 0. 결정
 
@@ -44,7 +44,7 @@
 ### 2.1 왜 막혀 있었나
 
 - 결과 증거 = passed 로 보고된 시험마다 그 본문이 call 단계 안 · 같은 맥락에서 시작해 정상으로 끝까지 돌았나(`sys.monitoring` · 탐침 `:15-18` · `:495-604`).
-- 코루틴은 멈췄다 이어져, 창 밖에서 미리 시작한 다른 실행이 창 안에서 정상 반환하면 개수가 맞는다(실제 실행이 실패를 삼켜도) → v13 ①(3dd53024 · 2.20.0)이 일시 중단 가능한 본문을 통째로 뺐다(B0 R12-3 · R12-4).
+- 코루틴은 멈췄다 이어져, 창 밖에서 미리 시작한 다른 실행이 창 안에서 정상 반환하면 개수가 맞는다(실제 실행이 실패를 삼켜도) → v13 ①(4dcaa69f · 2.20.0)이 일시 중단 가능한 본문을 통째로 뺐다(B0 R12-3 · R12-4).
 - 관문만 걷으면 SSE 366 은 녹색이지만 같은 꼴 공격 9 꼴이 거짓 녹색(실측).
 
 ### 2.2 판정식(D1)

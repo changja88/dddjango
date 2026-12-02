@@ -1,6 +1,6 @@
 # dddjango 2.45.1 — 422 입력 오류 항목의 `ctx`(F4-216)
 
-상태: 배포 끝(2026-11-25 06시 29분 · 태그 `dddjango--v2.45.1` · 고침 32ed1e75 · release 966e432d · 봉인 62229ca4 · 9c313302).
+상태: 배포 끝(2026-11-25 06시 29분 · 태그 `dddjango--v2.45.1` · 고침 98979598 · release d1c3dbfc · 봉인 efb5fdd8 · 11f4668d).
 
 - 계획: `plan.md`(v1 — 사용자 «진행해줘»). 구현 중 바뀐 것은 이 문서 «독립 검토 반영» 이 정본이다.
 - 노트: GitHub Release `dddjango--v2.45.1`.
@@ -68,7 +68,7 @@
 
 ## 검사 수치(마지막 실행)
 
-- 커밋 32ed1e75 뒤 push 전:
+- 커밋 98979598 뒤 push 전:
   - `make verify` 6/6 녹색(2503초) — 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · API 오류 검사기 행렬 1080(어긋남 0) · `test_watch` 73 · 경로 앞 응답 operation 57 · 실제 요청 74(어긋남 0) · 검사기 픽스처 행렬 173/173 · 동작 보존 장치 픽스처(리팩토링 close 368회 · 자동 초록 0).
   - `make verify-mutation` exit 0 — rulepack 12 · 픽스처 88 · 행렬 208 · 검사기 스모크 205 · registry_gate 11 + 64 · pre-gate 25 · behavior_guard 85 · refactor_audit 69.
 - 배포 안(깨끗한 클론) `make verify` 6/6 녹색(2778초) — B0 696/696 · 행렬 1080 · operation 57 · 픽스처 173/173 · close 368회 자동 초록 0.

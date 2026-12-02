@@ -1,6 +1,6 @@
 # 설계 v2 — dddjango 2.44.0 후보: 리팩토링 도구 한계 둘(F4-199 · F4-200) + 동작 보존 장치의 지금 판 구멍
 
-작성 2026-11-21 · 운영자. v1(10:36) → v2: 설계 독립 검토 T(도구 적대 · 차단 1 · 중요 3 · 사소 2) · P(글 · 그래프 · 차단 0 · 중요 6 · 사소 6) 모두 받음(`op-rev-DISPOSITION.md` · 보고 `rev-t/REPORT.md` · `rev-p/REPORT.md`) + 사용자 «나.»(범위 넓힘). 기준 배포판 2.43.0(`6fd4eb16` · 사본 `rel-2.43.0/`). 본문 절: **§A = `design-a.md` v2(F4-199)** · **§B = `design-b.md` v2(F4-200 + D8) + `design-b-v3.md`(D9 · 바뀐 절만) + `design-b-v4.md`(재확인 첫째 반영 · 바뀐 절만 · 규칙 글 최종 문안)** · §A 에 patch-d(red 글 꼬리) · v1 은 `design-v1.md` · `design-a-v1.md` · `design-b-v1.md`. 경로:줄은 rel-2.43.0.
+작성 2026-11-21 · 운영자. v1(10:36) → v2: 설계 독립 검토 T(도구 적대 · 차단 1 · 중요 3 · 사소 2) · P(글 · 그래프 · 차단 0 · 중요 6 · 사소 6) 모두 받음(`op-rev-DISPOSITION.md` · 보고 `rev-t/REPORT.md` · `rev-p/REPORT.md`) + 사용자 «나.»(범위 넓힘). 기준 배포판 2.43.0(`efbfcbcf` · 사본 `rel-2.43.0/`). 본문 절: **§A = `design-a.md` v2(F4-199)** · **§B = `design-b.md` v2(F4-200 + D8) + `design-b-v3.md`(D9 · 바뀐 절만) + `design-b-v4.md`(재확인 첫째 반영 · 바뀐 절만 · 규칙 글 최종 문안)** · §A 에 patch-d(red 글 꼬리) · v1 은 `design-v1.md` · `design-a-v1.md` · `design-b-v1.md`. 경로:줄은 rel-2.43.0.
 
 ## 0. 결정
 

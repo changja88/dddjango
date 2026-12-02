@@ -7,7 +7,7 @@
 > `v5-candidate`. 결과 identity는
 > `epoch + error profile + rubric version + dimension ID`다.
 > **v4 재현 경계**: v4 기준(`2026-08-03-code-json`/`v4-candidate`)과 그 결과는 full SHA
-> `8bf01ce2e4f643733ba9d861b6e791915736f987` 에서 재현한다.
+> `3fe6a3c6a7e189956dae31b7145de3e1182b0288` 에서 재현한다.
 > **v5 최소 개정 범위**: 구조 차원(SH 블록)의 «판»을 신 표준 정본(`standard_tree` 140행 ·
 > `discipline-houserules` `references/final.md` §0~§4)과 registry 27종에 위임한다 — 평가지가
 > 구조 값을 중복 소유하지 않는다. SD·NJ·FC·Q 차원·치명 배정·차원 수(34)는 불변.

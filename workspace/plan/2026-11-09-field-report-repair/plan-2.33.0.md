@@ -1,10 +1,10 @@
 # dddjango 2.33.0 — 현장 보고 수리 10건
 
-상태: 배포 끝(2026-11-09 15:03 · 태그 `dddjango--v2.33.0` · 커밋 d69a5b1f · release 27e22b48 · 봉인 dd899db1). 계획 전문(항목마다 고친 자리 · 파일 · 일하는 법)은 `plan.md`, 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-architect.md` · `dddjango/agents/acceptance-tester.md` · `dddjango/commands/dddjango.md` · `dddjango/skills/implementation-django-ninja/references/final.md`.
+상태: 배포 끝(2026-11-09 15:03 · 태그 `dddjango--v2.33.0` · 커밋 a79a6b1e · release c0c6d9ca · 봉인 5deba6f9). 계획 전문(항목마다 고친 자리 · 파일 · 일하는 법)은 `plan.md`, 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-architect.md` · `dddjango/agents/acceptance-tester.md` · `dddjango/commands/dddjango.md` · `dddjango/skills/implementation-django-ninja/references/final.md`.
 
 ## 범위
 
-장부의 열린 항목 12건을 배포판 2.32.0(태그 `dddjango--v2.32.0` · 9c277dda)으로 재현했다(재현 10 · 일부 2). 이 판은 10건과 같은 결함으로 함께 닫히는 F4-140 · F4-144 를 고친다.
+장부의 열린 항목 12건을 배포판 2.32.0(태그 `dddjango--v2.32.0` · 54b43139)으로 재현했다(재현 10 · 일부 2). 이 판은 10건과 같은 결함으로 함께 닫히는 F4-140 · F4-144 를 고친다.
 
 | 묶음 | 항목 | 고친 것 |
 |---|---|---|

@@ -58,6 +58,6 @@
 
 ## 검증
 
-- 커밋 c2cdc613 뒤 push 전: `make verify` 6/6(1208초) · `make verify-web` 의 `run_fixtures.sh` 뒤 줄 녹색(§5 «검사 고르기» — web md · Makefile).
+- 커밋 536c7f61 뒤 push 전: `make verify` 6/6(1208초) · `make verify-web` 의 `run_fixtures.sh` 뒤 줄 녹색(§5 «검사 고르기» — web md · Makefile).
 - 깨끗한 클론 `make release-web`: 안 `make verify` 6/6(1390초) · 총 23분 18초 · 태그 dddjango-web--v2.8.5.
 - 요청 가이드: 바뀔 것 없음.

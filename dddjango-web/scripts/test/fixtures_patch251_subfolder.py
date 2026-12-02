@@ -43,8 +43,8 @@ import fixtures_patch231_subst as sx  # noqa: E402
 import fixtures_patch240_shell as sh  # noqa: E402
 import fixtures_patch250_component_css as cs  # noqa: E402
 
-BASELINE = '2d915653'  # U 의 바탕 판(배포된 dddjango-web 2.5.1) — 판마다 바탕 커밋으로 올린다
-RELEASE_250 = 'eed3878e'  # R 의 고정 판(배포된 dddjango-web 2.5.0) — 올리지 않는다(R 이 이 판의 하위 폴더 결함에 묶여 있다)
+BASELINE = 'd7d923c9'  # U 의 바탕 판(배포된 dddjango-web 2.5.1) — 판마다 바탕 커밋으로 올린다
+RELEASE_250 = 'ba403a7c'  # R 의 고정 판(배포된 dddjango-web 2.5.0) — 올리지 않는다(R 이 이 판의 하위 폴더 결함에 묶여 있다)
 W1 = 'W1 SDK 사용자 원문 — 프로젝트 web/ · .dddjango-web/ 안은 출처가 아니다'
 A4 = 'A4 refactor_audit residual — 프로젝트 밖으로 풀리는 근거 링크는 근거가 아니다'
 A5 = 'A5 refactor_audit residual — 밖 링크를 따라 읽은 해소 지문은 이월하지 않는다'

@@ -1,6 +1,6 @@
 # dddjango 2.46.0 — 리팩토링 실행 수리(F4-204 · 205 · 208 ~ 212 · 새-1 · 새-2)
 
-상태: 배포 끝(2026-11-26 00시 35분 · 태그 `dddjango--v2.46.0` · 고침 55e31ae6(web 짝 고침 ae299f94) · release 41c5cbbb · 봉인 7a9b0358 · d2fbd6eb). 함께 나간 판: dddjango-web 2.9.2(release f013770c · `workspace/plan/2026-10-06-web-dddart/plan-2.9.2.md`).
+상태: 배포 끝(2026-11-26 00시 35분 · 태그 `dddjango--v2.46.0` · 고침 8ec0fde6(web 짝 고침 5f469410) · release 3403acbf · 봉인 162ad926 · c69f5d92). 함께 나간 판: dddjango-web 2.9.2(release 8944414e · `workspace/plan/2026-10-06-web-dddart/plan-2.9.2.md`).
 
 - 설계: `design.md` · 계획: `plan.md`(v1.3 · 사용자 «진행»).
 - 구현 중 바뀐 것은 이 문서 «독립 검토 반영» 이 정본이다.
@@ -56,10 +56,10 @@
 
 ## 검사 수치(마지막 실행)
 
-- 커밋 55e31ae6 뒤 push 전:
+- 커밋 8ec0fde6 뒤 push 전:
   - `make verify` 6/6 녹색(4291초) — 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · 경로 앞 응답 operation 57(어긋남 0) · `test_watch` 73 · 동작 보존 장치 픽스처(기능 43 · 리팩토링 296 · 리팩토링 close 579회 · 시험 쪽 바뀐 파일 606 = 감사 키 380 + red 226 · 자동 초록 0) · 감사 픽스처 기대 일치.
   - `make verify-mutation` exit 0(2810초) — rulepack 12 · 픽스처 88 · 행렬 208 · 검사기 스모크 205 · registry_gate 11 + 기준선 · 귀속 64 · pre-gate 25 · 동작 보존 장치 176(새 갈래 167) · 감사 156 모두 red.
-  - `make verify-web` 처음 rc 2 — 2.3.1 빚 미룸 정형 픽스처 1(잔존 확정 파일에 빈 `noans` 칸이 적혀 옛 판과 바이트가 다름) → ae299f94 로 고친 뒤 다시 녹색(2852초 · 리팩토링 판정 330/0).
+  - `make verify-web` 처음 rc 2 — 2.3.1 빚 미룸 정형 픽스처 1(잔존 확정 파일에 빈 `noans` 칸이 적혀 옛 판과 바이트가 다름) → 5f469410 로 고친 뒤 다시 녹색(2852초 · 리팩토링 판정 330/0).
 - 배포 안 `make verify`: 6/6 녹색(2697초).
 - 봉인 `--check --draft` green(봉인 파일 274).
 - 러너(합친 main): refactor_audit 러너 ✗ 0 · behavior_guard 새 갈래 84 · probe G2 원점 4 · web 330 · 옛 꼴 실행 686 명령 다름 0.

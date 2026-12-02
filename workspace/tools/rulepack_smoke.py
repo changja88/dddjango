@@ -240,11 +240,11 @@ def run(pack: "rp.Rulepack") -> "list":
         """**CLI stdout** 을 T2-3 커밋의 함수 출력과 대조 — 독립 오라클(사후 리뷰 AS-01·AS-05).
 
         G2 는 같은 모듈의 함수를 부르는 자기 참조 대조라 `print` 가 붙인 말미 LF 1 byte 를
-        보지 못했다. 여기서는 ⓐ 오라클을 `git show 95a5176:` 로 **그 시점 소스에서** 얻고
+        보지 못했다. 여기서는 ⓐ 오라클을 `git show 07e9d1f:` 로 **그 시점 소스에서** 얻고
         ⓑ 비교 대상을 **subprocess stdout** 으로 잡는다. 실제 셸 B 가 쓰는 경로가 이쪽이다.
         """
         import subprocess
-        src = subprocess.run(["git", "show", "95a5176:dddjango/scripts/regen_core.py"],
+        src = subprocess.run(["git", "show", "07e9d1f:dddjango/scripts/regen_core.py"],
                              capture_output=True, text=True, cwd=str(ROOT))
         if src.returncode != 0:
             return False, "T2-3 커밋 소스 취득 실패"

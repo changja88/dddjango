@@ -1,8 +1,8 @@
 # dddjango-web 2.1.0 짓기 — 결정 · 소유 (lead · 10-06 13:0x)
 
 ## 바탕
-- 바탕: 배포된 2.0.0(R main `6db44998`) — `<S>/web-new2/dddjango-web/` · `codex-dddjango-web/` 에 `git archive` 로 풀어 둠(= web-new 얼린 판 + 매니페스트 2.0.0). 여기서 고친다. 매니페스트 version 은 2.0.0 그대로(길 A — 배포 때 minor → 2.1.0).
-- 옮길 원본: v1.3.1 판 `<S>/web-new/head/dddjango-web/`(= `git show 620b758d:…`) — 읽기만.
+- 바탕: 배포된 2.0.0(R main `046029c4`) — `<S>/web-new2/dddjango-web/` · `codex-dddjango-web/` 에 `git archive` 로 풀어 둠(= web-new 얼린 판 + 매니페스트 2.0.0). 여기서 고친다. 매니페스트 version 은 2.0.0 그대로(길 A — 배포 때 minor → 2.1.0).
+- 옮길 원본: v1.3.1 판 `<S>/web-new/head/dddjango-web/`(= `git show 977492aa:…`) — 읽기만.
 - 2.0.0 의 규약 · 이름은 `<S>/web-new/mapping.md` · `<S>/web-new/build-log.md`(§12 · §13 포함) · `web-new/review/fix-plan-r1.md` · `fix-plan-r2.md` 가 정한다. 그 위에 셋을 더한다.
 - 사용자 결정(바꾸지 않음): 09-26 B1 «빚은 예외 없이 항상 먼저 정리» · 10-05 «빚 정리 = 손대는 파일 + 부르는 곳» · 리팩토링 정의는 v1.3.1 그대로 «동작 불변»(2.0.0 영구 테스트는 그대로 통과해야 함 · dddjango 코어의 새 정의는 넣지 않음) · 시안 기계 검사 · 정확값 토큰 · REQUEST_GUIDE 는 되살리지 않음.
 
@@ -13,7 +13,7 @@
 | X2 | 외부 JS 승인 절차 — `sdk_vendor.py` · `src/sdk_registry.py` · `src/check_vendor.py`(WV 패밀리) · `assets/sdk_boundary.js` · G1 SDK 별도 문항. 2.0.0 의 «coder 가 버전 고정 파일을 `web/static/vendor/<라이브러리>/<버전>/`» 길을 이 절차로 바꿈 · htmx 고정 판은 그대로 | ③(implementation-* 를 지은 일꾼) | `scripts/sdk_vendor.py` · `scripts/src/sdk_registry.py` · `scripts/src/check_vendor.py` · `assets/sdk_boundary.js` · `scripts/src/check_{structure,project,purity}.py` 의 vendor · CDN 부분 · `scripts/test/fixtures_sdk.sh`(+ 필요한 보조 `sdk_fixture.py` 등) |
 | X3 | 리팩토링 입구 — `commands/refactor.md`(`/dddjango-web:refactor` · Codex `$dddjango-web-refactor`) · Coordinator 리팩토링 모드 R0~R3 · `refactor_audit.py` · UNIT_AUDIT · 의미 항목 판정 모드. 단위 = 새 트리의 BC(area 포함) | ①(Coordinator · 에이전트를 지은 일꾼) | `commands/refactor.md` · `scripts/refactor_audit.py` · `scripts/test/fixtures_refactor_audit.sh`(+ 필요한 보조) |
 | C | Codex 판 — 셋을 같은 대응으로(접두 `dddjango-web-*` · 리팩토링 입구는 `skills/dddjango-web-refactor/`) | ⑤ | `codex-dddjango-web/**` — X1~X3 가 끝난 뒤 |
-| R | 깨끗한 사본 `<S>/web-rel2`(R main `6db44998` 를 `git clone --shared`) — 넣기 · 문서(AGENTS.md · DEVELOPMENT.md · README) · 검증 · 커밋 | ⑥ | `<S>/web-rel2/**` |
+| R | 깨끗한 사본 `<S>/web-rel2`(R main `046029c4` 를 `git clone --shared`) — 넣기 · 문서(AGENTS.md · DEVELOPMENT.md · README) · 검증 · 커밋 | ⑥ | `<S>/web-rel2/**` |
 | lead | 이 문서 · `web-new2/build-log.md` · `scripts/test/run_fixtures.sh` 끝의 이어 부르기 줄 · 검증 | | |
 
 ## 같이 쓰는 파일 — 규칙

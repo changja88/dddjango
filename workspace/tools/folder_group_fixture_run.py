@@ -1111,7 +1111,7 @@ def scen_review_subfolder(fg, scripts: Path, run: Run, td: Path) -> None:
 # git 장난감은 검토 하네스(`f176_toys`)의 사례를 옮긴 것이다. 받는 꼴은 옛 판(FG_OLD_SHA 의 folder_group.py · 같은 보조 모듈)과 출력이
 # 줄마다 같아야 하고, 막는 꼴은 exit 1 · `요약: 실행 불능 — …` 한 줄이다.
 
-FG_OLD_SHA: str = "89545aabe0b5f1ac28e78f7b0eacd6bee0fd3a57"   # dddjango 2.37.0 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
+FG_OLD_SHA: str = "22e522b77560585267aa6664ffebd37a6dc7969f"   # dddjango 2.37.0 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
 BC_SPEC: str = "".join(["# 명세\n\n<!-- machine: file-plan -->\n```text\n"]
                        + [f"add application/gamma/{p}\n" for p in (
                            "__init__.py", "domain_layer/__init__.py", "domain_layer/ticket/__init__.py",

@@ -1,6 +1,6 @@
 # dddjango 2.40.0 — 판정 차분 게이트 기준선 일곱 · 검사기 ⓓ 물음 소음 셋 · 글 둘
 
-상태: 배포 끝(2026-11-16 23:33 · 태그 `dddjango--v2.40.0` · 고침 44dd9068 · release 18e335e3 · 봉인 3faf75c9 · 사실 칸 159ec294 · d9122275).
+상태: 배포 끝(2026-11-16 23:33 · 태그 `dddjango--v2.40.0` · 고침 d9ecdf4d · release 046aa697 · 봉인 d06846f8 · 사실 칸 3dede421 · 57092526).
 
 - 계획: `plan.md`(v1.2 — 계획 독립 검토 · 좁은 재확인 처분 반영).
 - 설계 정리본: `design.md`(설계 초안 셋 — c 글 v3 · b 검사기 v3 · a 게이트 v5 · 현장 이름 걷음). 구현 중 바뀐 것은 이 문서 «결정» · «독립 검토 반영» 이 정본이다.
@@ -55,7 +55,7 @@
 
 - 합친 main(넣을 때마다): 세 단위 diff 를 넣은 판으로 시험 13(fixture_matrix 171 · findings_count 지문 하나 계획대로 · registry_gate_smoke · anchor_diff_smoke · pregate 셋 · 현장 보고 시험) · 고침 뒤 새 diff 와 worktree byte 같음(51 파일).
 - 체크리스트 8: Codex byte 미러 아홉 · findings_count EXPECTED port-adapter 지문 하나(`b0c0ad90cfce6b9e` → `423cf2d5c9625d1d` — 물음 글) · checker_baseline · cross · construct_drift 무변 · `pregate_symbol_kinds.json` 마지막 재소성 · 봉인.
-- **push 전**(커밋 44dd9068): `make verify` 6/6 녹색(1685초 — 검사기 행렬 928 · `fixture_matrix` 171 · 현장 보고 시험 182 · 기준선 시험 145 · 귀속 시험 97(표 45/45) · cross 349 차이 0 · baseline 73 · findings_count 73 · 대표 byte 골든 8 · 탐침 644/644 · `folder_group` 567 / 568(Python 3.9 · 3.15) · `test_watch` 73 · pre-gate · behavior_guard · refactor_audit 픽스처 PASS) · `make verify-mutation` exit 0(843초 — 변이 12 · 83 · fixture_matrix 208 · 현장 보고 186 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 21 · behavior_guard 9 · refactor_audit 61 전부 red).
+- **push 전**(커밋 d9ecdf4d): `make verify` 6/6 녹색(1685초 — 검사기 행렬 928 · `fixture_matrix` 171 · 현장 보고 시험 182 · 기준선 시험 145 · 귀속 시험 97(표 45/45) · cross 349 차이 0 · baseline 73 · findings_count 73 · 대표 byte 골든 8 · 탐침 644/644 · `folder_group` 567 / 568(Python 3.9 · 3.15) · `test_watch` 73 · pre-gate · behavior_guard · refactor_audit 픽스처 PASS) · `make verify-mutation` exit 0(843초 — 변이 12 · 83 · fixture_matrix 208 · 현장 보고 186 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 21 · behavior_guard 9 · refactor_audit 61 전부 red).
 - **대상 저장소 사본**(읽기만 · 2.39.0 대비): 게이트 `--anchor HEAD` 표 `check-app-container.py | 2 | 0` → `0 | 0` · 거짓 해소 1 → 0 · 그 밖 차이 0 · 검사기 #485 69 → 38 · #257 120 → 74 · #191 4 → 0(새로 묻는 자리 0 · 그 밖 줄 byte 같음) · 실행 시간 느려짐 없음.
 - **배포**: 깨끗한 클론의 `make release` 안 `make verify` 6/6 녹색(2961초) · 총 49분 30초 · 봉인 `--check --draft` green(그룹 10 · 봉인 파일 272 · 엄격 `--check` 의 붉음은 설치 캐시 · 실험 부속 기록 항목뿐) · `claude plugin validate` 는 릴리스 1/7 단계에서 통과. 봉인 chore 에서 T2-0b 설계 문서의 사실 칸을 빠뜨려 뒤 커밋 둘로 맞췄다.
 - **장부**: 계획 확정 때 · 배포 직전 마지막 F4-180(11-16 00:44 뒤 바뀜 없음 — 새 보고 0).

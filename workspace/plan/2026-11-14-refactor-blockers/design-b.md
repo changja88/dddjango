@@ -162,7 +162,7 @@
 | 자리 | 지금 | 바꿈 | 정본(블록 · Norm) |
 |---|---|---|---|
 | houserules §0 #490 | «`framework/`·`<project>/` 는 이 원칙의 주어가 아니다» | 뒤에 «`cross_context/**` 는 주어다(트리 172~182행) — `<screen>/` 안은 `panel.py` · `form/` · `feature/` 뿐이고, 템플릿은 `templates/admin/backoffice/` 바로 아래 평평하게, `test/integration/` 안은 pytest 가 이름을 소유한다» | s003-0/b5 · R-3185 리비전 · 명세 #490 행 |
-| houserules §1 제목 | «§1 표준 트리 — 171행» | «182행» | s004-1 `headingSnapshot`(Expression 없음 · 선례 3dd53024) |
+| houserules §1 제목 | «§1 표준 트리 — 171행» | «182행» | s004-1 `headingSnapshot`(Expression 없음 · 선례 4dcaa69f) |
 | houserules §1 TREE 블록 | 171행 | 182행(`tree_mirror_check --write` 가 쓴 글 그대로) | s004-1/b3 글(kind-code · Norm 없음) |
 | houserules §1 «읽는 법» 최상위 | «최상위는 셋이다 — …» | «최상위는 넷이다 — … · `cross_context/`(BC 둘 이상의 값을 함께 쓰는 합성 — 그런 화면이 생길 때 만든다. `framework/` 처럼 있을 때 그 아래 칸을 본다)» | s004-1/b5 · R-3191 리비전(prefLabel «최상위는 넷뿐») |
 | houserules §1 «읽는 법» 시험 재료 | (없음) | F4-175 두 줄(§3) | s004-1/b7 · 새 R-3758 · R-3759(R-3740 옆) |
@@ -493,7 +493,7 @@
 - 재현(장난감 `f175/toy` · `check-layer-skeleton.py` · `check-test-config.py`):
   - 2.33.0 — BC `test/conftest.py` 에 `[#490]` · check-test-config 는 받음 — 보고 그대로.
   - 2.37.0 · 작업 트리 — #490 0줄 · autouse 면 #383 만 · 직계 `helpers.py` 는 #490 과 #384 가 함께 막음. 두 검사기 판정이 같다.
-- 원인: 2.33.0 에 면제가 없었다. 2.34.0(177e27df · F4-62 · F4-138)부터 `check-layer-skeleton.py:798-799`(`row.r == _BC_TEST_ROW` · conftest)가 면제한다 · 픽스처 `skeleton/bc_test_conftest`.
+- 원인: 2.33.0 에 면제가 없었다. 2.34.0(34a50bbd · F4-62 · F4-138)부터 `check-layer-skeleton.py:798-799`(`row.r == _BC_TEST_ROW` · conftest)가 면제한다 · 픽스처 `skeleton/bc_test_conftest`.
 - 레인이 실제로 쓴 판은 확인하지 못했다(레인 폴더는 읽지 않음). 2.33.0 이하였다면 보고와 맞는다.
 - 처분: 수리로 넣지 않는다. 장부 «2.34.0 에서 고침 · 2.37.0 재현 안 됨».
 - 덤(글 셋 · §7 생성과 같이): 부칙이 빠진 글 — 명세 #490 행(`tree-revision-spec.md:816`) · 검사기 머리글(`check-layer-skeleton.py:13-14`) · 트리 136행 설명(`mkrev2.py:428`)에 «BC `test/` 직계 `conftest.py` 부칙» 한 구절.
@@ -659,7 +659,7 @@
 
 - 조회 메서드도 «루트 호출» 로 센다(b2 · g3) — 지역 판정과 같은 너그러움. 단 유스케이스가 그 인자를 어떤 꼴로든 직접 바꾸거나(B1 · N1) 서비스가 그 인자를 다시 넘기면(N2) 셈하지 않는다.
 - 두 홉 · `C().m` 은 따라가지 않는다(현장 근거가 생기면 넓힌다).
-- 유스케이스가 서비스 호출 뒤 그 애그리거트를 서비스 · 리포지토리 · UoW · 읽기 전용 내장 밖 호출(결과 짓기 `Result.from_domain(x)` · 발행 인자 등)에 넘기면 구제가 서지 않는다(구현 검토 I-1 고침의 몫 · 2.37.0 과 같은 위반 · 현장 꼴 a 는 정책과 저장에만 넘겨 해당 없음 — 실제 코드 사본에서 686e7144 1 → 0 확인).
+- 유스케이스가 서비스 호출 뒤 그 애그리거트를 서비스 · 리포지토리 · UoW · 읽기 전용 내장 밖 호출(결과 짓기 `Result.from_domain(x)` · 발행 인자 등)에 넘기면 구제가 서지 않는다(구현 검토 I-1 고침의 몫 · 2.37.0 과 같은 위반 · 현장 꼴 a 는 정책과 저장에만 넘겨 해당 없음 — 실제 코드 사본에서 5d57a7bc 1 → 0 확인).
 - 응용 층 도우미 · 다른 애그리거트의 static 메서드 · `domain_service/` 밖 정책은 따라가지 않는다.
 - 「이 도메인 서비스가 정당한가」 는 의미 위반이라 감수 · check-domain-model #301 후보의 몫이다.
 
@@ -697,7 +697,7 @@
    2. `ontology/rules/discipline-houserules-final.ttl`:
       - s004-1 `headingSnapshot` «182행» · b3 글 = 3 의 final.md TREE 블록 글(손으로 옮기지 않고 스크립트로 읽어 넣음) · b5 글 + R-3191 리비전 · b7 글 + R-3758 · R-3759.
       - s003-0/b5 + R-3185 리비전 · s008/b5 + R-3716 리비전 · s018-5/b1 글 + R-3757 — 그 글 끝에 빈 줄 하나를 더한다(새 §6 헤딩 앞 구분자 · 블록 구분자는 앞 블록 끝에 붙는다 · 글 재확인 N3).
-      - **새 절은 문서 끝(§5 뒤)에 번호 단 헤딩 `## §6 \`cross_context/\` — BC 밖 합성 칸` 으로 붙인다**(키 `s019-6` · 기존 절 키 밀림 0 · 선례 1a011772 §5 신설 · 가운데 삽입은 원장 부식이라 기각). 차례: houserules final.md 끝에 헤딩 씨앗을 먼저 심음 → 그래프 Section(`sectionNumber "6"` · `sectionOwner owner-graph`) · 블록(R-3753 ~ R-3756) → 아래 6 의 `--apply`.
+      - **새 절은 문서 끝(§5 뒤)에 번호 단 헤딩 `## §6 \`cross_context/\` — BC 밖 합성 칸` 으로 붙인다**(키 `s019-6` · 기존 절 키 밀림 0 · 선례 aa3311f6 §5 신설 · 가운데 삽입은 원장 부식이라 기각). 차례: houserules final.md 끝에 헤딩 씨앗을 먼저 심음 → 그래프 Section(`sectionNumber "6"` · `sectionOwner owner-graph`) · 블록(R-3753 ~ R-3756) → 아래 6 의 `--apply`.
    3. 나머지 ttl — `discipline-houserules-skill`(R-3112 · R-3125) · `architecture-ddd-final`(R-0122 · R-0124) · `implementation-django-final`(R-3460) · `implementation-test-final`(s021-4.1/b2 코드 글 · R-1816) · `implementation-django-ninja-final`(R-3749 · b42 글 · b43 코드) · `command-dddjango`(R-0194 · R-0338 · R-0340 · R-0341 · R-3520 · R-3433 · **R-3625 는 판 A 의 `@2026-11-14` Expression 글을 그 자리에서 고침** — Norm · Expression 두 노드의 `skos:prefLabel` 을 같이 고치고 `djr:revision` · `djr:revisionKind` 는 판 A 값 그대로 · 글 재확인 N7) · `agent-design-architect`(R-1683 · R-3424 · R-1725 · R-3573) · `agent-design-review-ddd`(R-3394) · `agent-discipline-reviewer`(R-1052 · R-1092 · R-1117 · R-1011) · `agent-coder`(R-2548). 블록 · Norm 은 §8 표.
    4. `ontology/ISSUED` 에 R-3753 ~ R-3759(7 · 판 A 는 ISSUED 를 안 바꿈 — `git status` 확인) · wiring: #664 · #665 · #666 · #668(R-3753 · R-3754 · R-3755 · R-3757) → `enforcedBy` check-context-isolation · #667(R-3756) → `delegatedTo` discipline-reviewer · **R-3758 → check-port-adapter-pairing(#576 · #577) · R-3759 → check-test-config(#392)** · `ontology/wiring/aliases.ttl` rule#664 ~ #668(소유 지도 행이 먼저 있어야 한다 — 6 이 앞선 까닭).
    5. `PYTHONPATH=workspace/tools .venv/bin/python workspace/tools/ontology_gate.py` green.

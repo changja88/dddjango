@@ -17,7 +17,7 @@ from fixtures_patch230 import (ENV, FLAT_SHELL, ORDER_PAGE, REGISTRY, backstop, 
 from fixtures_patch240_shell import prepare as persistent_project
 
 PASS = FAIL = 0
-BASELINE = '5f3b450c'
+BASELINE = 'e734fe4d'
 BADGE = 'design_system/component/badge/soft_badge.html'
 CSS = BADGE[:-5] + '.css'
 SECTION = 'application/order/presentation_layer/section/order_list_summary_section.html'
