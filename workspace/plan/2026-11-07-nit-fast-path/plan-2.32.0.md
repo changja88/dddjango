@@ -1,6 +1,6 @@
 # dddjango 2.32.0 — 낱말 · 이름 nit 빠른 길
 
-상태: 배포 끝(2026-11-07 14:54 · 태그 dddjango--v2.32.0 · 커밋 ab7c5fc6 · release 9c277dda). 설계 전문은 `design.md`, 규칙 글의 최종 문장은 `dddjango/commands/dddjango.md` · `dddjango/agents/discipline-reviewer.md`.
+상태: 배포 끝(2026-11-07 14:54 · 태그 dddjango--v2.32.0 · 커밋 d5daf443 · release 54b43139). 설계 전문은 `design.md`, 규칙 글의 최종 문장은 `dddjango/commands/dddjango.md` · `dddjango/agents/discipline-reviewer.md`.
 
 ## 문제
 

@@ -4563,7 +4563,7 @@ BC 오류      presentation_layer/schema/error_out.py  driving_layer/api/bc_erro
         <dd>「<code>contract/exception/</code> 72개 중 55가 <code>_v1</code>」을 작은 미결로 두고 있었다. 플러그인 규칙은 <b>예외 클래스당 1모듈 · 파일명은 주 클래스명 snake_case</b>이고 <code>_v1</code> 조항이 없다 — <b>표준이 아니라 표류</b>다. 대조 때 걷는다.</dd>
 
         <dt>출처</dt>
-        <dd><code>dddjango/skills/discipline-houserules/references/final.md</code> §0·§2 · <code>implementation-django-ninja/references/final.md</code> §6.2 · 결정적 백스톱 <code>check-layer-skeleton</code>·<code>check-error-centralization</code>·<code>check-api-error-controller-contract</code>·<code>check-catch-all-handler</code>·<code>check-openapi-error-declaration</code>·<code>check-synthetic-infra-exc</code>·<code>check-transient-overmapping</code>. 커밋 <code>86c69cc</code>→<code>0f59c75</code>.</dd>
+        <dd><code>dddjango/skills/discipline-houserules/references/final.md</code> §0·§2 · <code>implementation-django-ninja/references/final.md</code> §6.2 · 결정적 백스톱 <code>check-layer-skeleton</code>·<code>check-error-centralization</code>·<code>check-api-error-controller-contract</code>·<code>check-catch-all-handler</code>·<code>check-openapi-error-declaration</code>·<code>check-synthetic-infra-exc</code>·<code>check-transient-overmapping</code>. 커밋 <code>8a01943</code>→<code>327b9e0</code>.</dd>
       </dl>""", done=True),
 card(26, "cron_job/ — 세 번째 입구. 규칙은 새로 쓸 게 없었다", "확정 · 08-06 · 08-07 R10 ⒞", "done",
  "① 칸 · ② 이름 · ③ 화살표 · ④ 앎의 범위 &nbsp;·&nbsp; <code>driving_layer/</code> 의 셋째 칸 &nbsp;·&nbsp; <b>실측할 현행이 없는 유일한 칸</b>",

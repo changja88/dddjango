@@ -1,6 +1,6 @@
 # 2.2.5 짓기 기록 — dddjango-web 2.2.5 (현장 보고 다섯)
 
-- 시작 10-10 03:51(KST) · 운영자 · 바탕 R main `4aec9189`(배포된 2.2.4) · 사본 `<S>/web-225` · 결정 · 판정 · 넣은 것: `plan-2.2.5.md` · 근거 기록 `<S>/web-225-notes/`
+- 시작 10-10 03:51(KST) · 운영자 · 바탕 R main `841b1e6d`(배포된 2.2.4) · 사본 `<S>/web-225` · 결정 · 판정 · 넣은 것: `plan-2.2.5.md` · 근거 기록 `<S>/web-225-notes/`
 - `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`
 
 ## 진행

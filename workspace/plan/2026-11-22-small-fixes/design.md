@@ -1,6 +1,6 @@
 # 설계 v2.1(확정) — dddjango 2.45.0: 새 보고 다섯(F4-181 · 182 · 189 · 201 · 203)
 
-작성 2026-11-22 · 운영자. 배포판 = 2.44.1(4081efdf). 재현 = `a/` ~ `d/` REPORT + 운영자 재현. 검토 처분 = `op-rev-DISPOSITION.md`(v0 = `design-v0.md` · v1 = `design-v1.md`).
+작성 2026-11-22 · 운영자. 배포판 = 2.44.1(b54fcc26). 재현 = `a/` ~ `d/` REPORT + 운영자 재현. 검토 처분 = `op-rev-DISPOSITION.md`(v0 = `design-v0.md` · v1 = `design-v1.md`).
 
 ## 0. 결정
 

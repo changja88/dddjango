@@ -1,6 +1,6 @@
 # 현장 보고 수리 판 — 작은 수리 10건 계획 v2 (dddjango 2.33.0 후보 · 2026-11-09 · 계획 독립 검토 1 반영 12:40)
 
-배포판 2.32.0(태그 `dddjango--v2.32.0` · 9c277dda)으로 12건을 재현했다(재현 yes 10 · partial 2). F4-150 은 사용자 결정(«나» — 별도 API scope 를 표준 자리로)으로 이 판 뒤 따로 큰 판. 이 판은 나머지 10건 + 같은 결함으로 함께 닫히는 F4-140 · F4-144. **F4-156 은 이 판에서 뺀다**(아래 «뺀 것»).
+배포판 2.32.0(태그 `dddjango--v2.32.0` · 54b43139)으로 12건을 재현했다(재현 yes 10 · partial 2). F4-150 은 사용자 결정(«나» — 별도 API scope 를 표준 자리로)으로 이 판 뒤 따로 큰 판. 이 판은 나머지 10건 + 같은 결함으로 함께 닫히는 F4-140 · F4-144. **F4-156 은 이 판에서 뺀다**(아래 «뺀 것»).
 
 판 번호: 2.33.0 — 규범 의무가 늘고(F4-155 architect · F4-48 예보 범위) 예보 채널이 넓어지므로 minor.
 
@@ -39,7 +39,7 @@ Codex 판(`codex-dddjango/skills/dddjango/SKILL.md` 등)은 같은 뜻으로 고
 - 단위 A · B · C 는 맡은 파일이 겹치지 않게 나눠 병렬(구현자 셋 · Claude). 그래프 글은 단위 C 하나가 모아 고치고 `ontology_render.py --apply` 는 C 가 끝에 한 번.
 - **단위 D — 묶기(운영자 · A · B · C 뒤)**: 어느 단위 몫도 아닌 파생물을 한 번에 — `pregate_symbol_kinds.json` · §3 체크리스트 8 의 EXPECTED · 그래프 체크리스트 3 ~ 5(F4-146 · F4-154 는 `final.md` 소스 미러 `corpus_mirror_sync.py --write`) · `make rulepack` · Codex 미러 byte 대조 · 봉인. A · B 는 기대 파일을 직접 고치지 않고 바뀔 줄만 보고한다(병렬 충돌 막기).
 - 되돌아옴 막기: 항목마다 픽스처 · 스모크 줄(옛 판 붉음 → 새 판 녹색).
-- 행동 시험: 재현 장난감(`workspace/scratch/f4-repair-1109/r1` · `r2` · `r3`)을 옛 판(9c277dda 사본)과 새 판에 나란히 — 옛 판은 결함 재현 · 새 판은 해소.
+- 행동 시험: 재현 장난감(`workspace/scratch/f4-repair-1109/r1` · `r2` · `r3`)을 옛 판(54b43139 사본)과 새 판에 나란히 — 옛 판은 결함 재현 · 새 판은 해소.
 - 구현 독립 검토 한 번(과적합 · 다른 규칙과 모순 · 런타임 실현성 · 커밋 뒤에도 같은가) → 지적 재현 → 처분.
 - 검사: `make rulepack` · `make verify` 전체 · rulepack 이 바뀌므로 `make verify-mutation`. 봉인 대상은 커밋 직전 봉인 · 배포 뒤 chore 봉인.
 - 문서: README · `docs/master.html` 이 이 동작을 싣는지 보고(F4-155 architect 의무 · F4-156 예보 재실행 판형) · `dddjango/REQUEST_GUIDE.md` 는 사용자가 쓰는 칸이 안 바뀌어 «바뀔 것 없음» 예상(확인해 보고에).

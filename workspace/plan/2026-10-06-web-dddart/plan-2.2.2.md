@@ -1,7 +1,7 @@
 # dddjango-web 2.2.2 — 옛 배치 단위에 표준 표기로 둔 페이지 · DataSource · 라우터 인식 (운영자 · 10-08 · 진단 · 설계 점검 · 구현 · 구현 검토 · 실제 코드 확인 반영판)
 
 ## 바탕
-- 바탕: 배포된 2.2.1(R main `272d67aa85cd77d8f127016b4ee6c8eca2ddc713`). 2.2.2 는 패치다(검사 수 84 그대로 · 검사 ID 추가 없음 · `KEY_SCHEME` 그대로 · `Makefile` · 매니페스트 구조 변경 없음).
+- 바탕: 배포된 2.2.1(R main `e45343bbba71fbdac1ab09baa06158fdab221ed2`). 2.2.2 는 패치다(검사 수 84 그대로 · 검사 ID 추가 없음 · `KEY_SCHEME` 그대로 · `Makefile` · 매니페스트 구조 변경 없음).
 - 사본: 구현 `<S>/web-222`(네 조각 A · B · C · D 를 다 지은 사본) → 배포분 `<S>/web-222b`(B · C · D 만 옮긴 사본). `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`.
 - 현장 보고: `workspace/eval/field-report-4/2026-09-10-spring-dream-overhaul-lanes.md` F4-61 · F4-57 · F4-58 · F4-60(사용자 파일). 증상 = 레인이 main 을 합치면 먼저 착륙한 다른 레인의 코드에서 나는 구조 검사 지적 다섯(PU2 셋 · IM27 하나 · IM26 하나)이 이 레인의 blocker 로 서고, «검사기 이의» 처분이 위임되지 않아(2.2.0) 본인 답까지 멈춘다. 같은 뿌리로 8-D-1 의 자기 코드 두 줄(PU2) · 8-B-6 의 옛 배치 라우터(NM13 · NM3).
 - 사용자 결정(10-08 · 글자 그대로):

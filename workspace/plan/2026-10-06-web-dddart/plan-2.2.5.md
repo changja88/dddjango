@@ -1,7 +1,7 @@
 # dddjango-web 2.2.5 — 현장 보고 다섯(F4-64 · 65 · 66 · 68 · 69) (운영자 · 10-10 · 진단 · 설계 점검 · 구현 · 구현 검토 · 보완 셋 · 실제 장면 반영판)
 
 ## 바탕
-- 바탕: R main `4aec9189`(dddjango-web 2.2.4). 2.2.5 는 패치다 — 검사 84 → 86(TG2 · TG3 새로) · NM17 좁은 예외 · 글 맞춤.
+- 바탕: R main `841b1e6d`(dddjango-web 2.2.4). 2.2.5 는 패치다 — 검사 84 → 86(TG2 · TG3 새로) · NM17 좁은 예외 · 글 맞춤.
 - 사본 `<S>/web-225`(가지 `web-225`). `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`. 근거 기록 `<S>/web-225-notes/`(진단 · 계획 · 설계 점검 · 구현 · 구현 검토 · fix-1 ~ 3 · 재검토 · 실제 장면 로그).
 - 현장 보고: `workspace/eval/field-report-4/2026-09-10-spring-dream-overhaul-lanes.md` F4-64(6-3-23) · F4-65(6-3-29 G0 멈춤) · F4-66 · F4-68 · F4-69(6-3-26 멈춤).
 - 사용자(글자 그대로):

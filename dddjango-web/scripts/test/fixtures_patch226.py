@@ -34,7 +34,7 @@ SUSPECT = '[info] 승인 병합 %s 의 ^2 %s 를 담은 ref 가 HEAD 가지뿐 �
 FLOW = '[info] TG2 일부 흐름 자동 판정 밖 — %s:%s 동적/미지원 입력은 무관함의 증명이 아니며 discipline 감수 대상'
 KEPT = '  ↳ 이 레인 몫으로 남김: '
 WIDE = 'st,md,im,nm,tg,pj,pu,wv'  # 순환(CY)은 기준선 파일을 쓰므로 두 러너 대조에서 뺀다
-RELEASE_225 = '7f06b55559a0d169029419ddee47fdbb451b323d'  # dddjango-web 2.2.5 — «고치기 전 러너» 의 고정 판
+RELEASE_225 = 'ac2fed69d0603a00cbb13164f722d057021d2138'  # dddjango-web 2.2.5 — «고치기 전 러너» 의 고정 판
 
 
 COUNT_TOKENS: tuple[tuple[str, str], ...] = (

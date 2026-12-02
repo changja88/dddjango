@@ -5077,7 +5077,7 @@ def sw35(td: str) -> "list[str]":
     return x.fails
 
 
-# 2.45.1 `allow_table(snap)`(966e432d) 이 아래 표본에서 낸 표 — `slice=None` 은 이 표와 byte 같아야 한다(연산 키는 파이썬 판마다 글자가 달라 자리표).
+# 2.45.1 `allow_table(snap)`(d1c3dbfc) 이 아래 표본에서 낸 표 — `slice=None` 은 이 표와 byte 같아야 한다(연산 키는 파이썬 판마다 글자가 달라 자리표).
 SL_ALLOW_SNAP: dict = _snap(SL_V1, dict(SL_V2, tests=[dict(SL_V2["tests"][0], expect_add=2, verb="add")]),
                             _vs("V3", ops=(("core", ADD_F),)), retain=(SL_OTHER,), other=(("application/billing/api.py", "공유 표면", "0C"),),
                             renames=({"kind": "case", "path": TP, "class": None, "old": "test_x", "new": "test_y"},),

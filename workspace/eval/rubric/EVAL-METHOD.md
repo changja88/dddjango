@@ -6,7 +6,7 @@
 > **동결 epoch/profile/version**: `2026-08-08-tree-revision` / `dddjango-code-json` /
 > `v5-candidate`. 결과 identity는
 > `epoch + error profile + rubric version + dimension ID`다.
-> **v4 재현 경계**: full SHA `8bf01ce2e4f643733ba9d861b6e791915736f987`(epoch `2026-08-03-code-json`).
+> **v4 재현 경계**: full SHA `3fe6a3c6a7e189956dae31b7145de3e1182b0288`(epoch `2026-08-03-code-json`).
 > **v3 재현 경계**: full SHA `d1fce5b43b13f8447b2a4b78f6c94e74efe8ff19`.
 > working tree의 historical v3 결과 14개는 byte 불변이며 v4로 소급 판정하지 않는다.
 > **측정 대상(사용자 확정)**: 산출물의 *규칙 준수 수준(절대값)* + *기능 정확성*. **baseline 통제 arm 없음.** 판정 바=표준 규칙(§근거 조항), 앵커(RUBRIC §E)=예시.

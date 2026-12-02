@@ -42,7 +42,7 @@ green · 기록 origin_record D0 · P2 옮긴 자리를 안 돌게 한 뒤 다�
 명령 진입 함수로 돈다(병렬 밖).
 부가 관측 obs(정적 규칙) = [범위 안 걸린 줄 · 실린 범위 .py 수 · 범위 밖 예보 줄 · 풀지 못한 import 이름]. 3판(2026-10-24 · F4-107)이
 보는 범위를 «실제로 실리고 돈 시험 쪽 코드»로 바꿔 이 칸 판형이 한꺼번에 바뀌었다 — 그때 기대 표는 이름 든 사례(C-parse ·
-C-read-fail-symlink · reobtain-04) 밖의 판정 · 사유 · 사유 수를 그대로 두고(c55c6992 판 실행 덤프와 글자 대조) obs 칸만 바꿨다.
+C-read-fail-symlink · reobtain-04) 밖의 판정 · 사유 · 사유 수를 그대로 두고(7e4164f4 판 실행 덤프와 글자 대조) obs 칸만 바꿨다.
 exit 0 = 전 칸 기대 일치 · 1 = 불일치 · 실행 실패 · 실행 불능.
 """
 from __future__ import annotations

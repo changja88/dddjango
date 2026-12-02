@@ -1,7 +1,7 @@
 # dddjango-web 2.4.0 — 지속 탭 셸: 하단 탭 막대는 남고 가운데만 바뀐다 · ‹뒤로›도 막대 그대로 (10-11 · 설계 v7 구현판)
 
 ## 바탕
-- 바탕: R main `60d9fd5b`(dddjango-web 2.3.4). 2.4.0 은 마이너다 — 새 규약(지속 셸)과 새 검사 패밀리 SH(SH1~SH5 · 검사 86 → 91종 · 슬라이스 끝 79 → 84종)가 든다. 빚 스캔 지문은 그대로다(SH 는 빚 패밀리 밖). 매니페스트 판은 `make release-web` 이 올린다.
+- 바탕: R main `bd0ccd5d`(dddjango-web 2.3.4). 2.4.0 은 마이너다 — 새 규약(지속 셸)과 새 검사 패밀리 SH(SH1~SH5 · 검사 86 → 91종 · 슬라이스 끝 79 → 84종)가 든다. 빚 스캔 지문은 그대로다(SH 는 빚 패밀리 밖). 매니페스트 판은 `make release-web` 이 올린다.
 - 사본: `<S>/web-f81`. `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`. 정본 설계 `<S>/f81/design-v7.md`(sha256 `9003198116c2…94713fc9` · 수정 10-11 20:58:36 · 종이 점검 마지막 판) · 점검 기록 `<S>/f81/check-v1 ~ v6-{codex,claude}.md` · 브라우저 시험장 `<S>/f81/bench/`(`bench-report-v7.md` · `out/report7.txt` · `out/verdict-v7.json` · `results-v7-meta.json`). 구현자 둘이 같은 사본에서 나눠 고쳤다 — 규칙 글 · 역할 · Coordinator · 가이드 · 저장소 문서 · 기록 / 검사기 · 픽스처. 커밋은 운영자가 검토 뒤 한다.
 - 출발: 현장 보고 F4-81(`workspace/eval/field-report-4/2026-09-10-spring-dream-overhaul-lanes.md` — 6-3-35). 문서 이동 셸은 탭을 누를 때마다 새 문서를 열어 하단 탭 막대가 다시 그려진다 — 앱(iOS 탭 바 · Android 하단 내비 · dddart `StatefulShellRoute`)과 다르다.
 - 사용자 결정:
@@ -110,7 +110,7 @@
 | 항목 | 기대 | 실측 | 근거 |
 |---|---|---|---|
 | `debt.CHECK_IDS` 지문(2.3.3 · 2.4.0) | `e49c83776ff9faf6` 같음 | `e49c83776ff9faf6`(두 벌) | 운영자 10-12 03:25 — `sha256(','.join(debt.CHECK_IDS))[:16]` · 픽스처 Z0 «빚 지문 실측» 단언 |
-| `--debt-scan`(+`--refactor`) 출력 · JSON(`scanned_at` · `scanner.plugin` 빼고) | 바탕 러너와 같음 | 같음 | 픽스처 Z0 «빚 출력 · JSON 동일»(바탕 `e9904dd9` 러너와 대조 · 두 갈래 × 선언 없음 · 있음) — `make verify-web` 의 2.4.0 지속 셸 픽스처 432 / 0 안 |
+| `--debt-scan`(+`--refactor`) 출력 · JSON(`scanned_at` · `scanner.plugin` 빼고) | 바탕 러너와 같음 | 같음 | 픽스처 Z0 «빚 출력 · JSON 동일»(바탕 `2df186b4` 러너와 대조 · 두 갈래 × 선언 없음 · 있음) — `make verify-web` 의 2.4.0 지속 셸 픽스처 432 / 0 안 |
 | 2.3.x 동결본으로 `--debt-residual` | 판 경계 없음 · 판 글자 알림 한 줄 | 잔존 0 · 판 경계 0 · 알림 한 줄 | 픽스처 Z0 «옛 G0 동결본 잔존 0 · 판 경계 0 · 판 글자 알림만» — 같은 432 / 0 안 |
 | `TOTAL_CHECKS` · 슬라이스 끝 | 91 · 84 | 91 · 84(두 벌) | 운영자 10-12 03:25 — `backstop.TOTAL_CHECKS` · `SLICE_END_DEFERRED` |
 

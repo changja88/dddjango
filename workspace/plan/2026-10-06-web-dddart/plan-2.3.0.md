@@ -1,7 +1,7 @@
 # dddjango-web 2.3.0 — 한 web 앱의 화면 제품마다 design_system 뿌리와 문서 셸(F4-71) (운영자 · 10-10 · 사전 설계 둘 · 설계 점검 · 구현 · 구현 검토 · 실제 장면 반영판)
 
 ## 바탕
-- 바탕: R main `9e6e01aa`(dddjango-web 2.2.6). 2.3.0 은 마이너다 — 새 규약(선택형 제품 선언)이 들지만 **검사 86종 그대로**(새 검사 ID 0 · 빚 스캔 지문 `CHECK_IDS` · `KEY_SCHEME` 무변 — 진행 중 레인의 동결본이 «판 경계» 에 걸리지 않게).
+- 바탕: R main `e0b0831b`(dddjango-web 2.2.6). 2.3.0 은 마이너다 — 새 규약(선택형 제품 선언)이 들지만 **검사 86종 그대로**(새 검사 ID 0 · 빚 스캔 지문 `CHECK_IDS` · `KEY_SCHEME` 무변 — 진행 중 레인의 동결본이 «판 경계» 에 걸리지 않게).
 - 사본: 검사기 `<S>/web-230`(2.2.5 위에서 시작) → 보완 `<S>/web-230c` · 글 `<S>/web-230b` → 2.2.6 위로 합침 `<S>/web-230i` → 구현 검토 보완 `<S>/web-230j`. `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`. 근거 기록 `<S>/web-230-notes/`(사전 설계 `design-claude.md` · `design-codex.md` · 설계안 `plan.md` · 설계 점검 `check-230.md` · 구현 `impl-scripts.md` · `impl-docs.md` · 검토 `review-scripts-*.md` · `review-docs-codex.md` · `review-final-*.md` · 보완 `fix-scripts-1.md` · `fix-final.md` · 합치기 `integrate.md` · 운영자 실측 `measure-operator.md` · 원문 `host-measure/`).
 - 현장 보고: `workspace/eval/field-report-4/2026-09-10-spring-dream-overhaul-lanes.md` F4-71(한 web 앱에 운영자 화면과 손님 화면 — 디자인 묶음 두 벌 · 화면 틀 둘인데 플러그인 규약은 뿌리 하나 · 틀 하나 → 손님 쪽 옛 파일 넷이 «옮길 자리가 없는 빚» 으로 남아 6-3-32 · 6-3-33 · 6-3-26 이 멈춤).
 - 사용자(글자 그대로):
@@ -48,7 +48,7 @@
 ## 멈출 기준과 결과
 | 기준 | 결과 |
 |---|---|
-| S1 픽스처 · `make verify-web` | 2,607 실패 0(본체 171 · extract 53 · contract 13 · 2.2.5 픽스처 308 · patch226 114 · patch230 956 · debt 119 · subst 196 · sdk 368 · refactor_audit 309) · exit 0(최종 판 `5beeedfa`) |
+| S1 픽스처 · `make verify-web` | 2,607 실패 0(본체 171 · extract 53 · contract 13 · 2.2.5 픽스처 308 · patch226 114 · patch230 956 · debt 119 · subst 196 · sdk 368 · refactor_audit 309) · exit 0(최종 판 `884960c8`) |
 | S2-무변 실제 장면 여덟(`<S>/web-226-notes/s2.sh`) | 여덟 모두 2.2.6 과 **byte 동일** |
 | S2-무변 호스트 main 사본(`e3899198f` · 선언 없음) `--debt-scan --json` | 2.2.6 과 JSON(`scanned_at` 밖 전부) · 글 출력 같음(키 468 · 발견 635) |
 | S2-판 경계 없음(6-3-33 장면 · 2.2.3 으로 동결한 기록 폴더에 `--debt-residual`) | 2.2.6 과 출력 byte 동일 · «판 경계» 0 · 선언을 얹은 뒤에도 «판 경계» 0(«G0 에 없던 키 4 — 보고만») |
@@ -56,7 +56,7 @@
 | S2-잘못된 셸(6-3-13 장면에 «선언이 든 main» 을 승인 병합으로 받음) | 레인이 지은 손님 화면 둘(`preferences_view.html:1` · `shared_chart_view.html:1`)에 IM26 + 그 화면의 IM13 7 = 이 레인 몫 · main 이 들인 쇼케이스 · 가입 완료의 발견 12 는 승인 유입(종료 코드 밖) |
 | S2-선언 오류(깨진 선언 열여섯 꼴 × 입구 여덟) | 모두 exit 1 «판정 불가 — 제품 선언 …» · `--subst-check` 만 설계대로 선언을 읽지 않음 |
 | S3 구현 검토(Codex · Claude) | 검사기 · 글 따로(Codex 차단 3 · Claude 차단 2 / 글 Codex 차단 3) → 보완 1 · 합치기 → 합친 판(Codex 차단 4 — 셋 재현 · 하나 의도된 차이 / Claude 실해 차단 0) → 보완 → 재검토(Codex 차단 1 — 필터 붙은 `{% static %}` 과보고 · 재현 / Claude 차단 0) → 보완 둘째 → 재검토(Codex «배포 가능 · 차단 0» / Claude «배포 가능 · 차단 0» — 임시 저장소 재현 · 선언 없는 프로젝트 게이트 · `--all` · 빚 스캔 byte 동일) |
-| S2 최종 판 재측정(`5beeedfa`) | 실제 장면 여덟 2.2.6 과 byte 동일 · 호스트 시점 넷 앞 후보와 같음(선언 전 2.2.6 과 같음) · 1단계 게이트 · 치환 확인 exit 0 · 필터 꼴 둘 IM13 0 · `./` 꼴 · 꼬리 안 `/../` 꼴 IM13 1 · 선언 없는 프로젝트의 `plan web/product_registry.json` 오류 문구 2.2.6 과 같음 · 6-3-33 잔존 2.2.6 과 같음 · 6-3-13 병합 장면 앞 후보와 같음 |
+| S2 최종 판 재측정(`884960c8`) | 실제 장면 여덟 2.2.6 과 byte 동일 · 호스트 시점 넷 앞 후보와 같음(선언 전 2.2.6 과 같음) · 1단계 게이트 · 치환 확인 exit 0 · 필터 꼴 둘 IM13 0 · `./` 꼴 · 꼬리 안 `/../` 꼴 IM13 1 · 선언 없는 프로젝트의 `plan web/product_registry.json` 오류 문구 2.2.6 과 같음 · 6-3-33 잔존 2.2.6 과 같음 · 6-3-13 병합 장면 앞 후보와 같음 |
 
 ## 알려진 한계
 - **선언 없는 프로젝트의 2.2.6 대비 출력 차이(의도된 것 다섯)**: ⓐ 치환 확인이 static 접두를 건너는 이동을 받는다 ⓑ 참조 완전성 grep 의 판정 명령 기록에 `':(exclude)web/product_registry.json'` 토큰이 붙는다 ⓒ 수신 증명의 링크 조사 범위(루트가 저장소 하위 폴더일 때만 달라진다) ⓓ PU2 ③ 의 JS 판독(점 · `?.` 바로 뒤 낱말과 `#이름` 은 속성 이름 · 숫자 리터럴은 한 토큰 — 2.2.6 이 놓치던 `range.in / Kakao.x() / 2` · `1..in / …` · `this.#in / …` 의 참조를 세고, 2.2.6 이 판독 불명으로 소비로 세던 `1. / "Kakao" / 2` 는 참조 아님) ⓔ `web/product_registry.json` 이 있는지 조사할 수 없는 환경(예: `web/` 탐색 권한 없음)은 exit 1 «판정 불가» — 2.2.6 은 아무것도 검사하지 못한 채 통과했다.

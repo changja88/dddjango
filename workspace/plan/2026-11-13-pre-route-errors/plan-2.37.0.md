@@ -1,6 +1,6 @@
 # dddjango 2.37.0 — API 문서에 그 경로에서 날 수 있는 오류를 모두(경로 앞 응답)
 
-상태: 배포 끝(2026-11-13 20:15 · 태그 `dddjango--v2.37.0` · 커밋 ff6b0cf9 · 캐시 지시 머리 f8d47066 · release 89545aab · 봉인 4b3433c6).
+상태: 배포 끝(2026-11-13 20:15 · 태그 `dddjango--v2.37.0` · 커밋 ffe128e4 · 캐시 지시 머리 1cc89c2c · release 22e522b7 · 봉인 2cd64d35).
 
 - 설계 전문: `design.md` — v3.1 · 재현 · 시제품 · 꼴 · 검사기 a ~ g · 글 자리 · 리팩토링 길 · 한계 · 검토 처분 §10 ~ §15.
 - 계획: `plan.md` — v1.
@@ -78,7 +78,7 @@
   - f(머리 보충 빠짐) 35 — 캐시 지시 머리를 뺀 뒤.
   - ⓓ 0.
   - 그 밖의 검사기 차이 0.
-- **push 전**(커밋 ff6b0cf9 · f8d47066):
+- **push 전**(커밋 ffe128e4 · 1cc89c2c):
   - `make verify` 6/6 — 탐침 묶음은 알려진 부하 흔들림(`old-13`) 뒤 단독 재실행으로 녹색.
   - `make verify-mutation` exit 0(변이 12 · 81 · 줄 대조 127 · registry_gate 11 · pre-gate 21 · behavior_guard 9 · refactor_audit 5 전부 red).
 - **배포**: 깨끗한 클론의 `make release` 안 `make verify` 6/6(2112초) · 봉인 `--check --draft` green(그룹 10 · 봉인 파일 271).

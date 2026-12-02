@@ -35,7 +35,7 @@ v1.2 = v1.1 + 좁은 재확인 사소 둘(가림 줄 글자 · 시험 사례 자
 3. T 트리 다시 매김(합친 main 위) → 대조 스크립트 · `derive_path_globs --check` · `tree_mirror_check` · `spec_lint` green → T 짧은 검토.
 4. 체크리스트 8 → 봉인 `--write` · `--check --draft` → 커밋(경로 하나씩) → `make verify` · `make verify-mutation` → 장부 다시 읽기(배포 직전) → push → 깨끗한 클론 `make release`(minor → 2.41.0) → 노트 · 봉인 chore(json + T2-0b 설계 문서 둘) → 판 기록 · 장부 처분 · 작업 리스트 · 진행표 · 정리(일 폴더 · `impl/wt-*` worktree 와 임시 브랜치 · `work-a/wt-lane` · 리허설 없음).
 
-## 4. 행동 시험(옛 판 = 18e335e3 고정 · 새 판 = 합친 main)
+## 4. 행동 시험(옛 판 = 046aa697 고정 · 새 판 = 합친 main)
 
 - 장난감 `work-a/toys` · 적대 꼴 `rv-c/adv`: 설계 §4 끝 «꼴별 기대» 그대로(옛 판은 재현 표 R1 ~ R10 그대로) · 단일 API `api/v1/` = 0.
 - 현장 사본 `field/`: positional — #429 · #107 · #109 사라지고 `[#440] urls.py:86` 하나 · 내부 #16 `--anchor HEAD~1` exit 0(앵커 기존분) · 현장 사본의 진행 레인 worktree 에서 registry_gate 귀속 34 → 33.

@@ -16,7 +16,7 @@
 
 1. P ∥ F ∥ G(같은 단계 안 병렬 · 각자 worktree · 단위 확인 §3 까지).
 2. 운영자: 옛 diff 없이 `git apply` 로 main 작업 트리에 넣고 byte 대조 → main 에서 `make probe-env` · `uv pip check` → Makefile verify-base-core 에 되돌아옴 막기 grep 계약 줄(coder · 조정자 · Claude · Codex 네 파일 — `--no-fix --force-exclude` · «정렬 맞춤»)을 운영자가 더함(I6).
-3. **행동 시험 넷**(§4 · 새 판 = 합친 작업 트리 scripts 사본 · 옛 판 = `rel/` 7a9302c4) — 결과를 검토 입력에.
+3. **행동 시험 넷**(§4 · 새 판 = 합친 작업 트리 scripts 사본 · 옛 판 = `rel/` 5517f62f) — 결과를 검토 입력에.
 4. 구현 독립 검토 둘(IC 코드 · IT 글 · 질문에 «커밋 뒤에도 같은 결과인가») → 지적 재현 · 처분 → 좁은 재확인(셋째에도 차단이면 멈추고 묻는다). 검토 반영으로 글을 다시 고치면 같은 판 안 Expression 규칙: 새 Expression 없이 이번 판 Expression 글 고침 → 다시 렌더 → 커밋 안 한 LEDGER 행 고침 · 덧붙임 → q4 `--emit` → `make rulepack` → rulepack_smoke.
 5. 체크리스트 8(Codex byte 미러 · 검사기 무변이라 골든 해당 확인 · `pregate_symbol_kinds` 재소성 불필요 확인(입력이 check-*.py · checker_target.py 뿐) · 마지막) → 봉인 `manifest_seal.py --write` → `--check --draft`.
 6. 커밋(경로 하나씩) → `make verify` 전체 + `make verify-mutation` → 커밋 뒤 행동 시험 1(SSE) 한 번 더(«커밋 뒤 같음»).
@@ -30,7 +30,7 @@
 - **F**: `folder_group_fixture_run.py`(기존 567 + 새 사례) + `--mutation-test` · 3.9 다리 · `pregate_fixture_run.py` + `--mutation-test` · `pregate_transcription_smoke` · `pregate_field_report_smoke` · `registry_gate_smoke` · `behavior_guard_fixture_run` · `refactor_audit_fixture_run` · byte 미러.
 - **G**: `make verify-ontology`(worktree 에 `.venv` 링크) · `ontology_rulepack.py --check` · `rulepack_smoke.py`(G12 걸리면 scope-limit-norms 분류 · DRIFT_REVIEWED) · `ontology_structural_check` · `ontology_issued_check` · `ontology_ledger_check` · `ontology_hierarchy_check --with-golden` · `query_golden_check` · Makefile `:197-198` grep 두 줄 · README 대상 명령(§1 사람용 가이드) · archify 렌더 결과 눈 확인.
 
-## 4. 행동 시험(옛 판 = `rel/` 7a9302c4 · 새 판 = 합친 작업 트리 사본)
+## 4. 행동 시험(옛 판 = `rel/` 5517f62f · 새 판 = 합친 작업 트리 사본)
 
 1. SSE 사본(레인 출발 커밋): 옛 판 `support --collect` exit 2(사유 426) → 새 판 exit 0(지원) · 엔진 run 모드 결과 증거 366/366.
 2. 비동기 공격 장난감(미리 시작 + 삼킴): 옛 판 G0 정지 → 새 판 G0 통과 · G2 red(결과 증거 없음) — «관문만 걷은» 구현과도 가름.

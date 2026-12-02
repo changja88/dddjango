@@ -1,6 +1,6 @@
 # 계획 v1.1 — dddjango 2.44.0: 리팩토링 도구 한계 둘(F4-199 · F4-200) + 동작 보존 장치의 지금 판 구멍
 
-작성 2026-11-21 · 운영자. v1 → v1.1: 계획 검토 T(차단 0 · 중요 1 · 사소 5) · P 셋째(중요 1 · 사소 4) 모두 받음(`op-rev-DISPOSITION.md` 끝 두 절). 설계 = `design.md`(머리 · 결정 D1 ~ D10) + §A `design-a.md`(F4-199 · patch-d) + §B `design-b.md` v2 · `design-b-v3.md` · `design-b-v4.md`(F4-200 · D8 · D9) + 규칙 글 정본 `rules-final.md`. 설계 검토 T · P 처분 `op-rev-DISPOSITION.md`(검토 T 둘째 재확인 차단 · 중요 0 · 검토 P 둘째 재확인 중요 2 는 글 고침 — 이 계획 검토에서 셋째로 좁게 확인). 기준 main = `d2cc5ce1`(2.43.0 release `6fd4eb16` 뒤 봉인 · 기록 커밋만 — scripts · 그래프 무변) · 옛 판 대조 = `6fd4eb16`(HEAD 금지).
+작성 2026-11-21 · 운영자. v1 → v1.1: 계획 검토 T(차단 0 · 중요 1 · 사소 5) · P 셋째(중요 1 · 사소 4) 모두 받음(`op-rev-DISPOSITION.md` 끝 두 절). 설계 = `design.md`(머리 · 결정 D1 ~ D10) + §A `design-a.md`(F4-199 · patch-d) + §B `design-b.md` v2 · `design-b-v3.md` · `design-b-v4.md`(F4-200 · D8 · D9) + 규칙 글 정본 `rules-final.md`. 설계 검토 T · P 처분 `op-rev-DISPOSITION.md`(검토 T 둘째 재확인 차단 · 중요 0 · 검토 P 둘째 재확인 중요 2 는 글 고침 — 이 계획 검토에서 셋째로 좁게 확인). 기준 main = `8e260533`(2.43.0 release `efbfcbcf` 뒤 봉인 · 기록 커밋만 — scripts · 그래프 무변) · 옛 판 대조 = `efbfcbcf`(HEAD 금지).
 
 ## 1. 단위 · 맡은 파일(겹치지 않게)
 
@@ -11,8 +11,8 @@
 | G 글 | `ontology/rules/command-dddjango.ttl`(R-3791 새 · R-3633 rev4) · `ontology/wiring/command-dddjango.ttl`(R-3791 delegatedTo · enforcedBy · R-3633 enforcedBy behavior_guard 더함) · `agent-coder.ttl`(R-3649 rev3) · `agent-design-architect.ttl`(R-3644 rev3) · `agent-discipline-reviewer.ttl`(R-3647 rev2) · 이름표 다섯 · Codex `codex-dddjango/skills/dddjango/SKILL.md`(b13 글자 그대로 — G 가 자기 worktree 에서 `ontology_render.py --apply command-dddjango` 로 렌더한 글을 옮김 · 합친 뒤 운영자가 `runtime_parity_check` 로 대조) · `dddjango-coder` · `dddjango-design-architect` · `dddjango-discipline-reviewer` SKILL(같은 뜻) · `README.md:321` · `docs/master/work_flow.spec.json` · `docs/master/master.html` 기준 판 | `rules-final.md` 문안 그대로 그래프에 · 새 Expression `@<구현일>` · revisionKind amendment · 이름표 · Codex · 문서 | rules-final §1 ~ §7 |
 | 운영자 | `ontology/ISSUED`(R-3791 한 줄 손으로) · 렌더 산출물(`dddjango/commands/dddjango.md` · `agents/*.md` · Codex references) · `ontology/LEDGER.tsv`(네 행) · target-counts · q4 golden · `dddjango/scripts/rulepack.json`(두 사본) · 골든(바뀌면 — `findings_count_matrix` · `checker_baseline_matrix` · `gen_pregate_symbol_kinds`) · `workspace/tools/anchor_diff_smoke.py` 등 공용 도구 기대(돌려서 바뀌면) · 파생 문서(`docs/master/work_flow.html` · `file_tree.html` · mkrev2 뒤 decision-record 되돌리기) · 매니페스트 판 · 봉인 | 합치기 뒤 파생물 · 검사 · 배포 | — |
 
-- 구현자는 Claude 서브에이전트 셋(A · B · G), 각자 `workspace/scratch/refactor-tools-1121/wt-<단위>/`(main `d2cc5ce1` 의 git worktree · 임시 브랜치 `tmp/impl44-<단위>`)에서 일하고 자기 브랜치에 커밋 → 운영자가 diff 를 main 작업 트리에 apply. 지시문 = `IMPL-BRIEF.md`(DEVELOPMENT §7.5 늘 적는 것 · 장치 단위는 §3 체크리스트 8 · 대상 저장소 · 레인 폴더 읽기만 · 읽기 전용 git 포함 명령 금지 · /tmp 금지 · 끝 보고는 본문으로 — 하위 에이전트는 보고 파일을 못 씀).
-- 수리판은 배포판 2.43.0 사본 위에서 만든 것이고 main 은 그 뒤 바뀌지 않았다(계획 검토 T 확인 · 구현 시작 때 `git diff 6fd4eb16 d2cc5ce1 -- dddjango/scripts codex-dddjango/skills/dddjango/scripts workspace/tools Makefile ontology` 빈 것 다시 확인).
+- 구현자는 Claude 서브에이전트 셋(A · B · G), 각자 `workspace/scratch/refactor-tools-1121/wt-<단위>/`(main `8e260533` 의 git worktree · 임시 브랜치 `tmp/impl44-<단위>`)에서 일하고 자기 브랜치에 커밋 → 운영자가 diff 를 main 작업 트리에 apply. 지시문 = `IMPL-BRIEF.md`(DEVELOPMENT §7.5 늘 적는 것 · 장치 단위는 §3 체크리스트 8 · 대상 저장소 · 레인 폴더 읽기만 · 읽기 전용 git 포함 명령 금지 · /tmp 금지 · 끝 보고는 본문으로 — 하위 에이전트는 보고 파일을 못 씀).
+- 수리판은 배포판 2.43.0 사본 위에서 만든 것이고 main 은 그 뒤 바뀌지 않았다(계획 검토 T 확인 · 구현 시작 때 `git diff efbfcbcf 8e260533 -- dddjango/scripts codex-dddjango/skills/dddjango/scripts workspace/tools Makefile ontology` 빈 것 다시 확인).
 
 ## 2. 차례
 
@@ -20,7 +20,7 @@
 2. 받은 diff 를 main 작업 트리에 `git apply`(시작 시각 뒤 바뀐 파일 목록 = 맡은 파일 대조) · ISSUED.
 3. 그래프 파이프라인(운영자): canon_turtle 왕복 → ontology_gate → `ontology_render.py --apply` → LEDGER 네 행 → target-counts(NormShape · WorkShape 3800 · ExpressionShape 4509) → q4 golden → `make rulepack` → corpus_mirror_sync `--write` → `runtime_parity_check`(Coordinator Codex 글자 대조) → 소스 미러 대조.
 4. 골든 · 공용 도구 기대: 돌려서 바뀐 것만(바뀌면 그 줄을 재현해 까닭 확인 뒤 받음).
-5. 행동 시험(§4 — 옛 판 `6fd4eb16` · 새 판 나란히).
+5. 행동 시험(§4 — 옛 판 `efbfcbcf` · 새 판 나란히).
 6. 구현 독립 검토 둘(도구 IT · 글 IP — IP 는 rules-final 문안 · 이름표 다섯 · Codex 넷 · README 대조) → 지적 재현 → 고침 → 좁은 재확인.
 7. 체크리스트 8 · 봉인 → 커밋(경로 하나씩) → `make verify` 전체 + `make verify-mutation` → 장부 다시 읽기 → push → 깨끗한 클론 `make release`(2.44.0 minor) → 노트 → 봉인 chore 둘 → 판 기록 `workspace/plan/2026-11-21-refactor-tools/`(design · rules-final · plan · plan-2.44.0) → 작업 리스트 · 장부 처분 · 정리 · 보고(요청 가이드 «바뀔 것 없음» — dddjango · dddjango-web 한 줄).
 
@@ -31,7 +31,7 @@
 
 ## 4. 행동 시험(옛 판 결함 재현 · 새 판 해소)
 
-| 보고 · 몫 | 옛 판(6fd4eb16) | 새 판 |
+| 보고 · 몫 | 옛 판(efbfcbcf) | 새 판 |
 |---|---|---|
 | F4-199 | 현장 사본 `changes --gate` red 5 · 장난감 RD-W16 · 24 red | red 0 · digest = 현장 마지막 확정 줄 · 뒤 슬라이스 인용 red 에 고칠 길 꼬리 · 보존 red(W18 · W26) 지킴 |
 | F4-200 | 현장 H11 꼴(`T * 5` → `T * SLACK`) 0T · 0F red | 개별 감사 · 값 5 → 6 은 red · V 인용 원소 ① 은 red |
