@@ -1,10 +1,10 @@
 # dddjango 2.34.0 — 레인을 멈추는 현장 보고 수리 13건
 
-상태: 배포 끝(2026-11-10 02:39 · 태그 `dddjango--v2.34.0` · 커밋 4d785333 · release 98dac918 · 봉인 425ab211). 계획 전문(항목마다 고친 자리 · 파일 · 일하는 법)은 `plan.md`, 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-architect.md` · `dddjango/agents/design-review-api.md` · `dddjango/agents/design-review-ddd.md` · 스킬 `implementation-django-ninja` · `architecture-api` · `discipline-houserules` 에 있다.
+상태: 배포 끝(2026-11-10 02:39 · 태그 `dddjango--v2.34.0` · 커밋 177e27df · release cb23c2c7 · 봉인 d486937e). 계획 전문(항목마다 고친 자리 · 파일 · 일하는 법)은 `plan.md`, 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-architect.md` · `dddjango/agents/design-review-api.md` · `dddjango/agents/design-review-ddd.md` · 스킬 `implementation-django-ninja` · `architecture-api` · `discipline-houserules` 에 있다.
 
 ## 범위
 
-장부의 열린 항목 46건을 읽어 대조한 뒤(고쳐짐 1 · 일부 11 · 그대로 34), 묶음 순서 1판 «레인을 멈춤» 을 배포판 2.33.0(태그 `dddjango--v2.33.0` · a4f005ec)으로 재현했다. F4-34 · F4-55 는 현장 꼴이 쓰임새 호출 뒤라 대상에서 빠졌다.
+장부의 열린 항목 46건을 읽어 대조한 뒤(고쳐짐 1 · 일부 11 · 그대로 34), 묶음 순서 1판 «레인을 멈춤» 을 배포판 2.33.0(태그 `dddjango--v2.33.0` · 27e22b48)으로 재현했다. F4-34 · F4-55 는 현장 꼴이 쓰임새 호출 뒤라 대상에서 빠졌다.
 
 | 묶음 | 항목 | 고친 것 |
 |---|---|---|

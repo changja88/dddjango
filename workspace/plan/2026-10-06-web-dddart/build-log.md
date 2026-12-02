@@ -2,7 +2,7 @@
 
 - 시작 03:10:34 · 마지막 검증 04:16:12 · 기록 닫음 04:18:16 (모두 `date` 출력 · 10-06 KST) · 걸린 시간 1시간 8분
 - 지시서 `web-new/brief-W3.md` · 대응 규약 `web-new/mapping.md`(lead 작성 — 트리 · 이름 · 낱말 대응 · 검사 패밀리)
-- 원본: dddart HEAD `737d42b`(`/Users/hyun/Desktop/dddart/dddart` · `codex-dddart`) · 지금 web 판 HEAD `0cdb10f5` v1.3.1(`web-new/head/` 에 `git archive` 로 풂 — 바탕 자료 · 읽기만)
+- 원본: dddart HEAD `737d42b`(`/Users/hyun/Desktop/dddart/dddart` · `codex-dddart`) · 지금 web 판 HEAD `620b758d` v1.3.1(`web-new/head/` 에 `git archive` 로 풂 — 바탕 자료 · 읽기만)
 - 산출: `web-new/dddjango-web/`(Claude 판 56 파일 860,188 B) · `web-new/codex-dddjango-web/`(Codex 판 54 파일 828,554 B) · `web-new/release-prep/`(배포 준비 초안 — 운영자 추가 요구)
 - 저장소 파일 · git 쓰기 · 커밋 · 배포 없음. 코드 탐색 MCP · 코드 그래프 도구 쓰지 않음.
 
@@ -175,7 +175,7 @@ dddart 에 없는 새 파일(10):
 | `development-md.diff` | 15,566 | docs/DEVELOPMENT.md 의 dddjango-web 설명 |
 | `release-notes-2.0.0.md` | 8,324 | 배포 노트 초안 |
 | `move-plan.md` | 17,964 | 옮겨 넣기 경로 목록 — 지움 123(Claude 57 · Codex 66) · 새로 63(29 · 34) · 같은 경로 47(27 · 20 · 그중 byte 그대로 18) · 새 판 전체 110(56 · 54) · 순서 · 운영자가 정할 것 셋 |
-- diff 다섯은 HEAD `0cdb10f5` 사본에 `patch -p1` 로 적용됨(04:17:34 확인). 저장소 파일에는 적용하지 않았다. make 타깃 실행 없음.
+- diff 다섯은 HEAD `620b758d` 사본에 `patch -p1` 로 적용됨(04:17:34 확인). 저장소 파일에는 적용하지 않았다. make 타깃 실행 없음.
 - dddjango 배포가 Makefile · AGENTS.md · DEVELOPMENT.md · README.md 를 바꾸면 diff 를 다시 맞춰야 한다.
 
 ## 11. scratch 에 남은 작업 파일(산출물 아님)

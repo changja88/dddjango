@@ -5,7 +5,7 @@
 # 3판 단위 c 초안 v2 — F4-29 · F4-45(규칙 글 · 에이전트 글)
 
 - 재현자 C · v1 2026-11-16 03시대 · v2 2026-11-16 09시대 · **v3 2026-11-16 09시대**(KST · `date` 실측). v3 은 좁은 재확인 1(`review-c/RECHECK-1.md` · 새 지적 N1 · N2 · N3 · 걱정 하나)과 처분(`op-rev/DISPOSITION.md` «좁은 재확인 1»)을 받아 고쳤다 — 끝 절 «v2 → v3 바뀐 것». v2 는 설계 독립 검토(`pan3-1116/review-c/REVIEW.md` · 중요 5 · 사소 9)와 운영자 처분(`op-rev/DISPOSITION.md` «review-c»)을 모두 받아 고쳤다. 바뀐 것은 끝 절 «v1 → v2 바뀐 것».
-- 대조: 배포판 2.39.0(`dddjango--v2.39.0` = f36fa9f9) 사본 `pan3-1116/rel/`. 2.39.0 → main b29635ca 사이 `dddjango/` · `codex-dddjango/` · `ontology/` 변경 0행.
+- 대조: 배포판 2.39.0(`dddjango--v2.39.0` = 23a85149) 사본 `pan3-1116/rel/`. 2.39.0 → main 51f170a2 사이 `dddjango/` · `codex-dddjango/` · `ontology/` 변경 0행.
 - 두 항목 모두 글 항목이다. 검사기 판정이 바뀌지 않아 현장 사본(리허설 클론) 대조는 해당 없음.
 - 돌린 것(모두 `pan3-1116/c/` 안 · 홀로 선 장난감 또는 읽기만):
   - v1: `toy45.sh` · `toy45-pathspec.sh` → `*.out`(git 읽기 길 · 글롭이 먹는 명령).
@@ -28,7 +28,7 @@
 | `rel/dddjango/scripts/design_pregate.py:12` · `:488` · `design-architect.md:92` | pre-gate 는 기계 블록만 전사 — «산문 추론 재료는 0» | (pre-gate 성문 묶음) |
 | `rel/dddjango/scripts/*.py` | 한글 수 낱말 · 목록 길이를 보는 도구 0 | — |
 
-- 문장은 fac248bb(2026-05-27)부터 안 바뀌었다(2.18.4 `:105` = 2.39.0 `:114`). 보고 때 «§15» 는 dddjango 규칙 번호가 아니라 현장 명세 안에 architect 가 스스로 만든 «자기모순 스캔» 절 번호다.
+- 문장은 1aab2867(2026-05-27)부터 안 바뀌었다(2.18.4 `:105` = 2.39.0 `:114`). 보고 때 «§15» 는 dddjango 규칙 번호가 아니라 현장 명세 안에 architect 가 스스로 만든 «자기모순 스캔» 절 번호다.
 - 현장 꼴: 슬라이스 절이 «docstring 셋» 이라 적고, 도메인 절은 고칠 docstring 을 메서드별 불릿 안에 흩어 둘만 적음 → coder 는 둘만 씀 → Phase 2 S2 경량 감사가 nit 로 잡음. 현장 architect 는 다른 자리에서는 셈 대조를 했지만 규칙이 요구하지 않아 고르게 하지 않았다.
 
 ### 원인
@@ -75,7 +75,7 @@ R-1754 의 대조 거리 목록이 «같은 개념의 소유권 · 명명 · 시
 | `rel/codex-dddjango/skills/dddjango-acceptance-tester/SKILL.md:58` · `:60` · `:62` · `:64` · `:66` | 같은 뜻(`:64` «읽기는 셸의 읽기 명령만» · git 금지 같음) | — |
 | `rel/codex-dddjango/skills/dddjango/SKILL.md:175` | 조정자 arrange 점검 같은 뜻 | — |
 
-- git 금지는 모드가 생긴 e6aa40e9(2026-10-01 · C7)부터이고 2.19.1 · 2.39.0 모두 같다. 고쳐진 판 없음.
+- git 금지는 모드가 생긴 0f0de15a(2026-10-01 · C7)부터이고 2.19.1 · 2.39.0 모두 같다. 고쳐진 판 없음.
 - 현장 꼴: Phase 2 설계 반송 뒤 G1′ 다발의 arrange 점검. 작업 트리에 이 실행의 S1 ~ S3 산출이 미커밋으로 섞여 있어, 조정자가 «승인 머지 판을 `git show <머지>:<경로>` 로 읽으라» 고 지정했고 역할은 «목록이 git 을 뺀다» 는 알림을 남긴 채 그 길로 판정했다(검색 후보는 작업 트리 `grep -l` · 인용은 머지 판 · 같은 기록에 pytest 설정 절도 머지 판에서 읽음 — 시험 쪽 정의 밖).
 
 ### 장난감
@@ -181,7 +181,7 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 
 # 3판 단위 b v3 — 검사기 ⓓ 후보 소음 셋(F4-26 · F4-32 · F4-95): 재현 · 원인 · 고칠 방향 초안
 
-- 바탕: 배포판 dddjango 2.39.0(태그 `dddjango--v2.39.0` = f36fa9f9) 사본 `pan3-1116/rel/` 의 검사기로 잼. main = b29635ca(배포 뒤 문서만).
+- 바탕: 배포판 dddjango 2.39.0(태그 `dddjango--v2.39.0` = 23a85149) 사본 `pan3-1116/rel/` 의 검사기로 잼. main = 51f170a2(배포 뒤 문서만).
 - 장부: 발췌 `pan3-1116/LEDGER-EXCERPT.md`(읽은 때 11-16 · 마지막 F4-180). v1 잰 때 11-16 03시대 · v2 잰 때 11-16 13시대 · v3 잰 때 11-16 14시대(`date`).
 - 입력: 설계 독립 검토 `pan3-1116/review-b/REVIEW.md`(차단 1 · 중요 2 · 사소 5) · 좁은 재확인 1 `review-b/RECHECK-1.md`(차단 0 · 중요 2 · 사소 6) ·
   처분 `pan3-1116/op-rev/DISPOSITION.md` «review-b» · «F4-95 사용자 결정» · «review-b 좁은 재확인 1» 절. v3 잰 때 11-16 14시대.
@@ -222,7 +222,7 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 | 항목 | 2.39.0 재현 | 원인(배포판 사본 줄) | 추천(v3) | 규칙 목적 | 현장 사본 ⓓ |
 |---|---|---|---|---|---|
 | F4-26 #257 | 재현됨(그대로) | `check-domain-model.py:497-507` — 끝 문장 = `m.body[-1]` 하나 · `return` 은 확인이 아님 · `self._version += 1`(AugAssign)은 상태 변경 셈 밖 | 끝이 «확인 호출 + 값만 돌려주는 return» 이고 확인 없이 빠져나가는 다른 길이 없으면 확인으로 끝난 것 | 닿지 않음(질문 생략) | 120 → 74 |
-| F4-32 #485 현장 `draw_…` 이름 | 이미 고쳐짐 — 2.27.3(ffbacbd5 · 10-26 · F4-114 동사 목록 넓힘) | — | — | — | — |
+| F4-32 #485 현장 `draw_…` 이름 | 이미 고쳐짐 — 2.27.3(5c19f861 · 10-26 · F4-114 동사 목록 넓힘) | — | — | — | — |
 | F4-32 #191 `get_<x>_detail` | 재현됨(그대로) | `check-usecase-dto-placement.py:508-509` — 명사 접미를 머리와 무관하게 물음 | 묻는 동사 머리 넷(get · find · list · count)으로 시작하면 명사 접미를 묻지 않음 | 닿지 않음(질문 생략) | 4 → 0 |
 | F4-95 #485 `replace` · 현장 이름 둘 | 이미 고쳐짐 — 2.27.3(같은 커밋) | — | — | — | — |
 | F4-95 #485 `url` | 재현됨(그대로) | `check-port-adapter-pairing.py:297-301` — «묻는 꼴» 을 접두로만 가늠 | 사용자 결정대로 — 원시 값 · Enum(`enum` · `django` 기저)과 그 목록 · 선택 반환 + 모호 동사 머리 아님이면 묻지 않음 · 규칙 1 ~ 4 를 그래프에 · 물음 글 맞춤 | **사용자 결정(11-16 13:30 «확정»)** | 69 → 38 |
@@ -249,7 +249,7 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
   - ② «상태를 바꾸는 메서드» 는 `self.<x> = …` 대입(Assign · AnnAssign)이 있을 때만이다(493-496행). `self._version += 1`(AugAssign)이나 도움 메서드로 바꾸는
     몸은 셈 밖이다. 그래서 if 안 `self._note = None` 이 생기자 비로소 «상태 변경» 으로 세어져 ① 에 걸렸다. «끝 위치를 잘못 잡는다» 는 현장 추정은 반만 맞다.
   - (사각) ③ 끝이 `if` 면 무엇을 하든 확인으로 친다(499행) · ④ 확인 낱말은 부분 글로 맞춘다(500-503행 — `_invalidate_cache` 의 valid).
-- 처음 꼴 그대로다(`git log -S ends_with_check` = 7f695bbc 트리 재건 하나).
+- 처음 꼴 그대로다(`git log -S ends_with_check` = be6d2e67 트리 재건 하나).
 
 ### 같은 꼴의 다른 자리
 - 같은 «끝에 불변식 확인» 판정은 이 한 곳뿐이다. 다른 `body[-1]` 쓰임(`check-api-error-controller-contract.py:3502` · `:4217` · `check-domain-model.py:1347` ·
@@ -298,13 +298,13 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 ## 2. F4-32 — #485 현장 `draw_…` 이름(고쳐짐) · ⓓ#191 `get_<x>_detail`(그대로)
 
 ### #485 `draw` — 이미 고쳐짐
-- 2.27.3 커밋 ffbacbd5(10-26 · «ⓓ#485 아는 동사 목록 넓힘 — F4-113 · F4-114» · 태그 `dddjango--v2.27.3` 부터)가 `draw` 를 포함한 39 낱말을 `VERB_HINTS` 에 더했다.
+- 2.27.3 커밋 5c19f861(10-26 · «ⓓ#485 아는 동사 목록 넓힘 — F4-113 · F4-114» · 태그 `dddjango--v2.27.3` 부터)가 `draw` 를 포함한 39 낱말을 `VERB_HINTS` 에 더했다.
 - 확인: 같은 장난감을 2.27.2 검사기(`git archive dddjango--v2.27.2`)로 돌리면 현장 `draw_…` 이름 가 후보 · 2.39.0 에서는 없음.
 
 ### #191 재현 · 원인
 - 장난감 `b/toys/t191` → 배포판 exit 0 · ⓓ#191 15 줄. `get_book_detail` · `list_book_status` · `find_loan_info` · `count_loan_list` 가 «명사 접미로 끝난다 — 동사로 짓는다» 후보.
 - `rel/dddjango/scripts/check-usecase-dto-placement.py:503-509` — 명사 접미(`_list` · `_info` · `_detail` · `_status`) 후보가 첫 낱말을 보지 않는다. #191 규범
-  («`<use_case>/` 폴더 이름은 동사로 짓는다») 에서 `get_book_detail` 은 동사구다. 처음 꼴 그대로(7f695bbc).
+  («`<use_case>/` 폴더 이름은 동사로 짓는다») 에서 `get_book_detail` 은 동사구다. 처음 꼴 그대로(be6d2e67).
 - 글 어긋남: predicates 129행은 «자동 통과: 루트 공개 메서드 첫 토큰» 을 적는데 검사기는 하지 않는다(503-504행 주석 «수집 비용 대비 이득이 낮아»).
 - 같은 꼴: #485 `ASKING_PREFIX`(`check-port-adapter-pairing.py:102` — 아홉) 는 목적이 달라 공유하지 않는다. Codex 미러 byte 같음. web 없음. 감사 물음 R-1096 고칠 것 없음.
 
@@ -329,7 +329,7 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 ## 3. F4-95 — #485 `url`(그대로) · 사용자 결정으로 정한 규칙과 검사기
 
 ### 재현 · 원인
-- 2.27.2: `replace` · 현장 이름 셋 · `url` 모두 후보. 2.39.0: 앞의 넷은 지나가고(2.27.3 ffbacbd5) `url` 만 남는다.
+- 2.27.2: `replace` · 현장 이름 셋 · `url` 모두 후보. 2.39.0: 앞의 넷은 지나가고(2.27.3 5c19f861) `url` 만 남는다.
 - `rel/dddjango/scripts/check-port-adapter-pairing.py:297-301` — 첫 토큰이 아는 동사 목록(`VERB_HINTS` 71)에 없고 묻는 꼴 접두(`ASKING_PREFIX` 102행)도 아니면 후보.
   «묻는 꼴» 을 접두로만 가늠하므로 명사 · 파생 질의 이름(`url`)은 늘 후보다.
 - 런타임 글에 «조회는 명사 가능» 이 없다: D39 ③(08-08 · «물으면 묻는 꼴 `current_status()`») 과 트리 개정 명세 #485 행에만 있고, 감사 물음 R-1123 은 «무엇을 시키는지»
@@ -507,10 +507,10 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 ## 7. 장부 처분 문장 초안(배포 뒤 운영자가 덧붙임 · 판 · 시각 · 태그는 그때)
 - F4-26: «처분 갱신(<시각> · 운영자): 수리됨 = dddjango <판>(<배포 시각> · 태그) — ⓓ#257 은 끝이 «확인 호출 + 값만 돌려주는 return» 이고 상태를 바꾼 뒤 확인 없이 빠져나가는
   다른 return 이 없으면 확인으로 끝난 것으로 본다. 같은 결 남음: 덧셈 대입만 하는 메서드는 «상태 변경» 으로 세지 않음 · 끝 `if` 를 확인으로 침(작업 리스트).»
-- F4-32: «처분 갱신(<시각> · 운영자): 수리됨 = dddjango <판>(…) — `draw` 는 dddjango 2.27.3(ffbacbd5)에서 고쳐짐 · ⓓ#191 은 묻는 동사 머리(get · find · list · count)로
+- F4-32: «처분 갱신(<시각> · 운영자): 수리됨 = dddjango <판>(…) — `draw` 는 dddjango 2.27.3(5c19f861)에서 고쳐짐 · ⓓ#191 은 묻는 동사 머리(get · find · list · count)로
   시작하는 유스케이스 이름을 명사 접미 후보에서 뺀다. 신고 꼴 수리 · 같은 결 남음: 바꾸는 동사 머리(update · change · set · edit · cancel) · 그 밖 동사 머리(search · fetch · show)와
   명사로도 읽히는 머리(read · load) + 명사 접미는 계속 묻는다(현장 0 · 넓히려면 장난감으로 재서).»
-- F4-95: «처분 갱신(<시각> · 운영자): 수리됨 = dddjango <판>(…) — `replace` · `link` 는 dddjango 2.27.3(ffbacbd5)에서 고쳐짐 · 사용자 결정(11-16 «확정»)대로 포트 메서드는 조회면
+- F4-95: «처분 갱신(<시각> · 운영자): 수리됨 = dddjango <판>(…) — `replace` · `link` 는 dddjango 2.27.3(5c19f861)에서 고쳐짐 · 사용자 결정(11-16 «확정»)대로 포트 메서드는 조회면
   명사구 · 묻는 꼴도 되고 그 밖은 동사구(규칙을 houserules §3 · 감수 물음에 넣음) · ⓓ#485 는 원시 값 · Enum 과 그 목록 · 선택 반환을 선언하고 모호 동사 머리가 아니면 묻지 않는다.
   받아들인 놓침: 원시 값 · Enum 을 돌려주는 명사 이름 명령(감수 몫). 같은 결 남음: 목록 밖 동사 머리(현장 25 줄 · 작업 리스트).»
 
@@ -532,7 +532,7 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 - v4 = 좁은 재확인 1(`review-a/RECHECK-1.md` · 차단 R1 · 중요 R2 · 사소 R3 ~ R7) 처분(`op-rev/DISPOSITION.md` «좁은 재확인 1(a v3 · 둘째 확인)») 반영. 고침마다 반대 꼴(대조) 장난감을 함께 적었다. 바뀐 것은 끝 «v3 → v4 바뀐 것».
 - v5 = 셋째 확인(`review-a/RECHECK-2.md` · 차단 R1′ · 사소 S1 ~ S3) · 사용자 «가.»(11-16 16:07 — 고치고 넷째 확인) · 처분(`op-rev/DISPOSITION.md` 끝 두 절) 반영. R1′ 은 검토자 둘째 길(ⓐ — 출처 판정에서 앱 폴더 줄의 «건드림» 을 만든 경로만 파일 단위로)로 고쳤다(§2 «R1′»). 바뀐 것은 끝 «v4 → v5 바뀐 것».
 - (v4 때) **처분 글과 다른 자리에서 고친 것 둘**(장난감 판정은 처분 요구와 같음 · 운영자 확인 필요): R1 은 «지금 사본 건드림에서 경로 빼기» 대신 출처 재실행에 끝 커밋을 넘겨 L 을 세움(§2 — 유입 기록 · merge-idem 판정 유지) · R2 는 «안전한 셋 · 같은 기호» 갈래 없이 «흔들리는 칸만 다른 글» 짝 하나로(§4 — 일곱 검사기 글 꼴에서 그 갈래가 새로 짝 짓는 줄이 없음 · 처분보다 좁음 · 그 판 v4a 를 `a/proto-v4a/` 에 남김).
-- 기준: 배포판 2.39.0(태그 `dddjango--v2.39.0` = f36fa9f9) 사본 `pan3-1116/rel/` · main b29635ca. v1 실행 11-16 03:03 ~ 03:49 · v2 08:50 ~ 10:08 · v3 10:45 ~ · v4 12:10 ~ · v5 16:10 ~.
+- 기준: 배포판 2.39.0(태그 `dddjango--v2.39.0` = 23a85149) 사본 `pan3-1116/rel/` · main 51f170a2. v1 실행 11-16 03:03 ~ 03:49 · v2 08:50 ~ 10:08 · v3 10:45 ~ · v4 12:10 ~ · v5 16:10 ~.
 - 시제품: `pan3-1116/a/proto/scripts/` = v5(v4 는 `a/proto-v4/` 로 남김 · rel 의 scripts 를 복사한 위에 여섯 파일만 고침 — `findings.py` · `anchor_diff.py` · `registry_gate.py` · `check-app-container.py` · `check-idempotency-scope-creep.py` · `checker_target.py` · 링크 없음). 옛 판 `a/proto-v1/` ~ `a/proto-v4/` · `a/proto-v4a/` 를 남겨 나란히 돌렸다.
 - 장난감: v1 · v2 의 `a/toys/`(지은 이름 `orders` · `catalog` · `payments` · `OrderRepository` · `IdempotencyRecordStore`)와 검토자 장난감 `review-a/toys/`(읽기만 · 커밋 판은 이름 끝 `c`). v4 에서 대조 장난감 셋 갈래를 `a/toys/` 에 더함(`merge-migx(c)` · `rs-*` · `skel-cas(c)` — 만든 스크립트 `a/mk_rs.sh` · `a/mk_skel_cas.sh` · merge-migx 는 검토자 merge-mig 의 복제 위에 레인 마이그레이션 하나). v4 하네스 `a/run4.sh` · `a/run4_all.sh` · `a/run4_skel.sh` · 출력 `a/out/v4/`(v3 출력 `a/out/v3/` 은 그대로). v5 에서 검토자 R1′ 장난감 일곱을 `review-a/bin/mk6.sh` 를 내 폴더로 복사해 A 경로만 바꾼 `a/mk6.sh` 로 `a/toys/mm-*` 에 지었다(검토자 폴더의 하네스 · 출력은 쓰지 않음) · v5 하네스 `a/run5_r1.sh` · `a/run5_reg.sh`(`a/run4.sh` 의 판 v5) · 출력 `a/out/v5/`.
 - 기존 시험: 저장소 main 의 `--shared` 복제 모래상자 `a/repo-v2/`(시제품 여섯 파일을 플러그인 · Codex 미러 두 곳에 넣음 · `CLAUDE.md` 는 운영자가 지움)에서 돌렸다(§7).
@@ -560,12 +560,12 @@ R-3612 가 Phase 2 재진입 · G1′ 다발에도 이 모드를 부르게 했�
 - 현장 사본(리허설 클론 · 읽기만 · `git ls-files`): `.dddjango/violations/*.jsonl` **추적 286개**(커밋 25개 · 08-29 ~ 10-28 — 레인이 `.dddjango/` 를 커밋하며 함께 쓸어 담음 · 저장소가 `.dddjango/` 를 무시하지 않음) · **미추적 48개**(11-14 운영자 조사 실행 · 판 B 설계 기록에 적힌 것).
 
 ### «일부 고쳐짐» 확정
-- 2.19.0(a9ced34e · 10-01): 쓰기 울타리 창 안의 코디네이터 직접 실행은 `DJR_FINDINGS_JSON=<울타리 폴더>/findings.jsonl`(`commands/dddjango.md:63`).
-- 2.38.0(19df25ee · 11-14): `refactor_audit.py run-state` 가 `.dddjango/violations` 를 «실행 폴더 아님 — 건너뜀» 으로 G0 폴더 목록에서 뺌.
+- 2.19.0(46fe333e · 10-01): 쓰기 울타리 창 안의 코디네이터 직접 실행은 `DJR_FINDINGS_JSON=<울타리 폴더>/findings.jsonl`(`commands/dddjango.md:63`).
+- 2.38.0(686e7144 · 11-14): `refactor_audit.py run-state` 가 `.dddjango/violations` 를 «실행 폴더 아님 — 건너뜀» 으로 G0 폴더 목록에서 뺌.
 - 안 고쳐진 것: 울타리 창 밖의 직접 실행 — G0 리팩터링 스캔(27종 직접) · Phase 2 6번 백스톱 직접 실행 · coder · 시험 역할의 자체 확인 · 운영자 조사. 갈래 1 · 현장 미추적 48 이 지금도 생긴다.
 
 ### 원인
-- `rel/dddjango/scripts/findings.py:125-140` `_default_dir` · `_sink_mode` — 표식 `.dddjango/` 가 있으면 `<TARGET>/.dddjango/violations/` 를 기본 sink 로 켠다(T2-2 · 526772c5 · 08-20). 표식은 파이프라인 산출물 폴더라 **모든 레인에 있다**. 대상 등록은 `checker_target.py:134`(27종 공통 한 곳).
+- `rel/dddjango/scripts/findings.py:125-140` `_default_dir` · `_sink_mode` — 표식 `.dddjango/` 가 있으면 `<TARGET>/.dddjango/violations/` 를 기본 sink 로 켠다(T2-2 · 620f3ba9 · 08-20). 표식은 파이프라인 산출물 폴더라 **모든 레인에 있다**. 대상 등록은 `checker_target.py:134`(27종 공통 한 곳).
 - 기본 자리가 작업 트리 안인 까닭: T2 온톨로지 A/B 실런의 관측 채널 — 실런 레인에서 검사기가 도는 자리에 남기고 저장소 쪽 `collect_violations.py --from <타깃>/.dddjango/violations --run t2ab-R<NN>`(`workspace/eval/ab/orders/README.md:80`)가 거둔다. 실런 레인은 `DJR_EXPERIMENT_RUN_ID` 를 세션 환경으로 띄우고(`workspace/eval/ab/BK2-RUNSTATE.md:90`) 수집기는 `--run` 이면 그 실런 레코드만 거둔다(`collect_violations.py:81-90` — 나머지는 «다른 실런 — 미수집»). 실런 밖 수집은 쓰인 적이 없다(`workspace/eval/violations/raw/` 없음).
 - `registry_gate.py:428-440` 이 검사기 환경에서 `DJR_FINDINGS_JSON` · `DJR_VIOLATIONS_DIR` 를 걷고 검사기마다 `<임시>/records-*.jsonl.NN.part` 를 준다. 까닭(`:404-409` · 적대 리뷰 AM#3 · AN#3): 앵커 실행분과 현재 실행분이 한 sink 에 섞이면 소비자가 legacy · 신규를 못 가른다 — `commands/dddjango.md:220` «검사기의 레코드 파일을 직접 읽지 않는다 — 앵커 실행분이 섞여 legacy 잔존까지 고치게 된다» 의 전제.
 - `anchor_diff.py:1257-1264` `_run_lines` 가 `DJR_FINDINGS_JSON` 만 걷는다(갈래 7).
@@ -830,7 +830,7 @@ v4(R2 · R3 · 검토자 장난감 ch-* · cc-* 와 내 장난감 rs-* · `a/mk_
 ### 시험 사례 · 변이
 - `registry_gate_smoke.py`: g · gc · j · jc · merge-m · m2 · d · to-dup · to-sep · cc-ign · cc-part 와 대역 사례 «앵커 합성 · 지금 계약 → 잔존» · «자매 경로 계약 줄 → 자매 절». v4 더함: ch-swap · ch-add · rs-swap · rs-move(귀속 줄 글이 `cancel_order` 인지 단언) · rs-moveonly · cc-add(잔존) · 채널 끊김 대역(합성 줄).
 - 변이: `_contract_lines` 늘 None → g · j · merge-m 붉음 · `_harmonize_contract` 걷기 → 대역 사례 붉음 · 순번 걷기 → to-dup 붉음 · `_contract_pairs` 걷기 → cc-ign · cc-part 붉음 · 출처 재실행 sink 걷기 → merge-m 붉음 · v4: 짝 대조를 «같은 주어 칸» 으로 넓힘(v3 꼴) → ch-swap · rs-swap 붉음 · 내용 칸 정규화 걷기 → cc-ign · cc-part · cc-add 붉음 · `@<줄>` 정규화 걷기 → rs-move · rs-moveonly 붉음 · `and not broken` 걷기 → 채널 끊김 대역 붉음.
-- `registry_gate_smoke` R1 · R2(옛 직렬 게이트 `86fc3c24` byte 대조)는 N1 의 설계된 출력 변화로 어긋난다 — §7 · §10 의 덧대기(조건 둘).
+- `registry_gate_smoke` R1 · R2(옛 직렬 게이트 `b7af9831` byte 대조)는 N1 의 설계된 출력 변화로 어긋난다 — §7 · §10 의 덧대기(조건 둘).
 
 ---
 
@@ -968,7 +968,7 @@ v4(R2 · R3 · 검토자 장난감 ch-* · cc-* 와 내 장난감 rs-* · `a/mk_
 - 시험 고침:
   - 대역 서명 둘에 `committed=False, git_base=None, git_tip=None`(v5 무변)(`registry_gate_smoke.py` `SisterGateRegression.measure` 의 `run(...)` · `anchor_diff_smoke.py:3106` `fake(...)` — v4 에서 `git_tip` 더함).
   - `_BASELINE_MUTATIONS` «F4-166 ⓓ 후보 짝에 파일 무변 조건 되살림» 의 옛 글을 새 호출 꼴로(검토 중4 · §3).
-  - R1 · R2 직렬 대조 — 직렬 사본(`86fc3c24` 게이트)에 같은 변경을 시험 시점에 덧댄다. 덧대는 자리 셋: 옛 `:297` 합성 줄 자리 → 계약 줄(같은 열쇠 순번 포함) · 앵커 · 지금 두 벌 뒤(`:806` · `:810` 다음) `_harmonize_contract` · `:813-815` 집합 차분 뒤 `_contract_pairs`. 조건 둘(검토 사11): ① 직렬 사본은 병렬 쪽 검사기별 `.part` 가 아니라 **직렬 sink 를 검사기 이름(`rec["checker"]`)으로 걸러** 레코드를 얻는다(두 쪽이 같은 조각 코드를 쓰면 조각 대응 결함이 숨는다) ② 덧댄 자리마다 옛 글이 **정확히 한 번** 바뀌었는지 단언한다(못 바뀌면 시험 오류). 이 길이 크면 시험 머리 유지 규칙대로 «R 을 워커 1 대조로 낮춤» 을 커밋 메시지에 적는다(사용자 결정 아님).
+  - R1 · R2 직렬 대조 — 직렬 사본(`b7af9831` 게이트)에 같은 변경을 시험 시점에 덧댄다. 덧대는 자리 셋: 옛 `:297` 합성 줄 자리 → 계약 줄(같은 열쇠 순번 포함) · 앵커 · 지금 두 벌 뒤(`:806` · `:810` 다음) `_harmonize_contract` · `:813-815` 집합 차분 뒤 `_contract_pairs`. 조건 둘(검토 사11): ① 직렬 사본은 병렬 쪽 검사기별 `.part` 가 아니라 **직렬 sink 를 검사기 이름(`rec["checker"]`)으로 걸러** 레코드를 얻는다(두 쪽이 같은 조각 코드를 쓰면 조각 대응 결함이 숨는다) ② 덧댄 자리마다 옛 글이 **정확히 한 번** 바뀌었는지 단언한다(못 바뀌면 시험 오류). 이 길이 크면 시험 머리 유지 규칙대로 «R 을 워커 1 대조로 낮춤» 을 커밋 메시지에 적는다(사용자 결정 아님).
   - 새 사례 · 변이: §2 ~ §6 «시험 사례». 장난감을 시험 픽스처로 옮길 때 지은 이름 그대로(`catalog` · `payments` · `shop` · `orders` · `get_order` · `cancel_order`).
   - **변이 표 초안(새 판정마다 죽일 변이 하나 이상 · `registry_gate_smoke.py` 의 `_MUTATIONS`(게이트 채널 변이) 또는 이름 붙은 기준선 · 귀속 변이 `_BASELINE_MUTATIONS` 에 더함 · 처분 «새 판정을 죽이는 변이» · S3)**:
 

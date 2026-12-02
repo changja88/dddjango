@@ -107,7 +107,7 @@
 - 행동 시험: 같은 장난감에서 옛 판(태그 고정)과 새 판을 나란히 돌렸다. 사라진 #493 은 위 표대로이고, mypy 2.4.1 --strict 의 no-redef 자리와 맞는다(다른 것은 다시 import 한 이름 한 줄 · 표에 적음).
 - 현장 대조: #493 · #506 밖의 줄 변화 0.
 - 커밋 뒤 push 전 `make verify` 6/6(1399초).
-- 깨끗한 클론의 `make release` 안 `make verify` 6/6(1714초) · release `ee67e2db` · 봉인 `c0e27130`(`--check --draft` green).
+- 깨끗한 클론의 `make release` 안 `make verify` 6/6(1714초) · release `439a1e0c` · 봉인 `5558bd30`(`--check --draft` green).
 - 요청 가이드 · README · `docs/`: 바뀔 것 없음(사용자가 쓰는 칸 · 물음이 그대로다 · 수리 판은 기준 판 줄을 올리지 않는다 — 2.30.1 선례).
 
 ## 다음 판 후보

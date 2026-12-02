@@ -44,7 +44,7 @@ import fixtures_patch231_debt as fd  # noqa: E402
 import fixtures_patch231_switch as sw  # noqa: E402
 import fixtures_patch251_subfolder as b  # noqa: E402
 
-RELEASE_251 = '11d84153'  # R 의 고정 판(배포된 dddjango-web 2.5.1) — 올리지 않는다(R 이 이 판의 결함에 묶여 있다)
+RELEASE_251 = '2d915653'  # R 의 고정 판(배포된 dddjango-web 2.5.1) — 올리지 않는다(R 이 이 판의 결함에 묶여 있다)
 PASS = FAIL = 0
 ENVS = (fx.ENV, fd.ENV, sw.ENV)  # 픽스처 모듈들의 git · 도구 실행 환경(b.ENV 는 fx.ENV 와 같은 사전)
 VM = b.VM

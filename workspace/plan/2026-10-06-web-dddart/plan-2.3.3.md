@@ -1,7 +1,7 @@
 # dddjango-web 2.3.3 — 판 확인 지문은 조정자가 정해진 두 자리에서만 · 역할은 재지 않는다 (10-11 · 설계 v2 구현판)
 
 ## 바탕
-- 바탕: R main `0e4561bb`(dddjango-web 2.3.2). 2.3.3은 패치 후보다 — 런타임 글과 `verify-web` 대조만 고친다. 검사 86종 · references · scripts · build-state 스키마 · `pre_run_head` · Phase 2 진입 커밋 · G2 흐름은 그대로다. 매니페스트 판은 `make release-web`이 올린다.
+- 바탕: R main `6dd70610`(dddjango-web 2.3.2). 2.3.3은 패치 후보다 — 런타임 글과 `verify-web` 대조만 고친다. 검사 86종 · references · scripts · build-state 스키마 · `pre_run_head` · Phase 2 진입 커밋 · G2 흐름은 그대로다. 매니페스트 판은 `make release-web`이 올린다.
 - 사본: `<S>/web-sha-1`. `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`. 근거 기록 `<S>/sha-rule/`(`design-v1.md` · `check-v1-codex.md` · `check-v1-claude.md` · 정본 설계 `design-v2.md`). 이 사본에서만 구현하고 커밋은 운영자가 검토 뒤 한다.
 - 목적: 승인 답에 붙은 명세 지문을 각 역할에 전달해 반복 계산하는 일을 끊고, 지문으로 가리킨 판과 지금 명세가 다르면 승인으로 받지 않고 지금 판으로 다시 묻는다. 판정 대상은 역할이 실제 읽는 작업 트리의 `design-spec.md` 바이트다.
 - 사용자 결정:
@@ -58,8 +58,8 @@
 | `request_guide_contract.py` · REQUEST_GUIDE byte 미러 | PASS | `build-log-2.3.3.md` «검증» |
 | Makefile 문단 대조(기존 12 + 새 표지 2) · 역할 7 `cmp` · discipline 0T 줄 | 같음 | 〃 |
 | 두 플랫폼 refactor_audit self-test | red 0 | 〃 |
-| `make verify-web` 전체(브라우저 포함) · `make verify` | rc 0 · 6/6 green(`45a3756d`) | 〃 |
-| 독립 구현 검토 · 봉인 chore · 커밋 | 차단 0(중요는 `8de06bca` · `45a3756d` 로 닫음) · 봉인 green | 〃 |
+| `make verify-web` 전체(브라우저 포함) · `make verify` | rc 0 · 6/6 green(`0fa04bd6`) | 〃 |
+| 독립 구현 검토 · 봉인 chore · 커밋 | 차단 0(중요는 `c14d7dbd` · `0fa04bd6` 로 닫음) · 봉인 green | 〃 |
 | A/B · 음성(A1 · B1 · N1 · B1b · N1b) | 모두 기준 통과 · 일꾼 지문 재계산 6 → 0 | 〃 «A/B 결과» |
 
 - 판정 범위 메모: 지문 없는 승인도 마지막 배너 줄과 대조하는 것(E1)은 결정 29의 글(«지문으로 묶인 승인»)보다 넓다. dddjango Coordinator 의 Phase 2 진입 재대조와 목적이 같다 — 승인한 판과 지금 판이 같은지 한 번 확인한다.

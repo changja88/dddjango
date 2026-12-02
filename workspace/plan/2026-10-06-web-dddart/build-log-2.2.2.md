@@ -1,7 +1,7 @@
 # 2.2.2 짓기 기록 — dddjango-web 2.2.2 (옛 배치 단위에 표준 표기로 둔 페이지 · DataSource · 라우터 인식)
 
 - 시작 10-08 22:01(KST) · 사용자 «그럼 결함이 맞은 부분은 수리 진행해줘. 수리진행은 어떤 절차로 하는게 좋아?»(21:57:35 뒤 · 22:01:39 앞)
-- 바탕: R main `f595e67bc55d1d108e512ca6f7ff8837c7e1a2c8`(배포된 2.2.1). 사본 `<S>/web-222`(네 조각 구현 · 22:34) · `<S>/web-222b`(배포분 — B · C · D 만 · 23:54). 둘 다 `git clone --shared` · push 막음.
+- 바탕: R main `272d67aa85cd77d8f127016b4ee6c8eca2ddc713`(배포된 2.2.1). 사본 `<S>/web-222`(네 조각 구현 · 22:34) · `<S>/web-222b`(배포분 — B · C · D 만 · 23:54). 둘 다 `git clone --shared` · push 막음.
 - 결정 · 판정 · 넣은 것 · 넣지 않은 것: `plan-2.2.2.md` · 근거 기록 `<S>/web-222-notes/`
 - `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`
 

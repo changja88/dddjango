@@ -25,7 +25,7 @@ sys.path.insert(0, str(SCRIPTS))
 from fixtures_patch230 import ENV, Proj, git
 from src.inflow import _read_findings
 
-RELEASE_281 = 'cc664b6e11d2ce283a3172c5bfef219768cd3933'  # dddjango-web 2.8.1 배포 커밋 — «고치기 전 판» 의 고정 판
+RELEASE_281 = 'f46bb6d52eadaaa66571198a6d4eb8d17d3e2894'  # dddjango-web 2.8.1 배포 커밋 — «고치기 전 판» 의 고정 판
 SHELL = 'web/root/scaffold/view/root_view.html'
 PAGE = 'web/application/daily_note/presentation_layer/view/daily_note_view.html'
 SEC = 'web/application/daily_note/presentation_layer/section/daily_note_screen_section.html'

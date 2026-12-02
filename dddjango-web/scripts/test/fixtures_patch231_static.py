@@ -21,7 +21,7 @@ from fixtures_patch230 import (ENV, GUEST_SHELL, LOBBY_PAGE, ORDER_PAGE, REGISTR
                                plugin_version)
 from src.common import mask_html, parse_template_loads
 
-RELEASE_230 = 'f349f87896e7cd338a27ad43b1b629bf8ff6d95b'  # dddjango-web 2.3.0 — «고치기 전 판» 의 고정 커밋
+RELEASE_230 = '082d770700b257269e5337742bae5af5b2d9c5a8'  # dddjango-web 2.3.0 — «고치기 전 판» 의 고정 커밋
 FLAT = 'design_system/foundation/app_color.css'        # 운영자(평면 뿌리) 표준 자리 CSS — 손님 문서가 실으면 혼입
 OWN = 'design_system/guest/foundation/app_color.css'   # 손님(own 뿌리) 표준 자리 CSS — 손님 문서의 자기 제품
 THEME = 'design_system/theme/app_theme.css'

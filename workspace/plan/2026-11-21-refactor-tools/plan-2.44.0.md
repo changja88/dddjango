@@ -1,6 +1,6 @@
 # dddjango 2.44.0 — 리팩토링 도구 한계 둘: 닫힌 창 여러 V 원소 결속 · 시험 기대 «같음» 넓힘 · mock · unittest 단언 · 기대 쪽
 
-상태: 배포 끝(2026-11-21 21시 19분 · 태그 `dddjango--v2.44.0` · 고침 c7599351 · release f45ec400 · 봉인 507a5d50 · 5b34833e).
+상태: 배포 끝(2026-11-21 21시 19분 · 태그 `dddjango--v2.44.0` · 고침 824aab06 · release 6ee791c2 · 봉인 ffd28377 · 65b2575d).
 
 - 설계 정리본: `design.md`(v2 머리 · 결정 D1 ~ D10) + 본문 `design-a.md`(F4-199 v2) · `design-b.md`(F4-200 + D8 v2) · `design-b-v3.md`(D9 · 바뀐 절만) · `design-b-v4.md`(재확인 반영 · 바뀐 절만). 규칙 글 정본 문안: `rules-final.md`. 계획: `plan.md`(v1.1 — 계획 독립 검토 반영).
 - 구현 중 바뀐 것은 이 문서 «결정» · «독립 검토 반영» 이 정본이다. 규칙 글의 최종 문장은 렌더된 파일에 있다(새 규범 R-3791 시험 기대 같은 뜻 고쳐 쓰기 · 개정 R-3633 rev4 · R-3649 rev3 · R-3644 rev3 · R-3647 rev2).
@@ -50,7 +50,7 @@
 
 ## 검사 수치(마지막 실행)
 
-- 커밋 c7599351 뒤 push 전 `make verify` 6/6 green(4580초): 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · API 오류 검사기 행렬 1060(어긋남 0) · `test_watch` 73 · 경로 앞 응답 operation 47 · 감사 픽스처 · 동작 보존 장치 픽스처(리팩토링 close 368회 · 자동 초록 0) 기대 일치.
+- 커밋 824aab06 뒤 push 전 `make verify` 6/6 green(4580초): 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · API 오류 검사기 행렬 1060(어긋남 0) · `test_watch` 73 · 경로 앞 응답 operation 47 · 감사 픽스처 · 동작 보존 장치 픽스처(리팩토링 close 368회 · 자동 초록 0) 기대 일치.
 - `make verify-mutation` exit 0: rulepack 12 · 픽스처 88 · 행렬 208 · 검사기 스모크 186 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 25 · behavior_guard 85(새 갈래 76) · refactor_audit 69 모두 red.
 - 봉인 `--check --draft` green(봉인 파일 272).
 - 배포 안 `make verify`: 6/6 녹색(2455초) — 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · API 오류 검사기 행렬 1060 · `test_watch` 73 · 경로 앞 응답 operation 47 · 어긋남 0.

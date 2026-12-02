@@ -19,7 +19,7 @@ from pathlib import Path
 TEST = Path(__file__).resolve().parent
 SCRIPTS = TEST.parent
 REPO = SCRIPTS.parents[1]
-BASELINE = 'f19ced8b'  # 고치기 전 판(배포된 dddjango-web 2.2.6) — 판마다 바탕 커밋으로 올린다
+BASELINE = '9e6e01aa'  # 고치기 전 판(배포된 dddjango-web 2.2.6) — 판마다 바탕 커밋으로 올린다
 VERSION_NOTICE = re.compile(r'^\[info\] 플러그인 판 바뀜 — G0 스캔 (\S+) → 지금 (\S+?)'
                             r'\(검사 집합·키 의미론이 같아 잔존 판정을 잇는다\)\n', re.M)
 ENV = dict(os.environ, GIT_OPTIONAL_LOCKS='0', PYTHONDONTWRITEBYTECODE='1')

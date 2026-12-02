@@ -1,12 +1,12 @@
 # 2.4.0 짓기 기록 — dddjango-web 2.4.0 (지속 탭 셸: 하단 탭 막대는 남고 가운데만 바뀐다 · ‹뒤로›도 막대 그대로)
 
-- 시작 10-11 22:16(지시 파일 시각 · KST) · 구현자 둘 — Claude(규칙 글 · 역할 · Coordinator · 가이드 · 저장소 문서 · 기록) · 검사기 · 픽스처 구현자(그 기록은 그 보고에) · 바탕 R main `abe90e37`(web 2.3.4) · 사본 `<S>/web-f81` · 결정 · 판정 · 시험 결과: `plan-2.4.0.md` · 정본 설계 `<S>/f81/design-v7.md` · 시험장 `<S>/f81/bench/`(읽기만).
+- 시작 10-11 22:16(지시 파일 시각 · KST) · 구현자 둘 — Claude(규칙 글 · 역할 · Coordinator · 가이드 · 저장소 문서 · 기록) · 검사기 · 픽스처 구현자(그 기록은 그 보고에) · 바탕 R main `60d9fd5b`(web 2.3.4) · 사본 `<S>/web-f81` · 결정 · 판정 · 시험 결과: `plan-2.4.0.md` · 정본 설계 `<S>/f81/design-v7.md` · 시험장 `<S>/f81/bench/`(읽기만).
 - `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`.
 - 목적: 새로 짓는 탭 셸을 앱처럼 «막대는 남고 가운데만 바뀜» 으로 짓게 하고(‹뒤로› · ‹앞으로› 포함), 이미 지은 문서 이동 셸은 G1 결정으로만 바꾸게 한다.
 
 ## 진행
 - 설계 v7 를 읽고(§0 · §1 · §2 · §4 · §5 · §6.6 · §8.4 · §10 · §12), 시험장 v7 결과(`bench-report-v7.md` · `out/report7.txt` · `out/verdict-v7.json` · `results-v7-meta.json`)로 갈래 ① — (나) 채택 · 손잡이 없음을 확인했다.
-- 바탕 확인: 사본 HEAD `abe90e3741c5`(2.3.4). 설계 §0.2 끝 행대로 Codex Coordinator 줄은 18 줄째 뒤 +1(예: build-state `htmx_core_static` `:74` · G0 `:149` · 4′ 끝 `:202` · G1 SDK 행 `:220` · 백스톱 `:262` · 전수 테스트 `:263` · 리팩토링 `:325` · `:343` — 넣은 줄만큼 더 밀림) · AGENTS 는 `plan-2.3.4.md` 줄 뒤. references · Claude 쪽 · Makefile · REQUEST_GUIDE 줄은 설계 줄과 같았다.
+- 바탕 확인: 사본 HEAD `60d9fd5b365a`(2.3.4). 설계 §0.2 끝 행대로 Codex Coordinator 줄은 18 줄째 뒤 +1(예: build-state `htmx_core_static` `:74` · G0 `:149` · 4′ 끝 `:202` · G1 SDK 행 `:220` · 백스톱 `:262` · 전수 테스트 `:263` · 리팩토링 `:325` · `:343` — 넣은 줄만큼 더 밀림) · AGENTS 는 `plan-2.3.4.md` 줄 뒤. references · Claude 쪽 · Makefile · REQUEST_GUIDE 줄은 설계 줄과 같았다.
 - 규칙 글: implementation-django(D-1 ~ D-15) · implementation-htmx(H-1 ~ H-10) · implementation-javascript(J-1 ~ J-6) · architecture-ui(U-1 · U-2) · architecture-state(S-1) · discipline-houserules(R-1 ~ R-8) · implementation-test(T-1 ~ T-3)을 Claude 정본에 Edit 로 넣고, 지식 스킬 references 를 Codex 로 파일째 복사해 byte 미러를 맞췄다.
 - 코드 예시 블록(셸 템플릿 · 틀 CSS · `root_shell.js` · 처리기 · `root_state.py` · `root_initializer.py`)은 설계 v7 블록을 옮긴 뒤(시험장 NA3 판이 그 글자로 지어 통과했다), 조정자 지시로 `root_shell.js` · 처리기의 주석 · docstring 에서 설계 메타(점검 번호 · 판 꼬리 · `@글자위치` · 손잡이 이름 · `OLD` · 호스트 줄)를 걷고 뜻은 쉬운 말로 남겼다 — 코드 토큰은 그대로다(«검증» 의 주석 걷은 비교).
 - SKILL.md(K-1 ~ K-12) · 역할(A-1 ~ A-9) · Coordinator(O-1 ~ O-8)는 두 플랫폼에 같은 Edit 를 하고, Codex 쪽은 기존 관례(스킬 이름 `dddjango-web-` 접두 · `${SKILL_DIR}` · `네이티브 셸로`)대로 적었다.
@@ -69,8 +69,8 @@
 | 운영자 실행 | 결과 | 증거 |
 |---|---|---|
 | `make verify-web`(기능 커밋 전) | rc 0 · 픽스처 16 묶음 3,691 / 0(2.4.0 지속 셸 432 / 0) · 문단 대조 16 · 역할 7 · scripts · references 미러 같음 | `<S>/f81/verify/verify-web-pre5.log`(10-12 03:01:59 ~ 03:24:00 · 보완 4차 뒤 작업 트리) |
-| `make verify-web`(기능 커밋 뒤 · 봉인 앞) | rc 0 · 16 묶음 3,691 / 0 · 대조 단계 모두 통과(10-12 03:24:21 ~ 03:48:49 · HEAD `9132d65a`) | `<S>/f81/verify/verify-web-post.log` |
-| `make verify` | green 6/6(10-12 03:24:41 ~ 03:35:14 · HEAD `82c749ca` · 633초) | `<S>/f81/verify/verify-post.log`(봉인 chore 뒤) — 봉인 앞 10-12 01:36 실행은 «봉인 후 변경 — Makefile» 한 곳만 붉음(`verify-pre.log` — 예상대로) |
+| `make verify-web`(기능 커밋 뒤 · 봉인 앞) | rc 0 · 16 묶음 3,691 / 0 · 대조 단계 모두 통과(10-12 03:24:21 ~ 03:48:49 · HEAD `a442d678`) | `<S>/f81/verify/verify-web-post.log` |
+| `make verify` | green 6/6(10-12 03:24:41 ~ 03:35:14 · HEAD `5b7483b4` · 633초) | `<S>/f81/verify/verify-post.log`(봉인 chore 뒤) — 봉인 앞 10-12 01:36 실행은 «봉인 후 변경 — Makefile» 한 곳만 붉음(`verify-pre.log` — 예상대로) |
 | `claude plugin validate dddjango-web --strict` | 통과(10-12 03:2x · 판 올림 앞 · 사본) | — |
 | 독립 구현 검토 | 3차 — 계획 «구현 검토와 보완» | `<S>/f81/review-impl{,2,3}-*.md` |
 | 지문 무변 실측(`plan-2.4.0.md` 표) | 91 · 84 · `e49c83776ff9faf6`(두 벌) · Z0 단언 통과 | 계획 표 |
@@ -79,8 +79,8 @@
 ## 커밋
 | 커밋 | 내용 |
 |---|---|
-| `9132d65a` | 기능 — 규칙 글 · SKILL.md · 역할 · Coordinator · 가이드 · 검사기 · 픽스처 · Makefile · 저장소 문서 · 계획 · 이 기록(66 파일) |
-| `82c749ca` | 봉인 chore(Makefile) |
+| `a442d678` | 기능 — 규칙 글 · SKILL.md · 역할 · Coordinator · 가이드 · 검사기 · 픽스처 · Makefile · 저장소 문서 · 계획 · 이 기록(66 파일) |
+| `5b7483b4` | 봉인 chore(Makefile) |
 | (이 칸을 채운 커밋) | 계획 · 이 기록의 검증 칸 |
 | `make release-web` | 판 올림 · 태그 · Release |
 

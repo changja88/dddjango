@@ -1,7 +1,7 @@
 # dddjango-web 2.3.1 — 현장 보고 F4-77(IM27 이 «요청 경로 비교» 를 «API 호출 주소» 로 막는다) (운영자 · 10-10 ~ 10-11 · 재현 · 설계 · 설계 점검 둘 · 구현 · 구현 검토 · 보완 · 재검토 · 실제 장면 반영판)
 
 ## 바탕
-- 바탕: R main `f349f878`(dddjango-web 2.3.0). 2.3.1 은 패치다 — 검사 86종 그대로(새 검사 0 · 빚 지문 `CHECK_IDS` · `KEY_SCHEME` · 86 · 79 · 7 무변).
+- 바탕: R main `082d7707`(dddjango-web 2.3.0). 2.3.1 은 패치다 — 검사 86종 그대로(새 검사 0 · 빚 지문 `CHECK_IDS` · `KEY_SCHEME` · 86 · 79 · 7 무변).
 - 사본 `<S>/web-231e`(첫 구현) → `<S>/web-231g`(보완 1) → `<S>/web-231h`(보완 2 · 배포 후보). `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`. 근거 기록 `<S>/f77/`(재현 `r1` · `r1-v230.txt` · 설계 `plan.md` · 설계 점검 `check.md` · `check-2.md` · 구현 `impl.md` · 구현 검토 `review-codex.md` · `review-claude.md` · 보완 `fix-1.md` · `fix-2.md` · 재검토 `rereview-codex.md` · `rereview-claude.md` · 마지막 재검토 `rereview2-codex.md` · `rereview2-claude.md` · 운영자 실측 `measure-v231.run` · `measure-v231b.run` · `measure-v231c.run` · `rv-fix2.run` · `rv1/` · `rv2/` · `rv3/` · 레인 현재 상태 사본 `sd13`).
 - 현장 보고: `workspace/eval/field-report-4/2026-09-10-spring-dream-overhaul-lanes.md` F4-77(6-3-13 · 2026-10-10 21:08:32 등록 — G2 를 이 한 건이 막음 · 레인 사용자 «플러그인 수리 뒤 이어 간다»).
 - 사용자(글자 그대로):

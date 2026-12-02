@@ -1,6 +1,6 @@
 # F4-200 설계 절 v2 — D 원소 정규화 + D 원소 넓힘(mock 키워드 · unittest 단언)
 
-일꾼 B 본문을 운영자가 옮겨 적음(작성 2026-11-21 12:40 · 바탕 2.43.0 `3293b498`). v1 = `design-b-v1.md`. 수리판 v2 `repro-b/v2/scripts/behavior_guard.py`(`v2/apply_v2.py` 를 검토 T `fix3` 사본 `v2/fix3-behavior_guard.py` 위에) · diff 배포판 대비 `v2/v2-over-base.diff`(+405 −9) · fix3 대비 `v2/v2-over-fix3.diff`(+162 −13) · 장난감 · 출력 `v2/rt/` · 변이 `v2/mut_v2.py` · 러너 로그 `repro-b/fx-v2.log`.
+일꾼 B 본문을 운영자가 옮겨 적음(작성 2026-11-21 12:40 · 바탕 2.43.0 `6fd4eb16`). v1 = `design-b-v1.md`. 수리판 v2 `repro-b/v2/scripts/behavior_guard.py`(`v2/apply_v2.py` 를 검토 T `fix3` 사본 `v2/fix3-behavior_guard.py` 위에) · diff 배포판 대비 `v2/v2-over-base.diff`(+405 −9) · fix3 대비 `v2/v2-over-fix3.diff`(+162 −13) · 장난감 · 출력 `v2/rt/` · 변이 `v2/mut_v2.py` · 러너 로그 `repro-b/fx-v2.log`.
 
 요약(일꾼): 배포판 behavior_guard 러너 `--scripts v2` PASS · ✓ 줄 325 배포판과 글자까지 같음 · 차등 퍼즈 11,510 v2 = fix3 숫자 그대로 · «배포판 밖 D 확정» 0 · unittest 꼴 퍼즈 4,333 «값 다른데 D 확정 0» 0 · 새 ① · ② 사례 46 기대 어긋남 0 · 변이 15 모두 잡힘. 운영자 다시 돎: `op-probe/mock_kw_probe_v2.py` ①② 여섯 모두 확정 변화 · `d_probe` v2 = v1 수리판 글자 같음 · `t_ut.py` 46 어긋남 0 · `t_falsegreen.py` 수리판 «변화 없음» 0.
 

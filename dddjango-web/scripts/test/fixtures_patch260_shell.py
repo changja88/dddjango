@@ -20,7 +20,7 @@ sys.path.insert(0, str(TEST))
 sys.path.insert(0, str(SCRIPTS))
 from fixtures_patch230 import ENV, FLAT_SHELL, TOKENS, backstop, found, mkbc, mkstd  # noqa: E402
 
-BASELINE = 'de3c55cf'  # dddjango-web 2.5.2 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 SHA 로
+BASELINE = '15eaee66'  # dddjango-web 2.5.2 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 SHA 로
 RULE_PATH = 'dddjango-web/skills/implementation-django/references/final.md'
 RULE = REPO / RULE_PATH
 SHELL_HEAD = '// web/static/js/root_shell.js'

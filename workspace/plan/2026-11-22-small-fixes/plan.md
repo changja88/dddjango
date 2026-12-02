@@ -1,6 +1,6 @@
 # 계획 v1.1 — dddjango 2.45.0: F4-181 · 182 · 189 · 201 · 203
 
-상태: 계획 검토 닫힘(재확인 둘째 차단 0 · 중요 0 · 사소 0 · 11-22 22시 27분) · 사용자 «진행» · 구현 뒤 바뀐 것은 `plan-2.45.0.md` «독립 검토 반영» 이 정본. 정본 설계 = `design.md` v2.1. 옛 판 = 2.44.1 `77a1ed54ea28eee0eb1edea785e53ae7265c2e1a`.
+상태: 계획 검토 닫힘(재확인 둘째 차단 0 · 중요 0 · 사소 0 · 11-22 22시 27분) · 사용자 «진행» · 구현 뒤 바뀐 것은 `plan-2.45.0.md` «독립 검토 반영» 이 정본. 정본 설계 = `design.md` v2.1. 옛 판 = 2.44.1 `4081efdff0c495d9d9ee4017d1b2f003daec14f6`.
 dddjango-web 무변. 이 계획은 설계를 바꾸지 않는다 — 어긋나면 설계가 이기고, 계획을 고친다.
 
 ## 1. 바뀌는 동작
@@ -15,7 +15,7 @@ dddjango-web 무변. 이 계획은 설계를 바꾸지 않는다 — 어긋나�
 
 ## 2. 단위 · 맡은 파일
 
-Claude 쪽 scripts 를 고친 단위가 Codex 짝도 byte 로 맞춘다. 일꾼은 커밋하지 않고 worktree(이 일 폴더 안 `wt-c` · `wt-p`)에서 `git add -N -- <맡은 경로>` 뒤 맡은 경로만 diff 로 낸다(새 파일 포함). 운영자가 worktree 둘에 `.venv` · `.venv-probe` 링크를 먼저 둔다(플러그인 폴더는 링크하지 않는다). 새 옛 판 대조는 `_released_gate(td, "<77a1ed54 전체 SHA>")`(scripts 통째) — `HEAD` 금지.
+Claude 쪽 scripts 를 고친 단위가 Codex 짝도 byte 로 맞춘다. 일꾼은 커밋하지 않고 worktree(이 일 폴더 안 `wt-c` · `wt-p`)에서 `git add -N -- <맡은 경로>` 뒤 맡은 경로만 diff 로 낸다(새 파일 포함). 운영자가 worktree 둘에 `.venv` · `.venv-probe` 링크를 먼저 둔다(플러그인 폴더는 링크하지 않는다). 새 옛 판 대조는 `_released_gate(td, "<4081efdf 전체 SHA>")`(scripts 통째) — `HEAD` 금지.
 
 ### 단위 C — §1 → §2 → §3(한 사람 · 이 차례)
 

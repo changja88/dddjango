@@ -540,7 +540,7 @@ class GoldenSourceGuard(unittest.TestCase):
                 golden, error = _load_golden(self._write(td, {"schema": SCHEMA, "emitted_from": source, "cases": {}}))
                 self.assertIsNone(golden, source)
                 self.assertIn("커밋 SHA 가 아니다", error or "", source)
-            golden, error = _load_golden(self._write(td, {"schema": SCHEMA, "emitted_from": "86fc3c24", "cases": {}}))
+            golden, error = _load_golden(self._write(td, {"schema": SCHEMA, "emitted_from": "b7af9831", "cases": {}}))
             self.assertIsNone(error)
             golden, error = _load_golden(td / "absent.json")
             self.assertIsNone(golden)

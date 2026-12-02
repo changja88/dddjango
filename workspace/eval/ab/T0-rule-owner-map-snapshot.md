@@ -6,7 +6,7 @@
 원본 SHA-256     : e5fd04245d8380dd11cefb04fddc2749c9d5aa8e0b24d63d4c678edae525e7d4
 사본 SHA-256     : e5fd04245d8380dd11cefb04fddc2749c9d5aa8e0b24d63d4c678edae525e7d4
                    (사본 = 이 주석 블록 종료 행 다음 행부터 파일 끝까지 — 원본과 byte 동일)
-생성 시점 git 커밋: 8b212d99ebf02686c59ed35b10fcf3f9a9690179  (git rev-parse HEAD)
+생성 시점 git 커밋: 9cd9574935a4859edd6741ce2e7ce5d90294ee4a  (git rev-parse HEAD)
 spec_lint.py SHA-256: ea48ab9c2d6de5423a0dacd33c77e9f1f97a404dfcc11bcb285d6ed75fd43fae
                    (workspace/tools/spec_lint.py — --emit-owner-map 생성기의 당시 실물)
 생성일           : 2026-08-19 (T0 B1)

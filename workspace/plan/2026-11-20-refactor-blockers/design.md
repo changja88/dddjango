@@ -1,6 +1,6 @@
 # 설계 v1.3 — dddjango 2.43.0 후보: 리팩토링 막힘(F4-35 · 133 · 188 · 190 ~ 198)
 
-작성 2026-11-20 · 운영자. v1(16:00) → v1.1(16시대 끝): 독립 검토 P(글 · 차단 2 · 중요 9 · 사소 8) · T(도구 · 차단 0 · 중요 6 · 사소 6) 처분 반영(`op-rev/DISPOSITION.md` — 모두 받음) → v1.2(17시대): 좁은 재확인 1 — P(차단 0 · 중요 5: P-I9 번호 · N-I1 R-2001 의 429 · N-I2 design-review-api slot 10 · N-I3 기능 요청 길 · N-I4 옮김 + update) · T(차단 0 · 중요 2: T-I1 두 호출 자리 · T-I4 픽스처 단위 옮김) 모두 받음 → v1.3(17시대): 좁은 확인 2 · 3 — P N-I3(기능 요청은 이미 있는 403 을 바꾸지 않음 · 리뷰어 nit `G1 전 닫기: 아니오`) · T T-I4(덮어쓰기 픽스처 — §7.2 꼴 확인 7 · 검토 T 의 싼 안) · 남은 차단 0. 기준 배포판 2.42.0(`2cdfa49c` · 사본 `rel-2.42.0/`). 근거: `repro-{a,b,c}/REPORT.md` · `rev-{p,t}/REPORT.md`. 경로:줄은 rel-2.42.0.
+작성 2026-11-20 · 운영자. v1(16:00) → v1.1(16시대 끝): 독립 검토 P(글 · 차단 2 · 중요 9 · 사소 8) · T(도구 · 차단 0 · 중요 6 · 사소 6) 처분 반영(`op-rev/DISPOSITION.md` — 모두 받음) → v1.2(17시대): 좁은 재확인 1 — P(차단 0 · 중요 5: P-I9 번호 · N-I1 R-2001 의 429 · N-I2 design-review-api slot 10 · N-I3 기능 요청 길 · N-I4 옮김 + update) · T(차단 0 · 중요 2: T-I1 두 호출 자리 · T-I4 픽스처 단위 옮김) 모두 받음 → v1.3(17시대): 좁은 확인 2 · 3 — P N-I3(기능 요청은 이미 있는 403 을 바꾸지 않음 · 리뷰어 nit `G1 전 닫기: 아니오`) · T T-I4(덮어쓰기 픽스처 — §7.2 꼴 확인 7 · 검토 T 의 싼 안) · 남은 차단 0. 기준 배포판 2.42.0(`000fcbdf` · 사본 `rel-2.42.0/`). 근거: `repro-{a,b,c}/REPORT.md` · `rev-{p,t}/REPORT.md`. 경로:줄은 rel-2.42.0.
 
 ## 0. 결정
 
@@ -161,7 +161,7 @@
 6. F4-196: 같은 창 개명 + 파일 옮김(본문 유일 아님) · 같은 파일 접두 겹침 · 같은 창 · 파일에 본문 같은 새 정의를 따로 더함 → red(창 나눔).
 7. D14 의 다섯.
 
-## 10. 행동 시험(옛 판 2cdfa49c · 새 판 나란히)
+## 10. 행동 시험(옛 판 000fcbdf · 새 판 나란히)
 
 - F4-194 · 195 · 196: `repro-a/toys/` 같은 사례 · `repro-a/field-m34/`(red 11 → 0) · 적대(T-S6): 픽스처 conftest 드나듦 red · autouse 옮김 red · 묶임 다른 케이스 red · 데코레이터 바꿈 red · 같은 이름 둘 red · 옮김 + 같은 창 개명 red · `rev-t/pytoy/` 두 꼴(덮어쓰기 fixture 옮김 · 덮어쓰기 있는 파일에서 케이스 옮김) red.
 - 정규화 지도: `rev-t/toys/d11` · `d11v` 꼴 — 0T 개명 · 옮김 · 통째 이동 뒤 V 옛 키 · 새 키 둘 다 close · verify 녹색.
@@ -179,7 +179,7 @@
 
 | 파일 · 절 | 규범 | 새/리비전 | 종류 | wiring · enforcedBy | 비고 |
 |---|---|---|---|---|---|
-| architecture-api s036-8.1 b8 | R-2017 | 리비전(redefinition) | Obligation → Exception | 그대로 | prefLabel «Ninja 401 은 challenge 없음 — 요구 안 함» · 선례 `2fbc111b` |
+| architecture-api s036-8.1 b8 | R-2017 | 리비전(redefinition) | Obligation → Exception | 그대로 | prefLabel «Ninja 401 은 challenge 없음 — 요구 안 함» · 선례 `25fcc440` |
 | s036-8.1 b5 · b9 | (표) · R-2018 · R-2019 | 블록 글 · 리비전 | 그대로 | 그대로 | R-2018 prefLabel «보존 필요면 G1 멈춤» |
 | s036-8.1 새 블록 | — | restates R-0757 | — | — | |
 | s026 b1 | R-2001 | 리비전 | 그대로 | 그대로 | 401 challenge 요구 = 멈춤 · 429 Retry-After = 보존 · prefLabel 가름에 맞춤 |

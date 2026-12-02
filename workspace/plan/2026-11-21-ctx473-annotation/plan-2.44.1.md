@@ -1,6 +1,6 @@
 # dddjango 2.44.1 — check-context-isolation #473 · #14 가 함수 안 지역 변수 타입 주석을 실행 코드로 세지 않음
 
-상태: 배포 끝(2026-11-22 02시 47분 · 태그 `dddjango--v2.44.1` · 고침 81b7b268 · release 77a1ed54 · 봉인 70cf3997 · d5a44cc3).
+상태: 배포 끝(2026-11-22 02시 47분 · 태그 `dddjango--v2.44.1` · 고침 8ac41566 · release 4081efdf · 봉인 77e6af32 · 7ae3a240).
 
 - 계획: `plan.md`(v1 — 작은 수리 · 설계 검토를 따로 두지 않고 구현 뒤 독립 검토 한 번에 과적합 · 모순 관점).
 - 구현 중 바뀐 것은 이 문서 «결정» · «독립 검토 반영» 이 정본이다. 규칙 글은 바뀌지 않았다(검사기 판정만).
@@ -49,7 +49,7 @@
 
 ## 검사 수치(마지막 실행)
 
-- 커밋 81b7b268 뒤 push 전 `make verify` 6/6 green(3709초): 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · API 오류 검사기 행렬 1060(어긋남 0) · `test_watch` 73 · 경로 앞 응답 operation 47 · 감사 픽스처 · 동작 보존 장치 픽스처(리팩토링 close 368회 · 자동 초록 0) 기대 일치.
+- 커밋 8ac41566 뒤 push 전 `make verify` 6/6 green(3709초): 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · API 오류 검사기 행렬 1060(어긋남 0) · `test_watch` 73 · 경로 앞 응답 operation 47 · 감사 픽스처 · 동작 보존 장치 픽스처(리팩토링 close 368회 · 자동 초록 0) 기대 일치.
 - `make verify-mutation` exit 0: rulepack 12 · 픽스처 88 · 행렬 208 · 검사기 스모크 197(새 11) · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 25 · behavior_guard 85 · refactor_audit 69 모두 red.
 - 골든: checker_baseline_matrix 73/73 · findings_count_matrix 73/73 · construct_drift_report 8/8 · checker_cross_matrix 차이 0 · pre-gate 기호 표 in-sync.
 - 봉인 `--check --draft` green(봉인 파일 272).

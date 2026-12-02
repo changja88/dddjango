@@ -1,7 +1,7 @@
 # dddjango-web 2.4.1 — 승인 병합이 들인 이동은 빚 잔존의 이동 묶음 의존 밖 (10-12 · F4-85)
 
 ## 바탕
-- 바탕: main `9f0647f8`(dddjango-web 2.4.0). 2.4.1 은 패치 — G2 빚 잔존 판정(`--debt-residual`)과 의미 잔존(`refactor_audit.py residual`)이 함께 쓰는 `src/debt.py` `moved_debt_files` 만 바꾼다. 검사 91종 · 빚 스캔 판(지문 `e49c83776ff9faf6` · 키 의미) · 역할 · 다른 references 는 그대로다. 매니페스트 판은 `make release-web`(patch)이 올린다.
+- 바탕: main `43d8ae0b`(dddjango-web 2.4.0). 2.4.1 은 패치 — G2 빚 잔존 판정(`--debt-residual`)과 의미 잔존(`refactor_audit.py residual`)이 함께 쓰는 `src/debt.py` `moved_debt_files` 만 바꾼다. 검사 91종 · 빚 스캔 판(지문 `e49c83776ff9faf6` · 키 의미) · 역할 · 다른 references 는 그대로다. 매니페스트 판은 `make release-web`(patch)이 올린다.
 - 사본: `<S>/web-f85`. `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`. 기록 `<S>/f85/`(diff-v1 ~ v3 · 검토 · verify 로그 · 배포 노트).
 - 사용자 요청(10-12 12:4x): 장부 F4-85 → F4-84 → F4-86 차례로 고침. 배포는 묻지 않고 뒤 보고(10-11 정책).
 

@@ -107,14 +107,14 @@
 - 교정: §3(:75-76) «시안 내용을 옮겨 적거나 요약하지 말고 URL 과 화면 이름만.»
 
 ### W5 · 시안 채널을 Claude Design 으로 한정 — 결정 필요(사실 불일치)
-- 가이드 :10·:20·:42-45·:56-57·:127·:155, README :63·:68·:70 «Claude Design 공유 URL 필수 · 시안 없음·이미지·일반 웹페이지 제외»(be77b165 09-05 «Require a Claude Design share URL» ✔ — 결정 기록 미발견).
+- 가이드 :10·:20·:42-45·:56-57·:127·:155, README :63·:68·:70 «Claude Design 공유 URL 필수 · 시안 없음·이미지·일반 웹페이지 제외»(e8adaddf 09-05 «Require a Claude Design share URL» ✔ — 결정 기록 미발견).
 - ✔ 런타임은 받는다: 이미지 단독 시안 정상 입력(Coordinator:151) · 출처 없음 = 자체 설계 정상 경로(:156) · 디자인 출처 목록(:20) · 웹페이지 카피(implementation-ui final.md:35). 명세 §6.2·§9.3 도 «시안 없음 정상 시작». README :108 예시 «시안은 없어»·Codex defaultPrompt 와 가이드가 서로 모순.
 - 로컬 export: 가이드는 시작 방식에서 뺐지만 레인 STOP 이 export 를 청했다(consult-3 · A8 · 631) · 현장 발주 9/22 가 export 기준.
 - 결정: 한정이 의도면 README :108·defaultPrompt·명세를 한정에 맞춘다 / 아니면 가이드를 명세대로 되돌린다. 어느 쪽이든 export 는 «접근 불가 시 같은 시안의 export» 로 안내.
 
 ### W6 · 철거된 hook·재동결 문구 — important
 - 가이드 :111-116(«다시 동결 = 지금 수집» · `interrupted refreeze` · `evidence hook active` · Codex `/hooks` 재신뢰).
-- ✔ `dddjango-web/hooks`·`codex-dddjango-web/hooks` 빈 폴더 · tracked 0 · 문자열은 저장소에서 두 가이드에만 남음(c627d8f6 철거).
+- ✔ `dddjango-web/hooks`·`codex-dddjango-web/hooks` 빈 폴더 · tracked 0 · 문자열은 저장소에서 두 가이드에만 남음(98e712c0 철거).
 - 교정: 삭제(필요 시 D 한 줄 «시안이 바뀌었다고 알려 주면 새로 받아 다시 대조합니다»). 명세 E·§4.4 위반 해소.
 
 ### W7 · Node 22·Playwright·Chrome 요구 — important
@@ -123,7 +123,7 @@
 
 ### W8 · §6 «모양·동작 유지 + 코드 품질만» — important
 - 전용 경로 없음 · 외형 기준은 현재 구현이 아니라 시안(architecture-web final.md:21) · «수정» 요청이면 정체 감사 필수(1.1.24) → 외형이 바뀔 수 있음 · `web/` 밖 레거시 화면은 제자리 리팩터 대상 아님.
-- 런타임 결함: «비교 3종»(Coordinator:28·162·165·194·218·220·226 ✔ 참조)의 정의가 implementation-ui §2 에서 사라짐(54e91e93 · 미복원 — 분석 보고, 재확인 필요).
+- 런타임 결함: «비교 3종»(Coordinator:28·162·165·194·218·220·226 ✔ 참조)의 정의가 implementation-ui §2 에서 사라짐(2ee8c6a7 · 미복원 — 분석 보고, 재확인 필요).
 - 교정: «현재 화면을 유지하며 구조를 정리할 수 있습니다. 시안과 현재 화면이 다른 곳은 유지할지 묻고, 시안이 정한 컴포넌트 종류는 시안대로 맞춥니다.» 시안 URL 은 «기준 시안이 있다면».
 
 ### W9 · 같은 URL 의 시안 변경을 자동 감지하지 않는다 — important

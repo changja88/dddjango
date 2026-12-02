@@ -1,6 +1,6 @@
 # 2.2.3 짓기 기록 — dddjango-web 2.2.3 (승인 병합 유입 — 서버 방식 본뜸)
 
-- 시작 10-09 00:16(KST) · 운영자 · 바탕 R main `793449ddd269d5bb3671c88dd91f64e523cb9d06`(배포된 2.2.2) · 사본 `<S>/web-223`(`git clone --shared` · push 막음) · 결정 · 판정 · 넣은 것: `plan-2.2.3.md` · 근거 기록 `<S>/web-223-notes/`
+- 시작 10-09 00:16(KST) · 운영자 · 바탕 R main `05153732385bb46d408df60a79ccd4c6ffba6d3c`(배포된 2.2.2) · 사본 `<S>/web-223`(`git clone --shared` · push 막음) · 결정 · 판정 · 넣은 것: `plan-2.2.3.md` · 근거 기록 `<S>/web-223-notes/`
 - `<S>` = `/private/tmp/claude-501/-Users-hyun-Desktop-dddjango/ed01792c-e467-4a58-a794-ed16237ffb9e/scratchpad`
 
 ## 진행

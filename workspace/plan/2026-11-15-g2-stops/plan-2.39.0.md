@@ -1,6 +1,6 @@
 # dddjango 2.39.0 — G2 멈춤 여섯 · 글 어긋남 둘 · 도메인 우회 읽기 값 출처
 
-상태: 배포 끝(2026-11-16 00:42 · 태그 `dddjango--v2.39.0` · 고침 8238ad34 · release f36fa9f9 · 봉인 3abc5c79).
+상태: 배포 끝(2026-11-16 00:42 · 태그 `dddjango--v2.39.0` · 고침 c5081e4c · release 23a85149 · 봉인 ac384383).
 
 - 계획: `plan.md`(v2.1 + 구현 검토 처분으로 고친 «새로 막는 것» · «푸는 것» · 한계).
 - 설계 정리본: `design.md`(구현 전 설계 v2 — 재현 · 원인 · 시제품 · 장난감 · 사본 재측정 · 한계 · 검토 처분 · 대상 이름 걷음).
@@ -67,7 +67,7 @@
 - 대상 저장소 사본(읽기만 · 2.38.0 대비):
   - 검사기 27 exit 같음 · vocab #396 셋 · #53 하나 빠지고 #415 하나 섬 · naming ⓓ#36 넷 빠짐 · context-isolation #668 61 줄 처방 꼬리 글만(목록 칸 같음) · 나머지 24 byte 같음 · 컨트롤러 공개 · 내부 렌더 byte 같음.
   - 기준선 · 귀속: 오류 모듈 비움 레인 exit 2 신규 3 → exit 0 기존분 3 · ⓓ 목록 레인 ⓓ 신규 1 → 0 · 폴더 레인 폴더 줄 7 → 유입 6 + 귀속 1.
-- **push 전**(커밋 8238ad34): `make verify` 6/6 녹색(2334초 — 검사기 행렬 928 · `fixture_matrix` 171 · 현장 보고 시험 172 · 기준선 시험 142 · 귀속 시험 66(표 45/45) · cross 레인 73 · baseline 73 · 대표 byte 골든 8 · 탐침 644/644(흔들림 없음) · `folder_group` 567 / 568(Python 3.9 · 3.15) · `test_watch` 73 · pre-gate · behavior_guard · refactor_audit 픽스처 PASS · 경로 앞 응답 동작 스모크 PASS) · `make verify-mutation` exit 0(변이 12 · 83 · registry_gate 11 + 기준선 · 귀속 16 · pre-gate 21 · behavior_guard 9 · refactor_audit 61 전부 red). push 전 검사가 새로 잡은 것 0.
+- **push 전**(커밋 c5081e4c): `make verify` 6/6 녹색(2334초 — 검사기 행렬 928 · `fixture_matrix` 171 · 현장 보고 시험 172 · 기준선 시험 142 · 귀속 시험 66(표 45/45) · cross 레인 73 · baseline 73 · 대표 byte 골든 8 · 탐침 644/644(흔들림 없음) · `folder_group` 567 / 568(Python 3.9 · 3.15) · `test_watch` 73 · pre-gate · behavior_guard · refactor_audit 픽스처 PASS · 경로 앞 응답 동작 스모크 PASS) · `make verify-mutation` exit 0(변이 12 · 83 · registry_gate 11 + 기준선 · 귀속 16 · pre-gate 21 · behavior_guard 9 · refactor_audit 61 전부 red). push 전 검사가 새로 잡은 것 0.
 - **배포**: 깨끗한 클론의 `make release` 안 `make verify` 6/6(2287초) · 총 38분 14초 · 봉인 `--check --draft` green(그룹 10 · 봉인 파일 272) · `claude plugin validate` 는 필요 없음(매니페스트 판 줄 말고 구조 · 설치 파일 바뀜 0).
 - **장부**: 계획 확정 때 마지막 F4-180 · 배포 직전 마지막 F4-180(11-15 14:55 뒤 바뀜 없음 — 새 보고 0).
 - **요청 가이드**: 바뀔 것 없음(요청 칸 · 좋은 예 · 나쁜 예 · 플러그인이 묻는 일 그대로).

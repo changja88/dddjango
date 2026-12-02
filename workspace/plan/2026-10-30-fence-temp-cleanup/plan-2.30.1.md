@@ -59,7 +59,7 @@
 
 ## 판 · 문서
 
-- dddjango 2.30.1(패치) — push 안 한 `660db765`(2.30.0 판 기록)가 함께 나간다.
+- dddjango 2.30.1(패치) — push 안 한 `258255cb`(2.30.0 판 기록)가 함께 나간다.
 - `dddjango/scripts/` 에서 바뀐 것은 `rulepack.json` 뿐이다 — pre-gate 실행 트리 digest 는 `rulepack.json` 을 빼고 계산하므로(`design_pregate._pregate_digest`) 진행 중 레인의 예보는 stale 이 되지 않는다(재예보 없음 · 계획 첫 요약의 «재예보 필요» 는 틀려 고침). registry_gate 의 툴체인 행 digest 는 바뀌지만 출력 기록이고 판정 · 재실행 조건이 아니다.
 - 사용자에게 보이는 동작 변화 없음 — README · master 문서는 고치지 않는다(core 패치 선례 2.27.5 와 같음). 요청 가이드는 확인해 보고에 적는다.
 
@@ -78,7 +78,7 @@
 
 ## 검증
 
-- 커밋 21d2bd27 뒤 push 전: `make verify` 6/6(1417초) · `make verify-mutation` 녹색(340초).
+- 커밋 c3cef342 뒤 push 전: `make verify` 6/6(1417초) · `make verify-mutation` 녹색(340초).
 - 깨끗한 클론 `make release`: 안 `make verify` 6/6(1346초) · 총 22분 33초 · 태그 dddjango--v2.30.1.
 - 배포 직전 장부 다시 읽음 18:29 — 마지막 F4-129 · 새 항목 없음.
 - 요청 가이드: 바뀔 것 없음(사용자가 쓰는 칸 · 플러그인이 묻는 일 무변 · 가이드에 울타리 · 임시 폴더 언급 없음).
