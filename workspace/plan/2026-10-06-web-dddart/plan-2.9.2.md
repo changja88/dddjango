@@ -1,6 +1,6 @@
 # dddjango-web 2.9.2 — 리팩토링 입구의 리뷰어 표 읽기(F4-212 의 web 짝)
 
-상태: 배포 끝(2026-11-26 01시 53분 · 태그 `dddjango-web--v2.9.2` · 고침 4321b555 · 82a839d1 · release 5df9a3fc · 봉인 4454794a · 64350d12). 함께 나간 판: dddjango 2.46.0(`workspace/plan/2026-11-25-refactor-run-repair/plan-2.46.0.md`).
+상태: 배포 끝(2026-11-26 01시 53분 · 태그 `dddjango-web--v2.9.2` · 고침 55e31ae6 · ae299f94 · release f013770c · 봉인 06ebcbcd · fc291c5b). 함께 나간 판: dddjango 2.46.0(`workspace/plan/2026-11-25-refactor-run-repair/plan-2.46.0.md`).
 
 ## 문제
 
@@ -24,7 +24,7 @@
 
 ## 검사
 
-- `make verify-web` 녹색(2852초 · 82a839d1 뒤 — 처음 실행은 2.3.1 빚 미룸 정형 픽스처 1 붉음: 빈 `noans` 칸이 확정 파일에 적혀 옛 판과 바이트가 달랐다 → 있을 때만 적게 고침) · web 러너 `fixtures_refactor_audit.sh` PASS 330 · FAIL 0.
+- `make verify-web` 녹색(2852초 · ae299f94 뒤 — 처음 실행은 2.3.1 빚 미룸 정형 픽스처 1 붉음: 빈 `noans` 칸이 확정 파일에 적혀 옛 판과 바이트가 달랐다 → 있을 때만 적게 고침) · web 러너 `fixtures_refactor_audit.sh` PASS 330 · FAIL 0.
 - 배포 안 `make verify` 6/6 녹색(2281초).
 - 구현 검토: 코드 · 글 둘 다 남은 차단 0 · 중요 0.
 

@@ -402,7 +402,7 @@ def _usage() -> int:
 
 def main(argv: "list[str]") -> int:
     emit_expected = False
-    # ordered 대조가 기본이다(V25 ⑤ — 후보 채널 11종 순서 보존 이행(e8f4ce0) 완결로
+    # ordered 대조가 기본이다(V25 ⑤ — 후보 채널 11종 순서 보존 이행(ad6a713) 완결로
     # 전환·--strict-order 플래그는 호환 no-op 존치).
     strict_order = True
     scripts_dir: Path = S

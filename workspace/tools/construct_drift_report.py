@@ -51,14 +51,14 @@ _AUTO: "dict[str, bool]" = dict(REGISTRY)
 # 대표 8종 → 이행 직전 봉인 커밋(그 검사기의 T2-1 보강 stdout 변경 커밋의 부모 —
 # 문면 무변인 domain-model 은 3단계 개시 직전 = 2단계 완료 커밋으로 봉인).
 SEALED: "dict[str, str]" = {
-    "check-domain-model.py": "f164dd9",           # 문면 무변 — 3단계 개시 직전
-    "check-common-container.py": "e245b1e",       # 계약 레인(3a68fe3) 직전
-    "check-api-error-controller-contract.py": "77691d8",  # ⑤(c13d08e) 직전
-    "check-error-centralization.py": "1e887e3",   # ②(5fbe8dd) 직전
-    "check-composition-root.py": "faea9d3",       # ④(77691d8) 직전 — Y#5 오봉인 교정
-    "check-openapi-error-declaration.py": "ee62c5c",      # ③(36bd09c) 직전 — Y#5 오봉인 교정
-    "check-response-schema-bypass.py": "f164dd9",  # ①(ee62c5c) 직전
-    "check-context-isolation.py": "36bd09c",      # #117 보강(1e887e3) 직전
+    "check-domain-model.py": "8d00c85",           # 문면 무변 — 3단계 개시 직전
+    "check-common-container.py": "f93dd53",       # 계약 레인(5de7599) 직전
+    "check-api-error-controller-contract.py": "b584508",  # ⑤(09b6ad3) 직전
+    "check-error-centralization.py": "843aa9a",   # ②(f2c5c62) 직전
+    "check-composition-root.py": "d47c675",       # ④(b584508) 직전 — Y#5 오봉인 교정
+    "check-openapi-error-declaration.py": "56552d9",      # ③(86aee42) 직전 — Y#5 오봉인 교정
+    "check-response-schema-bypass.py": "8d00c85",  # ①(56552d9) 직전
+    "check-context-isolation.py": "86aee42",      # #117 보강(843aa9a) 직전
 }
 
 # 신판 기본 red 레인 stdout sha256 (--emit-expected 재생성). domain-model·

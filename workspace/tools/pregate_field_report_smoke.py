@@ -53,9 +53,9 @@ ORDER_ORIGINAL = ('from abc import ABC, abstractmethod\nfrom support.read_models
                   'class OrderRepository(ABC):\n    pass\n')
 # F4-115 — 현장 꼴 둘(update 도메인 서비스의 새 공개 `-> bool` · update OHS 창구가 잡은 도메인 예외 값을 로그에 씀)과 낡은 출처 칸.
 # «옛 판» 은 2.26.1 배포 커밋 고정(HEAD 금지 — 이 고침을 커밋한 뒤에도 옛 판이다).
-_RELEASED_2261_COMMIT = "55ab56e5"
+_RELEASED_2261_COMMIT = "4361baf5"
 # F4-115 1차 고침 판(번역 출처 칸 기존 빚 열쇠가 «같은 출처 · 파일 어디든») — 좁힘(published 예외로 catch 를 가림) 대조의 옛 판(HEAD 금지).
-_F115_FIRST_FIX_COMMIT = "437e37d2"
+_F115_FIRST_FIX_COMMIT = "638ed569"
 POLICY = "application/garden/domain_layer/domain_service/watering.py"
 POLICY_ORIGINAL = ('"""Which plants need water."""\nfrom __future__ import annotations\n\n'
                    'from application.garden.domain_layer.plant.plant import Plant\n\n\n'
@@ -72,9 +72,9 @@ CATCHING = ('"""Existing service."""\nfrom __future__ import annotations\n\n'
             'def _read(name: str) -> str:\n    raise PlantUnreadable(name)\n')
 # F4-48 — 저장소 채널의 #287(쓰기 인자 — 필드 단위 갱신 이름 · 인자 둘 이상 · 원시값) · #599(`add_all`) · 인자만 바뀐 기존 메서드.
 # F4-155 — update 조립 파일의 symbols 함수 · alias 행 #85. «옛 판» 은 2.32.0 배포 커밋 고정(HEAD 금지 — 이 고침을 커밋한 뒤에도 옛 판이다).
-_RELEASED_2320_COMMIT = "f0bbe3a7"
+_RELEASED_2320_COMMIT = "9c277dda"
 # F4-137 · F4-105 · F4-37 · F4-44 대조의 옛 판 — 2.33.0 배포 커밋 고정(HEAD 금지).
-_RELEASED_2330_COMMIT = "a4f005ec"
+_RELEASED_2330_COMMIT = "27e22b48"
 _PLANT_EXCEPTION = f"{SERVICE_DIR}/contract/exception/plant_unavailable_exception.py"
 _PLANT_EXCEPTION_FIELD = ('class PlantUnavailableException(Exception):\n    def __init__(self, plant_name: str) -> None:\n'
                           '        super().__init__(plant_name)\n        self.plant_name: str = plant_name\n')
@@ -124,7 +124,7 @@ WIRING_HEAD = 'from application.chat.application_layer.send.send_use_case import
 WIRING_ORIGINAL = (WIRING_HEAD + '\n\ndef _legacy_accounts() -> dict:\n    return {}\n\n\n'
                    'def build_send_use_case() -> SendUseCase:\n    return SendUseCase()\n')
 # F4-52 — 프레임워크가 대신 부르는 메서드(#663). «옛 판» 은 2.34.0 배포 커밋 고정(HEAD 금지).
-_RELEASED_2340_COMMIT = "98dac918"
+_RELEASED_2340_COMMIT = "cb23c2c7"
 ACCOUNT_MODEL = "application/accounts/driven_layer/django_accounts/models/account_user_model.py"
 ACCOUNT_MODEL_ORIGINAL = ('from django.contrib.auth.models import AbstractUser, UserManager\nfrom django.db import models\n\n\n'
                           'class AccountUserManager(UserManager["AccountUserModel"]):\n'
@@ -1902,7 +1902,7 @@ class BookAdmin(TranslatableAdmin):
 
 # 함께 커밋(2.36.0) — use-case-effects 행 끝 칸 · 리포트 지문 1행 · 두 소절 · `--joint-verify` 를 2.35.0 배포판과 대조한다.
 # «옛 판» 은 2.35.0 배포 커밋 고정(HEAD 금지). G2 대조 장면(장난감 git 저장소)은 `pregate_fixture_run.py` 묶음 joint 가 진다.
-_RELEASED_2350_COMMIT = "ee77409d"
+_RELEASED_2350_COMMIT = "09996616"
 _JOINT_INV = "옮긴 요청은 정확히 한 주문에만 있다"
 _JOINT_ORDER2 = f"함께 order×2  잠금 order(order_id)  불변식 {_JOINT_INV}"
 _JOINT_WIDE = f"함께 order×2, stock  잠금 order(order_id) → stock(sku)  불변식 {_JOINT_INV}"
@@ -2055,7 +2055,7 @@ class JointCommitPregateTest(unittest.TestCase):
 
 
 # 숨김 뺀 기준선 바로 앞 배포판(dddjango 2.24.2) — «지금 판과 같은 결과» 대조의 옛 판(HEAD 금지).
-_RELEASED_2242_COMMIT = "2119e502"
+_RELEASED_2242_COMMIT = "d1d515fc"
 
 
 class SnapshotLinkPregateTest(unittest.TestCase):

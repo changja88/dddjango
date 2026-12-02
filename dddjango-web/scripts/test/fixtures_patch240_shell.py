@@ -20,7 +20,7 @@ from fixtures_patch230 import (ENV, FLAT_SHELL, GUEST_SHELL, ORDER_PAGE, LOBBY_P
                                backstop, fix_of, found, git, message_of, mkbc, mkstd, mkdeclared, plugin_version,
                                scope_folder, strip_stamp)
 
-BASELINE = 'a73dfadc'
+BASELINE = 'e9904dd9'
 RULE = REPO / 'dddjango-web/skills/implementation-django/references/final.md'
 COUNT_TOKENS = (('검사 93종 중 86종', '검사 #종 중 #종'), ('검사 92종 중 85종', '검사 #종 중 #종'),
                 ('검사 86종 중 79종', '검사 #종 중 #종'), ('[backstop] 검사 93종', '[backstop] 검사 #종'),
@@ -822,7 +822,7 @@ def bundle_minor(tmp):
 
 
 # F4-91 바로 앞 배포판(dddjango-web 2.4.3) — SH1 밖 출력 대조의 옛 러너. HEAD 로 잡으면 커밋 뒤 새 판 자신이 된다.
-DRAWN_BASELINE = '1328eba4'
+DRAWN_BASELINE = 'a2490d56'
 BOOST = '<a href="/next/" hx-boost="true">next</a>'
 
 

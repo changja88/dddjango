@@ -1,6 +1,6 @@
 # dddjango 2.42.0 — 리팩토링 때 난 문제: 비동기 시험 증거 · 묶음 이동의 표지 · import 정렬
 
-상태: 배포 끝(2026-11-20 00:59 · 태그 `dddjango--v2.42.0` · 고침 b0c5ec0a · release 2cdfa49c · 봉인 318cfd1d · e2aca6a5).
+상태: 배포 끝(2026-11-20 00:59 · 태그 `dddjango--v2.42.0` · 고침 f9e09d08 · release 000fcbdf · 봉인 22cbf5d5 · 72ee46b2).
 
 - 설계 정리본: `design.md`(확정 v1.3 · 구현 때 §6 한계 9b · 10 갱신 · 현장 이름 걷음). 계획: `plan.md`(v1.1 — 계획 독립 검토 반영).
 - 구현 중 바뀐 것은 이 문서 «결정» · «독립 검토 반영» 이 정본이다. 규칙 글의 최종 문장은 렌더된 파일에 있다(coder «정렬 맞춤» R-3783 · 조정자 «정렬 맞춤 창» R-3784 · 개정 R-3760 · R-2544 · R-3703 · R-3533 · R-3507 · 명확화 R-2502 · R-3708 · R-3697 · R-3700 · discipline-reviewer 정렬 hunk 기준).
@@ -54,7 +54,7 @@
 
 ## 검사 수치(마지막 실행)
 
-- b0c5ec0a 뒤 push 전: `make verify` 6/6(4270초) · `make verify-mutation` exit 0(변이 12 · 88 · fixture_matrix 208 · 현장 보고 시험 186 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 25(묶음 8 · 함께 커밋 17) · behavior_guard 9 · refactor_audit 61 전부 red).
+- f9e09d08 뒤 push 전: `make verify` 6/6(4270초) · `make verify-mutation` exit 0(변이 12 · 88 · fixture_matrix 208 · 현장 보고 시험 186 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 25(묶음 8 · 함께 커밋 17) · behavior_guard 9 · refactor_audit 61 전부 red).
 - 깨끗한 클론의 `make release` 안 verify 6/6(3976초 · 첫 시도에 통과): 탐침 B0 696/696(R 412 · N 56 · C 228 · 다름 0) · 검사기 행렬 989 · 기준선 시험 150 · 귀속 시험 97 · 묶음 도구 확인 577(3.9) · 578(3.15) · `test_watch` 73 · 경로 앞 응답 operation 47 · 어긋남 0.
 - 행동 시험 넷(옛 = 2.41.0 · 새 = 합친 트리): 리팩토링 실행 사본 지원 확인 exit 2 → 지원 · 366/366 · 미리 시작한 코루틴 공격 G0 정지 → G0 통과 · G2 red(1 · 0 · 2) · 묶음 장난감 표지 생김 · 새 I001 둘 → 정렬 맞춤 0C 창 → 녹색 · pre-gate «실존» → «묶음 창 몫» · 새 파일만 묶음 예보 0 → #655. 커밋 뒤 사본 지원 확인 다시 같음.
 - B0 대조: 기존 칸에서 바뀐 것은 정확히 8칸(r12-04 · r12-05 · v11-35 · v11-36) · 새 사례 26(52칸) · `old-13` 짝 사례 20번 PASS 20.

@@ -14,12 +14,12 @@ debt 매칭은 `[#N]` 태그 + 부분문자열이다(`anchor_diff.debt_match`). 
 
 ## 검사기별 diff
 
-### check-api-error-controller-contract.py — 구판 `77691d8` (exit 2→2)
+### check-api-error-controller-contract.py — 구판 `b584508` (exit 2→2)
 
 변경 12행:
 
 ```diff
---- check-api-error-controller-contract.py@77691d8
+--- check-api-error-controller-contract.py@b584508
 +++ check-api-error-controller-contract.py@신판
 @@ -6,5 +6,5 @@
 -  [#126] application/orders/driving_layer/api/order/order_controller.py:31 handler 등록 decorator — 도메인 예외→ErrorSchema 매핑은 컨트롤러 메서드 «안»에 직접 쓴다(helper·factory·global mapper 금지)
@@ -37,12 +37,12 @@ debt 매칭은 `[#N]` 태그 + 부분문자열이다(`anchor_diff.debt_match`). 
 +  [ⓓ#125] application/orders/driving_layer/api/order/order_controller.py:16: 라우트 메서드 안 루프 — 물음: 입구가 변환·1회 호출을 넘어 로직을 갖는가(그러면 유스케이스로 내린다)?
 ```
 
-### check-common-container.py — 구판 `e245b1e` (exit 2→2)
+### check-common-container.py — 구판 `f93dd53` (exit 2→2)
 
 변경 4행:
 
 ```diff
---- check-common-container.py@e245b1e
+--- check-common-container.py@f93dd53
 +++ check-common-container.py@신판
 @@ -2,2 +2,2 @@
 -  [컨테이너] application/framework/  (내용: clock.py)
@@ -51,12 +51,12 @@ debt 매칭은 `[#N]` 태그 + 부분문자열이다(`anchor_diff.debt_match`). 
 +  - application/common: 횡단 버킷이 application/ 안에 있다 (내용: util.py)
 ```
 
-### check-composition-root.py — 구판 `faea9d3` (exit 2→2)
+### check-composition-root.py — 구판 `d47c675` (exit 2→2)
 
 변경 28행:
 
 ```diff
---- check-composition-root.py@faea9d3
+--- check-composition-root.py@d47c675
 +++ check-composition-root.py@신판
 @@ -5,4 +5,4 @@
 -  [#498] application/orders/composition_root/event_wiring.py:3 event_wiring.py 에서 표(dict)를 만들었다 — 표는 event_subscription/event_router.py 소유, 여기는 브로커에 «꽂는» 것만 한다
@@ -91,24 +91,24 @@ debt 매칭은 `[#N]` 태그 + 부분문자열이다(`anchor_diff.debt_match`). 
 +  [ⓓ#511] application/orders/driving_layer/api/oauth/: 외부 소유 계약 입구 후보(provider 성 디렉터리) — 물음: 이 입구의 계약을 바깥이 소유하는가(OAuth 콜백 포함)? 그러면 `webhook/<provider>/` 자리다
 ```
 
-### check-context-isolation.py — 구판 `36bd09c` (exit 2→2)
+### check-context-isolation.py — 구판 `86aee42` (exit 2→2)
 
 stdout **byte 무변**.
 
-### check-domain-model.py — 구판 `f164dd9` (exit 2→2)
+### check-domain-model.py — 구판 `8d00c85` (exit 2→2)
 
 stdout **byte 무변**.
 
-### check-error-centralization.py — 구판 `1e887e3` (exit 2→2)
+### check-error-centralization.py — 구판 `843aa9a` (exit 2→2)
 
 stdout **byte 무변**.
 
-### check-openapi-error-declaration.py — 구판 `ee62c5c` (exit 2→2)
+### check-openapi-error-declaration.py — 구판 `56552d9` (exit 2→2)
 
 변경 6행:
 
 ```diff
---- check-openapi-error-declaration.py@ee62c5c
+--- check-openapi-error-declaration.py@56552d9
 +++ check-openapi-error-declaration.py@신판
 @@ -2,3 +2,3 @@
 -  [#63] application/orders/driving_layer/api/order/order_controller.py:15 `openapi_extra` 의 responses 보충 — 오류 응답은 `response={status: <Bc>ErrorSchema}` 로 직접 선언한다
@@ -119,12 +119,12 @@ stdout **byte 무변**.
 +  [#63] application/orders/driving_layer/api/order/order_controller.py:23: `openapi_schema` monkeypatch — OpenAPI 를 사후 변형하지 않는다
 ```
 
-### check-response-schema-bypass.py — 구판 `f164dd9` (exit 2→2)
+### check-response-schema-bypass.py — 구판 `8d00c85` (exit 2→2)
 
 변경 2행:
 
 ```diff
---- check-response-schema-bypass.py@f164dd9
+--- check-response-schema-bypass.py@8d00c85
 +++ check-response-schema-bypass.py@신판
 @@ -2 +2 @@
 -  - application/orders/driving_layer/api/order/order_controller.py: operation 'get_order@11' (:13 direct raw 200-203 response)

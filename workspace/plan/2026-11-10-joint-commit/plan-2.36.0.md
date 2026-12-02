@@ -1,6 +1,6 @@
 # dddjango 2.36.0 — 이체 꼴 판정 + 함께 커밋(이름 붙은 승인 예외)
 
-상태: 배포 끝(2026-11-11 02:57 · 태그 `dddjango--v2.36.0` · 커밋 9247c9db · 시험 고침 aa411780 · release 6b5bcddd · 봉인 f4a6e6cb). 설계 전문은 `design.md`(v4.2 · 방향 판정 · 칸 문법 · 검사기 판정 차례 · 잠금 · 한계 · 검토 처분 §13), 계획은 `plan.md`(v1 · 구현 검토 처분), 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-architect.md` · `design-review-ddd.md` · `design-review-db.md` · `discipline-reviewer.md` · `coder.md` · `dddjango/commands/dddjango.md` · 스킬 `architecture-ddd` · `architecture-db` 에 있다.
+상태: 배포 끝(2026-11-11 02:57 · 태그 `dddjango--v2.36.0` · 커밋 db347bb4 · 시험 고침 8d92413d · release b4ce08c6 · 봉인 986e9e18). 설계 전문은 `design.md`(v4.2 · 방향 판정 · 칸 문법 · 검사기 판정 차례 · 잠금 · 한계 · 검토 처분 §13), 계획은 `plan.md`(v1 · 구현 검토 처분), 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-architect.md` · `design-review-ddd.md` · `design-review-db.md` · `discipline-reviewer.md` · `coder.md` · `dddjango/commands/dddjango.md` · 스킬 `architecture-ddd` · `architecture-db` 에 있다.
 
 ## 범위
 
@@ -44,7 +44,7 @@
 ## 검증
 
 - 시험: `fixture_matrix`(줄 대조 155 · 변이 127) · `field_report_checker_smoke` 152 · `pregate_fixture_run`(G2 장면 21 · 변이 21) · `pregate_field_report_smoke` · `pregate_transcription_smoke` · 설계 장난감(검사기 75 · G2 34) · 검토 장난감 · 현장 저장소 넷 줄 차이 0(2.35.0 대비).
-- 커밋 뒤 push 전 `make verify` 6/6(1379초) · `make verify-mutation` exit 0(변이 12 · 81 · 줄 대조 127 · registry_gate 11 · pre-gate 21 · behavior_guard 9 · refactor_audit 5 전부 red 확인). 첫 `make verify` 는 RED 하나였다 — G12 라벨 드리프트(새 규범 R-3746 이름의 «기존» 이 분류 밖 → 분류 문서에 N · 시험 고침 aa411780).
+- 커밋 뒤 push 전 `make verify` 6/6(1379초) · `make verify-mutation` exit 0(변이 12 · 81 · 줄 대조 127 · registry_gate 11 · pre-gate 21 · behavior_guard 9 · refactor_audit 5 전부 red 확인). 첫 `make verify` 는 RED 하나였다 — G12 라벨 드리프트(새 규범 R-3746 이름의 «기존» 이 분류 밖 → 분류 문서에 N · 시험 고침 8d92413d).
 - 깨끗한 클론의 `make release` 안 `make verify` 6/6(2085초) · 봉인 `--check --draft` green(그룹 10 · 봉인 파일 270). 첫 배포 시도는 컴퓨터 강제 종료로 2/7(검사) 안에서 끊겼고 나간 것 0 — 처음부터 다시 돌았다.
 - 장부: 계획 확정 때 · 배포 직전 · 배포 뒤 모두 마지막 F4-168(새 항목 0 · F4-158 ~ 168 은 이번 판 범위 밖 — 다음 판 후보) · 배포 뒤 F4-50 수리 처분 줄.
 - 요청 가이드: §4 결과 예 한 줄 · README · `docs/` 고침(file_tree · work_flow · master 기준 판).

@@ -1,10 +1,10 @@
 # dddjango 2.35.0 — 위반을 못 잡고 통과시키던 현장 보고 수리 4건
 
-상태: 배포 끝(2026-11-10 20:32 · 태그 `dddjango--v2.35.0` · 커밋 0195c821 · 시험 고침 4d1c7629 · release ee77409d · 봉인 463f6e2a). 계획 전문(항목마다 고친 자리 · 파일 · 일하는 법 · 검토 처분)은 `plan.md`(v4), 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-review-ddd.md` · `dddjango/agents/design-architect.md` · `dddjango/agents/discipline-reviewer.md` · `dddjango/commands/dddjango.md` · 스킬 `implementation-django-ninja` · `implementation-django-web` · `implementation-python` · `discipline-cleancode` · `discipline-houserules` 에 있다.
+상태: 배포 끝(2026-11-10 20:32 · 태그 `dddjango--v2.35.0` · 커밋 da849e06 · 시험 고침 0e71fd87 · release 09996616 · 봉인 06060092). 계획 전문(항목마다 고친 자리 · 파일 · 일하는 법 · 검토 처분)은 `plan.md`(v4), 규칙 글의 최종 문장은 렌더된 `dddjango/agents/design-review-ddd.md` · `dddjango/agents/design-architect.md` · `dddjango/agents/discipline-reviewer.md` · `dddjango/commands/dddjango.md` · 스킬 `implementation-django-ninja` · `implementation-django-web` · `implementation-python` · `discipline-cleancode` · `discipline-houserules` 에 있다.
 
 ## 범위
 
-묶음 순서 2판 «위반을 못 잡고 통과시킴» 을 배포판 2.34.0(태그 `dddjango--v2.34.0` · 98dac918)으로 재현했다. F4-33 · F4-83 · F4-135 는 사용자 결정으로 접었고, F4-52 는 보류에서 꺼내 이 판에 넣었다.
+묶음 순서 2판 «위반을 못 잡고 통과시킴» 을 배포판 2.34.0(태그 `dddjango--v2.34.0` · cb23c2c7)으로 재현했다. F4-33 · F4-83 · F4-135 는 사용자 결정으로 접었고, F4-52 는 보류에서 꺼내 이 판에 넣었다.
 
 | 항목 | 고친 것 |
 |---|---|
@@ -45,7 +45,7 @@
 ## 검증
 
 - 시험: 항목마다 픽스처 · 스모크(옛 판 붉음 → 새 판 녹색) — `fixture_matrix`(줄 대조 151 · 변이 85) · `field_report_checker_smoke` · `pregate_transcription_smoke` · `pregate_field_report_smoke` · `api_error_backstop_matrix` · `anchor_diff_smoke` · `findings_smoke`.
-- 커밋 뒤 push 전 `make verify` 6/6(1620초) · `make verify-mutation` exit 0(변이 12 · 81 · 줄 대조 85 · registry_gate 11 · pre-gate 4 · behavior_guard 9 · refactor_audit 5 전부 red 확인). 첫 `make verify` 는 RED 둘이었다 — 탐침 `old-13`(xdist 일꾼 출력 빠짐 · 부하 때만 · 단독 세 번 통과 · 엔진 무변 — 전에도 같은 칸)과 `anchor_diff_smoke` 의 옛 배포판 글자 대조 셋(#62 문면 바뀜을 옛 출력에 옮기지 않음 → 시험 고침 4d1c7629).
+- 커밋 뒤 push 전 `make verify` 6/6(1620초) · `make verify-mutation` exit 0(변이 12 · 81 · 줄 대조 85 · registry_gate 11 · pre-gate 4 · behavior_guard 9 · refactor_audit 5 전부 red 확인). 첫 `make verify` 는 RED 둘이었다 — 탐침 `old-13`(xdist 일꾼 출력 빠짐 · 부하 때만 · 단독 세 번 통과 · 엔진 무변 — 전에도 같은 칸)과 `anchor_diff_smoke` 의 옛 배포판 글자 대조 셋(#62 문면 바뀜을 옛 출력에 옮기지 않음 → 시험 고침 0e71fd87).
 - 깨끗한 클론의 `make release` 안 `make verify` 6/6(1352초) · 봉인 `--check --draft` green(그룹 10 · 봉인 파일 270).
 - 장부: 계획 확정 때 마지막 F4-166 · 배포 직전 F4-167 새로(#473 ACL 받은 글 검증 오탐 · 2.31.2 ~ 2.33.0 에서 봄 · 이번 판이 건드리지 않은 규칙 · 다음 판 후보) · 배포 뒤 F4-49 · 52 · 103 수리 처분 줄 · F4-50 일부 수리 처분 줄.
 - 요청 가이드 · README: 바뀔 것 없음(사용자가 요청에 쓰는 칸 · 물음이 그대로). `docs/file_tree.html` 은 #599 ㉡ · 리포지토리 행 문장을 고쳤고 `docs/master.html` 기준 판을 2.35.0 으로.

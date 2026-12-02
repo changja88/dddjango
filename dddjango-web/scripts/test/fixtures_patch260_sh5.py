@@ -26,7 +26,7 @@ sys.path.insert(0, str(TEST))
 from fixtures_patch230 import ENV, FLAT_SHELL, GUEST_SHELL, TOKENS, git, mkbc, mkstd, own_root, run_script  # noqa: E402
 from fixtures_patch240_shell import PARSER_WRAPPER, load, shell_text  # noqa: E402
 
-RELEASE_252 = 'de3c55cf'  # 2.5.2 배포 커밋(SH5 가 load 순서 · 차례 · 공백 · 주석만 바뀐 규칙도 다시 재던 판) — 올리지 않는다
+RELEASE_252 = '15eaee66'  # 2.5.2 배포 커밋(SH5 가 load 순서 · 차례 · 공백 · 주석만 바뀐 규칙도 다시 재던 판) — 올리지 않는다
 PASS = FAIL = 0
 
 B = 'static/application/board/'

@@ -18,7 +18,7 @@ from pathlib import Path
 TEST = Path(__file__).resolve().parent
 SCRIPTS = TEST.parent
 REPO = SCRIPTS.parents[1]
-BASELINE = 'f349f878'  # 고치기 전 판(배포된 dddjango-web 2.3.0)
+BASELINE = '082d7707'  # 고치기 전 판(배포된 dddjango-web 2.3.0)
 ENV = dict(os.environ, GIT_OPTIONAL_LOCKS='0', PYTHONDONTWRITEBYTECODE='1')
 HANDLER = 'root/handler/'
 CHART = 'application/chart/'

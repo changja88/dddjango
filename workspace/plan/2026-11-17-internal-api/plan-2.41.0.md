@@ -1,6 +1,6 @@
 # dddjango 2.41.0 — 내부 API 객체의 표준 자리 · scope 렌더 분석 불능 · 한계 둘
 
-상태: 배포 끝(2026-11-19 07:26 · 태그 `dddjango--v2.41.0` · 고침 5ae11b77 · 시험 고침 897b80ba · release 63e40084 · 봉인 21402747 · 8297696e).
+상태: 배포 끝(2026-11-19 07:26 · 태그 `dddjango--v2.41.0` · 고침 686a24bf · 시험 고침 7a35337d · release 7a9302c4 · 봉인 7b18f9a2 · 6f952424).
 
 - 설계 정리본: `design.md`(확정 v1.3 · 현장 이름 걷음). 계획: `plan.md`(v1.2 — 계획 독립 검토 · 좁은 재확인 처분 반영).
 - 구현 중 바뀐 것은 이 문서 «결정» · «독립 검토 반영» 이 정본이다. 규칙 글의 최종 문장은 렌더된 파일에 있다(`implementation-django-ninja` §2.3 «내부 창구» · §4.1 · §6.2 · `architecture-api` · `discipline-houserules` §1 트리 · architect · review-api slot 1 · 2 · 8 · coder · reviewer · acceptance-tester · 조정자).
@@ -51,10 +51,10 @@
 
 ## 검사 수치(마지막 실행)
 
-- 897b80ba 뒤 push 전: `make verify` 6/6(1304초) · `make verify-mutation` exit 0(변이 12 · 83 · fixture_matrix 208 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 21 · behavior_guard 9 · refactor_audit 61 전부 red).
+- 7a35337d 뒤 push 전: `make verify` 6/6(1304초) · `make verify-mutation` exit 0(변이 12 · 83 · fixture_matrix 208 · registry_gate 11 + 기준선 · 귀속 50 · pre-gate 21 · behavior_guard 9 · refactor_audit 61 전부 red).
 - 검사기 행렬 989(928 + 61) · `fixture_matrix` 172 · 기준선 시험 150 · 귀속 시험 97(표 45/45) · 현장 보고 시험 184 · pre-gate 89 · 69 · 탐침 644/644 · `test_watch` 73.
 - 골든: findings_count 두 행 메시지 지문 칸만 · construct_drift 두 줄 · checker_cross #488 +1 여섯 · checker_baseline 73 무변 · `pregate_symbol_kinds.json` 재소성(종류 56).
-- 첫 `make verify`(5ae11b77 뒤)는 배포판 출력 byte 대조 시험 하나가 #16 안내 줄 고침에 붉었다 → 안내 줄만 가리는 시험 고침(897b80ba) 뒤 처음부터 다시 돌았다.
+- 첫 `make verify`(686a24bf 뒤)는 배포판 출력 byte 대조 시험 하나가 #16 안내 줄 고침에 붉었다 → 안내 줄만 가리는 시험 고침(7a35337d) 뒤 처음부터 다시 돌았다.
 - 깨끗한 클론의 `make release` 안 verify: 첫 시도는 탐침 644 칸 가운데 한 칸(xdist 일꾼 출력 하나 빠짐 · 기계 부하 · 탐침 엔진 무변)이 붉어 배포 커밋 없이 멈춤 → 그 사례만 세 번 다시 돌려 세 번 맞음 → 다시 돈 release 안 verify 6/6(2035초).
 
 ## 받아들인 한계

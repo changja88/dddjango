@@ -146,7 +146,7 @@ def _deps_at(args: "tuple[str, ...]") -> str:
         return "dispatch"
 
 
-PR_OLD_SHA: str = "af66e8d71e0ea3865a9999bb91eb3bc2b4ef8b9d"   # dddjango 2.28.0 배포 커밋(태그 dddjango--v2.28.0) — 옛 판 대조는 HEAD 아닌 이 판
+PR_OLD_SHA: str = "cfa26cdce41b4c10d803f081b2c638d40553a2c6"   # dddjango 2.28.0 배포 커밋(태그 dddjango--v2.28.0) — 옛 판 대조는 HEAD 아닌 이 판
 
 
 def _pr_old_tool(td: Path) -> Path:
@@ -6444,7 +6444,7 @@ def deps_face_review_cases(fails: "list[str]", td: Path) -> None:
            f"공급 면 {drv}/audit_orm/audit.py")
 
 
-F121_OLD_SHA: str = "55ab56e52371d3f8f264f4c77792dc56da1a0673"   # dddjango 2.26.1 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
+F121_OLD_SHA: str = "4361baf52dfc88c77f3a13fdca60224e1884b7fc"   # dddjango 2.26.1 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
 F121_URL: str = "/api/other-api/1"
 F121_SCHEMA: str = "application/demo/driving_layer/api/thing/schema/schema_out.py"
 F121_PAGE: str = "application/demo/driven_layer/django_demo/templates/admin/demo/page.html"
@@ -7407,7 +7407,7 @@ def deps_doc_kwarg_cases(fails: "list[str]", td: Path) -> None:
 # git 장난감은 검토 하네스(`s1_toys` · `s1_recheck` · `s1_recheck2`)의 사례를 옮긴 것이다. 기대는 설계 §1 «재측정 표» · «재확인 사례» ·
 # «셋째 확인 사례» 의 기대 칸이고, b · b2 · e · k · mid 는 받아들인 한계라 지금 값을 고정한다(바뀌면 알린다). 옛 판 = LAND_OLD_SHA.
 
-LAND_OLD_SHA: str = "097b80b918b4f8caa6b434e508bf4a5533662d81"   # dddjango 2.37.0 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
+LAND_OLD_SHA: str = "89545aabe0b5f1ac28e78f7b0eacd6bee0fd3a57"   # dddjango 2.37.0 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
 LAND_ENV: "dict[str, str]" = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
                               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
                               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}   # 사용자 git 설정을 읽지 않는다
