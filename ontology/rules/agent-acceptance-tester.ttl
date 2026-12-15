@@ -797,8 +797,8 @@ djr:R-3613 a djr:Obligation ;
     djr:revisionKind djr:revision-amendment .
 
 djr:R-3614 a djr:Prohibition ;
-    skos:prefLabel "arrange 점검 읽기 범위 닫힘 — 명세·시험 쪽 파일(pytest 설정 절 포함)·제품 경로 실존만 · 제품 본문 열람·제품 폴더 내용 검색·심볼 조회 0(R-3242 그대로) · 기준선 판이 오면 기준선 출처는 그 판(유입 경로는 유입 판 · (지움)·그 판에 없음은 기준선에 없음)만 · 작업 트리 시험 파일·제품 경로 실존은 기준선 근거 아님 · 명세에 없는 사실 = 명세 없음 막힘"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-3614@2026-11-16> .
+    skos:prefLabel "arrange 점검 읽기 범위 닫힘 — 명세·시험 쪽 파일(pytest 설정 절 포함)·제품 경로 실존만 · 제품 본문 열람·제품 파일 내용 검색·제품 파일 이름 나열·심볼 조회 0(R-3242 그대로 · 시험 쪽으로 좁힌 검색·찾기는 시작 폴더 상관없음) · 기준선 판이 오면 기준선 출처는 그 판(유입 경로는 유입 판 · (지움)·그 판에 없음은 기준선에 없음)만 · 작업 트리 시험 파일·제품 경로 실존은 기준선 근거 아님 · 명세에 없는 사실 = 명세 없음 막힘"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-3614@2026-12-16> .
 
 <https://numchida.com/ns/djr#R-3614@2026-10-01> a djr:Expression ;
     prov:specializationOf djr:R-3614 ;
@@ -816,9 +816,15 @@ djr:R-3614 a djr:Prohibition ;
     djr:revision 3 ;
     djr:revisionKind djr:revision-amendment .
 
+<https://numchida.com/ns/djr#R-3614@2026-12-16> a djr:Expression ;
+    prov:specializationOf djr:R-3614 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-3614@2026-11-16> ;
+    djr:revision 4 ;
+    djr:revisionKind djr:revision-amendment .
+
 djr:R-3615 a djr:Prohibition ;
-    skos:prefLabel "arrange 점검 도구 — Read·Grep·Glob 없으면 Bash 읽기 명령 닫힌 목록만(find 는 찾기 조건만 · 읽기 필터 cut·sort·uniq·awk·head·tail·tr 표준 출력만 · 제품 경로는 test -e · ls -d 와 그 조건·반복 · echo·printf 는 명령 치환·리다이렉트 없이 · cd 는 산출물 폴더로만) · 기준선 판이 오면 도구 유무와 상관없이 그 판·유입 판의 시험 쪽 파일은 git show·ls-tree·grep 세 꼴로만(받은 SHA · 저장소 뿌리 기준 시험 쪽 경로 · 글롭마다 :(top,glob)) · 쓰기는 기록 한 파일(Write·Edit) · python·python3·세 꼴 밖 git(커밋 보기·log 포함)·해시·시험·설치·리다이렉트 쓰기 0 · 계산 0(sha 는 입력값 · 없으면 «입력 없음»)"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-3615@2026-11-16> .
+    skos:prefLabel "arrange 점검 도구 — Read·Grep·Glob 있으면 그것으로(Bash 목록 안 씀 — 기준선·유입 판 git 세 꼴·필터·echo·printf·제품 경로 실존 확인은 도구 유무와 상관없이 · Grep·Glob path 는 명세·시험 쪽 파일 하나 또는 폴더 · 시험 쪽 밖 폴더면 시험 쪽 포함 글롭만) · 없으면 Bash 읽기 명령 닫힌 목록만(find 는 시험 쪽 이름만 찍고 동작 -print·-print0 만 · 링크 안 따라감 · rg 는 시험 쪽 폴더 또는 시험 쪽 포함 글롭 · --pre 0 · sed -n 은 범위 p 만 · 필터는 표준 출력만(서로 파이프는 됨) · awk 는 system·getline·print 리다이렉트·print 파이프·-f·ARGV 바꿈 0 · 제품 경로는 test -e · ls -d 와 그 조건·반복 · echo·printf 는 명령 치환·리다이렉트 없이 · cd 는 산출물 폴더로만) · 기준선 판이 오면 도구 유무와 상관없이 그 판·유입 판의 시험 쪽 파일은 git show·ls-tree·grep 세 꼴로만(받은 SHA · 저장소 뿌리 기준 시험 쪽 경로 · 글롭마다 :(top,glob)) · 쓰기는 기록 한 파일(Write·Edit) · python·python3·세 꼴 밖 git(커밋 보기·log 포함)·해시·시험·설치·리다이렉트 쓰기 0 · 계산 0(sha 는 입력값 · 없으면 «입력 없음»)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-3615@2026-12-16> .
 
 <https://numchida.com/ns/djr#R-3615@2026-10-01> a djr:Expression ;
     prov:specializationOf djr:R-3615 ;
@@ -834,6 +840,12 @@ djr:R-3615 a djr:Prohibition ;
     prov:specializationOf djr:R-3615 ;
     prov:wasRevisionOf <https://numchida.com/ns/djr#R-3615@2026-11-09> ;
     djr:revision 3 ;
+    djr:revisionKind djr:revision-amendment .
+
+<https://numchida.com/ns/djr#R-3615@2026-12-16> a djr:Expression ;
+    prov:specializationOf djr:R-3615 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-3615@2026-11-16> ;
+    djr:revision 4 ;
     djr:revisionKind djr:revision-amendment .
 
 djr:R-3616 a djr:Obligation ;
@@ -1167,14 +1179,14 @@ djr:R-3734 a djr:Obligation ;
     djr:kind djr:kind-norm ;
     djr:order 3 ;
     djr:statesNorm djr:R-3614 ;
-    djr:text "**읽기 범위(닫힘)**: 명세 · 시험 쪽 파일(경로 조각 `test`·`tests`·`factories`·`fake`·`fakes`·`fixtures` 아래이거나 이름이 `test_*.py`·`*_test.py`·`conftest.py` 인 파일 · pytest 설정 절 — pytest 가 설정을 읽는 절(`pyproject.toml` 의 `[tool.pytest.ini_options]` · `pytest.ini` · `setup.cfg` 의 `[tool:pytest]` 등)만) · 제품 경로의 **실존만**이다. 제품 파일 본문 열람 · 제품 폴더 안 내용 검색 · 심볼 조회는 0 이다 — 입력 절의 «프로덕션 구현 코드를 보지 않는다» 그대로다. 명세에 없는 사실이 필요하면 그것 자체가 «명세 없음» 막힘이다. 입력에 `기준선 판` 이 있으면 출처 `기준선` 은 그 판의 시험 쪽 파일로만 판단한다 — `유입 판` 에 적힌 경로는 그 머지 판의 파일로 보고(새로 들어온 파일 포함), `(지움)` 이 붙었거나 그 판에 없는 경로는 기준선에 없다. 작업 트리의 시험 쪽 파일은 찾을 후보를 고르는 데만 쓰고, 제품 경로 실존 확인은 판이 와도 작업 트리에서 하되 둘 다 `기준선` 근거로 쓰지 않는다. `기준선 판` 이 없으면 작업 트리가 기준선이다.\n\n"@ko .
+    djr:text "**읽기 범위(닫힘)**: 명세 · 시험 쪽 파일(경로 조각 `test`·`tests`·`factories`·`fake`·`fakes`·`fixtures` 아래이거나 이름이 `test_*.py`·`*_test.py`·`conftest.py` 인 파일 · pytest 설정 절 — pytest 가 설정을 읽는 절(`pyproject.toml` 의 `[tool.pytest.ini_options]` · `pytest.ini` · `setup.cfg` 의 `[tool:pytest]` 등)만) · 제품 경로의 **실존만**이다. 제품 파일 본문 열람 · 제품 파일 내용 검색 · 제품 파일 이름 나열 · 심볼 조회는 0 이다 — 입력 절의 «프로덕션 구현 코드를 보지 않는다» 그대로다. 검색 · 찾기를 시험 쪽 글롭 · 조건으로 좁혀 시험 쪽 파일만 읽고 시험 쪽 이름만 찍으면 시작 폴더는 제품 뿌리여도 된다. 명세에 없는 사실이 필요하면 그것 자체가 «명세 없음» 막힘이다. 입력에 `기준선 판` 이 있으면 출처 `기준선` 은 그 판의 시험 쪽 파일로만 판단한다 — `유입 판` 에 적힌 경로는 그 머지 판의 파일로 보고(새로 들어온 파일 포함), `(지움)` 이 붙었거나 그 판에 없는 경로는 기준선에 없다. 작업 트리의 시험 쪽 파일은 찾을 후보를 고르는 데만 쓰고, 제품 경로 실존 확인은 판이 와도 작업 트리에서 하되 둘 다 `기준선` 근거로 쓰지 않는다. `기준선 판` 이 없으면 작업 트리가 기준선이다.\n\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/acceptance-tester.md/s006/b4> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/acceptance-tester.md/s006> ;
     djr:kind djr:kind-norm ;
     djr:order 4 ;
     djr:statesNorm djr:R-3615 ;
-    djr:text "**도구·쓰기**: 읽기는 Read·Grep·Glob 가 있으면 그것으로 하고, 없으면 Bash 의 읽기 명령만 쓴다 — 허용 목록은 닫혀 있다: 명세·시험 쪽 파일에 `cat` · `sed -n` · `head` · `tail` · `wc` · `grep`·`rg`(재귀 검색은 시험 쪽 폴더에만) · `ls` · `find`(시험 쪽 폴더에만 · 조건은 `-name`·`-path`·`-type`·`-maxdepth`·`-size` 와 그 `!`·`-o` 묶음만 — `-exec`·`-delete` 같은 동작은 쓰지 않는다) 과 그 출력에 파이프로 거는 읽기 전용 필터 `cut` · `sort` · `uniq` · `awk` · `head` · `tail` · `tr`(표준 출력만 — 리다이렉트·`system()`·파일 쓰기 금지), 제품 경로에 `test -e` · `ls -d`(실존 확인만 — 이것을 쓰는 셸 조건·반복 `if`·`for` 포함), 출력을 가르는 `echo` · `printf`(글자만 — 명령 치환 `$(…)`·백틱·리다이렉트 없이), 부속 기록이 있는 `<산출물 폴더>` 로만 가는 `cd`(제품 폴더로 들어가 상대 경로로 읽거나 검색하지 않는다). 입력에 `기준선 판` 이 있으면 Read·Grep·Glob 유무와 상관없이 그 판과 `유입 판` 의 시험 쪽 파일은 Bash 의 다음 세 꼴로만 읽는다 — `git show <SHA>:<시험 쪽 파일>` · `git ls-tree --full-tree -r --name-only <SHA> -- <시험 쪽 폴더>`(폴더 글자 그대로) · `git grep --full-name -n -e <글자> <SHA> -- <시험 쪽 글롭>`(세 꼴 모두 위 읽기 전용 필터를 파이프로 걸 수 있다). 세 꼴의 경로는 모두 저장소 뿌리 기준이라 `<산출물 폴더>` 에서 돌려도 같다. `<SHA>` 에는 입력의 `기준선 판` · `유입 판` 값만, 경로 자리에는 시험 쪽만 넣는다. 시험 쪽 글롭은 위 읽기 범위의 시험 쪽을 글롭마다 `:(top,glob)` 을 붙여 적은 것이다 — `':(top,glob)**/test/**'` · `':(top,glob)**/tests/**'` · `':(top,glob)**/factories/**'` · `':(top,glob)**/fake/**'` · `':(top,glob)**/fakes/**'` · `':(top,glob)**/fixtures/**'` · `':(top,glob)**/test_*.py'` · `':(top,glob)**/*_test.py'` · `':(top,glob)**/conftest.py'` 와, pytest 설정 절이 든 파일의 글롭(`':(top,glob)pyproject.toml'` · `':(top,glob)pytest.ini'` · `':(top,glob)setup.cfg'` 등 — 그 파일은 그 절만 본다). 그 밖의 명령(`python`·`python3` · 위 세 꼴 밖의 `git`(`git show <SHA>` 커밋 보기 · `git diff` · `git log` 포함) · 해시 명령 · 시험 실행 · 설치 · 리다이렉트 쓰기 포함)은 쓰지 않는다. 쓰기는 받은 부속 기록 경로 한 파일만 Write·Edit 로 한다(처음은 새 파일 — 이미 있으면 쓰지 않고 보고한다). 이 모드에서 너는 아무것도 계산하지 않는다 — 기록의 `판정 명세 sha256` 은 입력의 값을 그대로 옮긴다. 입력에 그 값이 없으면 재지 말고 `판정 명세 sha256 입력 없음` 으로 적고 응답에 알린다.\n\n"@ko .
+    djr:text "**도구·쓰기**: 읽기는 Read·Grep·Glob 가 있으면 그것으로 하고 아래 Bash 목록은 쓰지 않는다 — 다만 `기준선 판` · `유입 판` 의 git 세 꼴과 그 필터, 출력을 가르는 `echo` · `printf`, 제품 경로 실존 확인(`test -e` · `ls -d` · 또는 파일 경로를 와일드카드 없이 글자 그대로 준 Glob — 폴더는 `test -e` · `ls -d`)은 도구 유무와 상관없이 쓴다. Grep · Glob 의 `path` 는 명세 · 시험 쪽 파일 하나이거나 폴더다(제품 파일은 안 된다 · 위 실존 확인의 글자 그대로 Glob 은 빼고) — 시험 쪽 폴더면 글롭 없이도 되고(Glob 패턴은 그 폴더 안만 — `..` · 절대 경로 없이), 그 밖의 폴더(제품 뿌리 포함)에서 시작하면 아래 «시험 쪽 글롭» 에서 `:(top,glob)` 를 뗀 포함 글롭만 단다(부정 `!` 없이 · 글롭을 비우지 않는다 · pytest 설정 파일은 폴더 글롭으로 찾지 않고 pytest 가 읽는 그 설정 파일 하나(보통 저장소 뿌리)를 `path` 로 준다). 도구가 없으면 Bash 의 읽기 명령만 쓴다 — 허용 목록은 닫혀 있다: 명세·시험 쪽 파일에 `cat` · `sed -n`(`'<범위>p'` 꼴만 · 옵션은 `-n`·`-E` 만 — `-i`·`w`·`e` 없이) · `head` · `tail` · `wc` · `awk`(파일 인자로 읽기만 — 아래 필터의 `awk` 조건과 같다) · `grep`·`rg`(재귀 검색은 시험 쪽 폴더에만 — `rg` 는 폴더 시작점에서 시험 쪽 포함 글롭 `-g` 로만 좁혀도 된다 · 부정 글롭·제품 파일 인자·`--pre`·`--pre-glob`·`-L`·`--follow` 없이 · 이름 나열은 `rg --files -g '<시험 쪽 글롭>' <폴더>` · pytest 설정 파일은 폴더 글롭이 아니라 pytest 가 읽는 그 설정 파일 하나(보통 저장소 뿌리)를 인자로) · `ls` · `find`(제품 뿌리에서 시작해도 되나 찍히는 이름은 시험 쪽 조건(`-path '*/test/*'` · `-name 'test_*.py'` · `-type d -name test -prune -print` 등)으로 고른 시험 쪽 경로만 · 조건은 `-name`·`-path`·`-type`·`-maxdepth`·`-size`·`-prune` 과 그 `!`·`-o`·`-a`·`\\(`·`\\)` 묶음만 · 동작은 `-print`·`-print0` 만 — `-exec`·`-execdir`·`-ok`·`-okdir`·`-delete`·`-ls`·`-fls`·`-printf`·`-fprint*` 와 링크 따라가기 `-L`·`-H`·`-follow` 는 쓰지 않는다) 과 그 출력에 파이프로 거는 읽기 전용 필터 `cut` · `sort` · `uniq` · `awk` · `head` · `tail` · `tr`(표준 출력만 — 리다이렉트·파일 쓰기 금지 · 필터끼리 다시 파이프로 잇는 것은 된다 · `awk` 는 프로그램 안 `system()`·`getline`·`print >`·`>>`·`print | \"…\"` 와 `-f` 프로그램 파일 없이 · `ARGV`·`ARGC` 를 바꾸지 않는다), 제품 경로에 `test -e` · `ls -d`(실존 확인만 — 이것을 쓰는 셸 조건·반복 `if`·`for` 포함), 출력을 가르는 `echo` · `printf`(글자만 — 명령 치환 `$(…)`·백틱·리다이렉트 없이), 부속 기록이 있는 `<산출물 폴더>` 로만 가는 `cd`(제품 폴더로 들어가지 않는다). 입력에 `기준선 판` 이 있으면 Read·Grep·Glob 유무와 상관없이 그 판과 `유입 판` 의 시험 쪽 파일은 Bash 의 다음 세 꼴로만 읽는다 — `git show <SHA>:<시험 쪽 파일>` · `git ls-tree --full-tree -r --name-only <SHA> -- <시험 쪽 폴더>`(폴더 글자 그대로) · `git grep --full-name -n -e <글자> <SHA> -- <시험 쪽 글롭>`(세 꼴 모두 위 읽기 전용 필터를 파이프로 걸 수 있다). 세 꼴의 경로는 모두 저장소 뿌리 기준이라 `<산출물 폴더>` 에서 돌려도 같다. `<SHA>` 에는 입력의 `기준선 판` · `유입 판` 값만, 경로 자리에는 시험 쪽만 넣는다. 시험 쪽 글롭은 위 읽기 범위의 시험 쪽을 글롭마다 `:(top,glob)` 을 붙여 적은 것이다 — `':(top,glob)**/test/**'` · `':(top,glob)**/tests/**'` · `':(top,glob)**/factories/**'` · `':(top,glob)**/fake/**'` · `':(top,glob)**/fakes/**'` · `':(top,glob)**/fixtures/**'` · `':(top,glob)**/test_*.py'` · `':(top,glob)**/*_test.py'` · `':(top,glob)**/conftest.py'` 와, pytest 설정 절이 든 파일의 글롭(`':(top,glob)pyproject.toml'` · `':(top,glob)pytest.ini'` · `':(top,glob)setup.cfg'` 등 — 그 파일은 그 절만 본다). 그 밖의 명령(`python`·`python3` · 위 세 꼴 밖의 `git`(`git show <SHA>` 커밋 보기 · `git diff` · `git log` 포함) · 해시 명령 · 시험 실행 · 설치 · 리다이렉트 쓰기 포함)은 쓰지 않는다. 쓰기는 받은 부속 기록 경로 한 파일만 Write·Edit 로 한다(처음은 새 파일 — 이미 있으면 쓰지 않고 보고한다). 이 모드에서 너는 아무것도 계산하지 않는다 — 기록의 `판정 명세 sha256` 은 입력의 값을 그대로 옮긴다. 입력에 그 값이 없으면 재지 말고 `판정 명세 sha256 입력 없음` 으로 적고 응답에 알린다.\n\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/acceptance-tester.md/s006/b5> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/acceptance-tester.md/s006> ;

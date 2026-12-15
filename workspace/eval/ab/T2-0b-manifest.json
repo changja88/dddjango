@@ -366,7 +366,8 @@
     "codex": {
       "checked": 35,
       "mismatch": [
-        "codex-dddjango/.codex-plugin/plugin.json"
+        "codex-dddjango/.codex-plugin/plugin.json",
+        "codex-dddjango/skills/dddjango-acceptance-tester/SKILL.md"
       ],
       "missing": [],
       "root": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.1",
@@ -529,9 +530,9 @@
     "graph": {
       "files": {
         "ontology/ISSUED": "bd5125eb0f4412020579935320aa6cdd7499cca1464b919139841251f3597582",
-        "ontology/LEDGER.tsv": "f176c06b7b6380fc7b728a7d270786bc6ca803d1a82003c522512a75e1350423",
+        "ontology/LEDGER.tsv": "07ec7b2ae14b4e4954e410d103272593a340ca412fbd3245fb22be55423ffeaa",
         "ontology/prefixes.ttl": "6268500a1c7c4da706e05e9a7e5e0e4b6e291c81a5341f694e07ca8948913157",
-        "ontology/rules/agent-acceptance-tester.ttl": "da2b586407d5fc80967107fba15fe6d1fd0745d815f55867be67fd84617bf45f",
+        "ontology/rules/agent-acceptance-tester.ttl": "215d5bb50fec5ad3a51674b693c5d10a0cc545c5e0d8f1320f3e6ff970d911f6",
         "ontology/rules/agent-coder.ttl": "164ae60ec6b77177f825194642699cad73c6ff316d8d69eb9e814c83d738d14e",
         "ontology/rules/agent-design-architect.ttl": "be3b927333b9d635cdd49f64d91959654bb0c002c88c82f8becb10ed40ae1339",
         "ontology/rules/agent-design-review-api.ttl": "2a5a67e277e57c86327d1dcafa81f2ff3e63a27beba6bbfcf441f02d2abc9af6",
@@ -625,7 +626,7 @@
         "ontology/**/*"
       ],
       "n_files": 92,
-      "tree_sha256": "d2acd12f71e64b4a6e8a1792b7a041c1f43615118ccccb7741ae2a7168de6e54",
+      "tree_sha256": "d5b7e73975564077ed50f43ea19f74f3bb391db76407c9fdca5373d7ebcb3c47",
       "why": "C암 선별의 원천. 그래프가 바뀌면 팩 재생성이 필요하고, 재생성 없이 바뀌면 팩과 그래프가 어긋난 채 실런이 돈다."
     },
     "harness": {
@@ -714,7 +715,7 @@
     "packs": {
       "files": {
         "dddjango/scripts/pregate_symbol_kinds.json": "ac9c699091f000815a3d288967266484e0f640d4e65a4f83aff888a4efabcb44",
-        "dddjango/scripts/rulepack.json": "2d7b12025cc9845aacc30f461a36ec42ad615a4f0d78450d8e020ec074241f72",
+        "dddjango/scripts/rulepack.json": "d53550c356769bd1288b2262254ac206dddb6d2561b29ba648adce1748037cf7",
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md": "d58f333010f15b4f3caced95b8190e9873867bee4d9b34bd6455d27699f8b34c"
       },
       "globs": [
@@ -723,7 +724,7 @@
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md"
       ],
       "n_files": 3,
-      "tree_sha256": "c02aa07d49f1d25267c45e76ff4faa5c845f5243ef70deec706cdbbb81c6de8d",
+      "tree_sha256": "50cbbec193b4e1d55286d59e41626971231ee17859062f004ef9d5ffb9df7a86",
       "why": "C암 규칙 팩과 B암 재료. 팩이 바뀌면 처치 자체가 바뀐다."
     },
     "pipeline": {
@@ -766,7 +767,7 @@
         "codex-dddjango/skills/architecture-api/references/final.md": "dfd649ab8b4fe5b259908c302f40ffd1a574b532a65cfef365570fb7b869d650",
         "codex-dddjango/skills/architecture-db/SKILL.md": "b1560b89855acd55e0722ddd0ad7e808b4679adb899d1b75364bb4ffe8521e1d",
         "codex-dddjango/skills/architecture-db/references/final.md": "cb5f6b7bb0721dc379a47d93fea95aac3ac360ef0dbec96ab76c6e92950c8fce",
-        "codex-dddjango/skills/dddjango-acceptance-tester/SKILL.md": "b5194651953a710002d487d8bfdfe46eb87b43d55b9803531742a728b7fdb209",
+        "codex-dddjango/skills/dddjango-acceptance-tester/SKILL.md": "65c88308d5ec5a4d3d35a41e6289426bb6e0731f6ae8d1d97941b3b305413aaa",
         "codex-dddjango/skills/dddjango-architecture-ddd/SKILL.md": "15c77a2d01b561302e4fd455c43f15d277905771edf53536c1a1c6959fdeeaab",
         "codex-dddjango/skills/dddjango-architecture-ddd/references/final.md": "90203d65d83c266591e77458c55bfed3a53c560077f9212e4858fb7fe430cc8a",
         "codex-dddjango/skills/dddjango-coder/SKILL.md": "0f6dcb038fc44075480e31266a5e1e94b27cf21bb36a25375e7ad31e6fa32bf8",
@@ -796,7 +797,7 @@
         "codex-dddjango/skills/implementation-python/SKILL.md": "0174757ef864c0072ea2dcce511ea15dc43525cd66466b656adfd4de9f0f159b",
         "codex-dddjango/skills/implementation-python/references/final.md": "1f4478a6524fee722042945a7954a997cbff78b31287cab9c098d5fe1385d004",
         "dddjango/.claude-plugin/plugin.json": "eb79301f3084a5104238ec6668431cfafcfbbfcc454bc29bc7a6ca5aa3ddf185",
-        "dddjango/agents/acceptance-tester.md": "64859431a29140026b7754e220ea6246b92a417d99d62a8c318ad4f45cecafdf",
+        "dddjango/agents/acceptance-tester.md": "38cd2023dfd3e30e4669b63f38ded791172ce9d3456c22586cd96bdac91f4c75",
         "dddjango/agents/coder.md": "67bb8da555694b637d082921753a4a9b16e8d36486a66ba4f818a7e7bfa2b6b1",
         "dddjango/agents/design-architect.md": "1112caabe38a940d634fd5767c590a2a9848dcb249441addded87de36fd4b4b3",
         "dddjango/agents/design-review-api.md": "f6b836057d4027fbdc335a2474747a5d8af2a17577c1e4983ae37a8d4800faa4",
@@ -837,7 +838,7 @@
         ".agents/plugins/marketplace.json"
       ],
       "n_files": 66,
-      "tree_sha256": "751ea1c9cb292b1fdd668207f284d341afb2dcceac63f017c5ff36f9066a2825",
+      "tree_sha256": "077ba389bf6315310e02d14c6e45780c5728c4aebaa8c4a9f03b9ab0c86f123f",
       "why": "절차서가 **부르는 것들**. 서브에이전트 정의와 규범 산문(`references/final.md`)이 여기 있다 — 그중 ninja §6.1·§6.2 와 ddd §3.2 는 파일럿 이관 대상 클러스터 그 자체다. 절차서만 동결하고 이것들을 두면 봉투만 봉인하고 내용물을 열어 둔 것이다. 산문이 런 사이에 바뀌면 세 암이 같은 규범을 상대한 것이 아니게 되고, `coder.md` 한 줄이 바뀌면 처치와 무관하게 산출물이 달라진다."
     },
     "preregistration": {
@@ -964,8 +965,8 @@
   },
   "initial_state": {
     "issued_sha256": "bd5125eb0f4412020579935320aa6cdd7499cca1464b919139841251f3597582",
-    "knowledge_graph_tree_sha256": "d2acd12f71e64b4a6e8a1792b7a041c1f43615118ccccb7741ae2a7168de6e54",
-    "ledger_sha256": "f176c06b7b6380fc7b728a7d270786bc6ca803d1a82003c522512a75e1350423",
+    "knowledge_graph_tree_sha256": "d5b7e73975564077ed50f43ea19f74f3bb391db76407c9fdca5373d7ebcb3c47",
+    "ledger_sha256": "07ec7b2ae14b4e4954e410d103272593a340ca412fbd3245fb22be55423ffeaa",
     "violation_history": {
       "dir": "workspace/eval/violations",
       "exists": false,
@@ -1006,11 +1007,11 @@
     "cache-claude_path": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.45.1/scripts",
     "cache-codex": "3986177ba2db30dad85e44b7218a60656c19e4091bc1292a660962e4145e3fce",
     "cache-codex_path": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.1/skills/dddjango/scripts",
-    "source-claude": "3986177ba2db30dad85e44b7218a60656c19e4091bc1292a660962e4145e3fce",
-    "source-codex": "3986177ba2db30dad85e44b7218a60656c19e4091bc1292a660962e4145e3fce"
+    "source-claude": "690a3025f0e8997d9a6c81ab87d0d07fdd1ce9f661b73eed0fae38e747056335",
+    "source-codex": "690a3025f0e8997d9a6c81ab87d0d07fdd1ce9f661b73eed0fae38e747056335"
   },
-  "sealed_commit": "f54b5674b17b421898a49f9a10978148bf1fe217",
-  "self_sha256": "6456a1c49354b99c09ac6e3202fe169467007cce59243858d412ed509530721f",
+  "sealed_commit": "43587847507c463e14f02d42b7f7614e5ce7973c",
+  "self_sha256": "4f97dabb8fc10474ca726fd3c9e58670f183245c027e1985270cb4beaac219a6",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
