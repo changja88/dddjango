@@ -3745,6 +3745,19 @@ _GROUP_SCOPE_DEBT: str = (
     "                hit: bool = debt_match(_normalize(line, roots), debt_rules, checker=script.name)\n"
     "                (debt if hit else rest).append(line)\n"
     "            new = rest\n")
+_GROUP_SCOPE_INFLOW: str = (
+    "        if approved_merge_file is not None:\n"
+    "            # 순서: 신규 → 빚 분리 → 승인 유입 분리(빚 우선) → 자매 → 잔여 = exit 근거(registry_gate 와 같은 순서).\n"
+    "            if new and not measurement_failed(findings):\n"
+    "                split = _approved_inflow_split(\n"
+    "                    root=resolved_target, anchor_sha=sha, head_sha=head_sha, merges=merges, new=new,\n"
+    "                    roots=roots, td=Path(td), script=script, argv=argv, path_flags=path_flags,\n"
+    "                    baseline_collects_all=baseline_collects_all, chain=chain)\n"
+    "                proven: \"set[str]\" = {line for line, _m, _k, _n in split.inflow}\n"
+    "                new = [line for line in new if line not in proven]\n"
+    "            else:\n"
+    "                split = _InflowSplit([], {})\n"
+)
 _GROUP_SCOPE_PASS: str = "**({{\"group_moves\": {0}.anchor_group_moves}} if {0}.anchor_group_moves is not None else {{}}),\n"
 # 기준선 · 귀속 변이(F4-160 · F4-162 · F4-166 · 2.40.0 F4-27 · F4-28 · F4-46) — (이름, scripts 파일, ((옛 글, 새 글) …), 시험
 # 파일, 붉어야 할 시험 이름).
@@ -3958,11 +3971,26 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "registry_gate_smoke.py", (_ISOLATED + "test_regen_core_sparql_selector_loads_the_rulepack",)),
     ("F4-189 refactor_audit 제 폴더 줄 걷음", "refactor_audit.py", ((_SELF_PATH_LINES, ""),),
      "registry_gate_smoke.py", (_ISOLATED + "test_refactor_audit_function_imports_load",)),
-    # F4-222 — scope 렌더 다섯의 묶음 이동 채널(`--group-moves`): 따라가기 · 기준선 argv · 재료 대조 · `--anchor` 짝 · 차례 · flag
-    # 없는 출력 · 열쇠 단위 짝 · 멈춤 갈래 · 검사기마다의 넘김.
+    # F4-222 — scope 렌더 다섯의 묶음 이동 채널(`--group-moves`): 따라가기 · 분석 토큰 실행 · 깊이 표 · 줄 머리 · 기준선 argv ·
+    # 재료 대조 · `--anchor` 짝 · 차례(빚 · 승인 유입 먼저) · flag 없는 출력 · 열쇠 단위 짝 · 멈춤 갈래 · 검사기마다의 넘김.
     ("F4-222 scope 렌더 따라가기 지움", "anchor_diff.py", (
-        ("        if group_folder is not None and new and normal_measurement:\n", "        if False:\n"),),
+        ("        if group_folder is not None and new and measured:\n", "        if False:\n"),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_field_shape_moved_line_follows_and_registry_gate_moves_the_same_line",)),
+    ("F4-222 잔여 분석 토큰이 있으면 따라가지 않음", "anchor_diff.py", (
+        ("        if group_folder is not None and new and measured:\n",
+         "        if group_folder is not None and new and normal_measurement:\n"),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_pending_analysis_run_still_follows_moves",)),
+    ("F4-222 상대 import 깊이 표 없이(경로 치환만)", "anchor_diff.py", (
+        ("group.pairs, snapshot_reader(snap))[2]", "group.pairs, None)[2]"),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_relative_import_line_follows_the_depth_rewrite",)),
+    ("F4-222 게이트 줄 머리 걷음(주어를 못 읽음)", "anchor_diff.py", (
+        ('prefix: str = f"{script.name} :: "', 'prefix: str = ""'),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_relative_import_line_follows_the_depth_rewrite",)),
+    ("F4-222 따라가기를 승인 유입 앞에", "anchor_diff.py", (
+        (_GROUP_SCOPE_INFLOW, ""),
+        ('            new = rest\n\n    sister: "list[str]" = []\n',
+         '            new = rest\n' + _GROUP_SCOPE_INFLOW + '\n    sister: "list[str]" = []\n')),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_approved_inflow_wins_over_following",)),
     ("F4-222 기준선 재실행 argv 에서 flag 를 걷지 않음", "anchor_diff.py", (
         ('        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG, GROUP_MOVES_FLAG):\n',
          '        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG):\n'),

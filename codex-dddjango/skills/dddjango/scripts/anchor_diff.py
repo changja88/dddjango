@@ -45,11 +45,12 @@ G2 를 통과할 수 없었다(같은 게이트를 다른 레인은 «해석»�
   않거나 승인 목록이 없으면 지금과 같다. 앵커 사본에 사본 밖을 가리키는 심링크가 있으면 앵커 실행을
   기준선으로 쓰지 않는다(fail-closed).
 - 묶음 이동 채널(`--group-moves <산출물 폴더>` · registry_gate 와 같은 재료 대조 · 같은 쌍 · 같은 줄 대응): 승인 유입 뒤
-  신규분이 남고 정상 측정이면 쌍(실제 이동 ∩ `folder_group` 계산)을 한 번 계산해, 앵커에만 있는 줄의 결정적 이동 치환이
-  신규 줄의 정규화 열쇠와 같으면 1:1 로 짝짓고 그 열쇠의 신규 줄을 모두 «이동 따라 옮긴 기존분» 절로 옮긴다(exit 밖 ·
-  보고 · 빚 · 승인 유입이 먼저). 산출물 폴더의 `build_anchor` 가 `--anchor` 와 다른 커밋이거나 `approved-merges.txt` 가
-  승인 머지 목록과 다르면 진단이 없는 실행도 사용 오류다. 쌍 계산의 git 읽기가 멈추면 stderr `계측 실패(멈춤 의심): …` ·
-  exit 1. flag 가 없으면 출력은 이 채널 도입 전과 같다.
+  신규분이 남고 계측 실패(기준선 불능 · 분석 표지)가 아니면(잔여 분석 토큰만 남은 실행 포함) 쌍(실제 이동 ∩ `folder_group`
+  계산)을 한 번 계산해, 앵커에만 있는 줄의 결정적 이동 치환이 신규 줄의 정규화 열쇠와 같으면 1:1 로 짝짓고 그 열쇠의
+  신규 줄을 모두 «이동 따라 옮긴 기존분» 절로 옮긴다(exit 밖 · 보고 · 빚 · 승인 유입이 먼저). 산출물 폴더의
+  `build_anchor` 가 `--anchor` 와 다른 커밋이거나 `approved-merges.txt` 가 승인 머지 목록과 다르면 진단이 없는 실행도
+  사용 오류다. 쌍 계산의 git 읽기가 멈추면 stderr `계측 실패(멈춤 의심): …` · exit 1. flag 가 없으면 출력은 이 채널
+  도입 전과 같다.
 - 라인 대조는 registry_gate 와 같은 정규화만 한다: 절대 경로 echo 제거·라인번호
   `:N` 치환 — 경로 «파싱»을 하지 않는다.
 - 앵커 · 승인 유입 측정 사본은 임시 뿌리 `<기본 임시 폴더>/dddjango/` 아래 주인 표식(`owner.json`)이 붙은 폴더에
@@ -2166,8 +2167,8 @@ def partition_exit(
         if base.error is not None:
             base.error = base.error.replace(str(snap) + "/", "").replace(str(snap), "")
         code, lines, used = base.code, base.lines, base.used
-        normal_measurement: bool = (code in (0, 2) and not analysis_pending
-                                    and not measurement_failed(lines) and not measurement_failed(findings))
+        measured: bool = code in (0, 2) and not measurement_failed(lines) and not measurement_failed(findings)
+        normal_measurement: bool = measured and not analysis_pending
         roots: "tuple[str, ...]" = (
             str(snap) + "/", str(snap), str(resolved_target) + "/", str(resolved_target),
         )
@@ -2197,9 +2198,10 @@ def partition_exit(
             else:
                 split = _InflowSplit([], {})
 
-        if group_folder is not None and new and normal_measurement:
-            # 승인 유입 뒤 · 자매 앞(registry_gate 와 같은 차례) — 남은 신규분이 있을 때만 쌍을 계산한다. 짝은 정규화 열쇠 단위다:
-            # 짝지은 열쇠의 신규 줄은 모두 옮긴다(기존분 가름과 같은 집합 뜻 — 줄 번호만 다른 같은 진단 여럿).
+        if group_folder is not None and new and measured:
+            # 승인 유입 뒤 · 자매 앞(registry_gate 와 같은 차례) — 남은 신규분이 있을 때만 쌍을 계산한다. 계측 실패만 건너뛴다(잔여
+            # 분석 토큰이 남은 실행도 따라간다 — 옮긴 기존분은 그 토큰과 무관하게 exit 밖이다). 짝은 정규화 열쇠 단위다: 짝지은
+            # 열쇠의 신규 줄은 모두 옮긴다(기존분 가름과 같은 집합 뜻 — 줄 번호만 다른 같은 진단 여럿).
             import folder_group
             try:
                 group = group_pairs(resolved_target, group_folder, sha, merges,
@@ -2294,8 +2296,8 @@ def partition_exit(
             print(f"  {line.strip()}")
             print(f"    ↳ 앵커: {anchor_line}")
         if group is None:
-            print("  (쌍 계산 생략 — " + ("따라갈 신규분이 없다)" if normal_measurement
-                                         else "정상 측정이 아니라 따라가지 않는다 · 신규분은 그대로)"))
+            print("  (쌍 계산 생략 — " + ("따라갈 신규분이 없다)" if measured
+                                         else "계측 실패라 따라가지 않는다 · 신규분은 그대로)"))
         else:
             for a, c in sorted(group.pairs.items()):
                 print(f"  쌍 {a} -> {c}")

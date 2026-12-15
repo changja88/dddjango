@@ -4067,7 +4067,7 @@ class ViolationSinkRegression(unittest.TestCase):
         self.assertEqual(self.jsonl(folder), [])
 
 
-# F4-222 바로 앞 배포판(dddjango 2.46.1) — scope 렌더 다섯에 묶음 이동 채널이 없던 판. «flag 없는 출력은 옛 판과 글자 같음»
+# 2.46.1 배포판(2.46.2 와 이 여섯 파일 같음) — scope 렌더 다섯에 묶음 이동 채널이 없던 판. «flag 없는 출력은 옛 판과 글자 같음»
 # 대조의 옛 판(HEAD 금지 — 이 고침을 커밋한 뒤에도 옛 판이다).
 _RELEASED_2461_COMMIT: str = "a5232e42"
 _GM_SV: str = "application/orders/domain_layer/shared_value_object/"
@@ -4222,30 +4222,103 @@ class GroupMovesScopeRenderRegression(unittest.TestCase):
         _gate_code, gate = _run(S / "registry_gate.py", repo, ["--anchor", anchor, "--group-moves", str(folder)])
         self.assertLessEqual({f"check-context-isolation.py :: {line}" for line in lines}, _gm_gate_moved(gate), gate)
 
-    def test_same_rule_lines_differing_only_in_line_number_follow_together(self) -> None:
-        # 짝은 정규화 열쇠 단위 — 줄 번호만 다른 같은 진단 둘(`…:9:` · `…:12:`)은 한 열쇠다. 짝지은 열쇠의 신규 줄은 모두 옮긴다.
-        repo, anchor, folder = self.toy("same-key", low="\n# 표지 하나\n\n\n# 표지 둘\n")
+    def mark_partition(self, name: str, *, pending: bool = False) -> "tuple[int, str, list[str]]":
+        """`# 표지` 두 줄을 가진 값 객체를 창이 옮긴 장난감에서 표지 검사기의 지금 진단으로 partition_exit 를 부른다 → (exit, 출력, 진단)."""
+        repo, anchor, folder = self.toy(name, low="\n# 표지 하나\n\n\n# 표지 둘\n")
         checker: Path = self.td / "check-mark.py"
         checker.write_text(_GM_MARK_CHECKER, encoding="utf-8")
         proc: subprocess.CompletedProcess[str] = subprocess.run([sys.executable, str(checker), str(repo)],
                                                                 capture_output=True, text=True)
         findings: "list[str]" = proc.stdout.splitlines()
         self.assertEqual(len(findings), 2, proc.stdout)
-        self.assertEqual({re.sub(r":\d+:", ":N:", ln) for ln in findings},
-                         {f"[#9] {_GM_SV}tide/tide_level_low.py:N: 표지 줄"})
         anchor_diff: ModuleType = _checker_module(S / "anchor_diff.py")
         argv: "list[str]" = [str(repo), "--anchor", anchor, "--group-moves", str(folder)]
         printed: io.StringIO = io.StringIO()
         with contextlib.redirect_stdout(printed):
             code: int = anchor_diff.partition_exit(script=checker, label="[check-mark]", target=repo, anchor=anchor, argv=argv,
-                                                   findings=findings, group_moves=str(folder))
-        out: str = printed.getvalue()
+                                                   findings=findings, group_moves=str(folder), analysis_pending=pending)
+        return code, printed.getvalue(), findings
+
+    def test_same_rule_lines_differing_only_in_line_number_follow_together(self) -> None:
+        # 짝은 정규화 열쇠 단위 — 줄 번호만 다른 같은 진단 둘(`…:9:` · `…:12:`)은 한 열쇠다. 짝지은 열쇠의 신규 줄은 모두 옮긴다.
+        code, out, findings = self.mark_partition("same-key")
+        self.assertEqual({re.sub(r":\d+:", ":N:", ln) for ln in findings},
+                         {f"[#9] {_GM_SV}tide/tide_level_low.py:N: 표지 줄"})
         self.assertEqual(code, 0, out)
         self.assertIn(_GM_SELECTOR_BASE, out)
         self.assertIn("  신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 0건 · 이동 따라 옮긴 기존분 2건\n", out)
         moved: "set[str]" = _section(out, _GM_TITLE)
         self.assertLessEqual(set(findings), moved, out)
         self.assertIn(f"↳ 앵커: [#9] {_GM_SV}tide_level_low.py:N: 표지 줄", moved)
+
+    def test_pending_analysis_run_still_follows_moves(self) -> None:
+        # 잔여 분석 토큰만 남은 실행(#2 · #5 의 runtime proof 길)도 따라간다 — 옮긴 기존분은 그 토큰과 무관하게 exit 밖이다(계측 실패만
+        # 건너뛴다). 판정은 «차분 계열 강등»(exit 0 — 검사기가 토큰의 exit 1 을 낸다)이지 신규분 blocker 가 아니다.
+        code, out, findings = self.mark_partition("pending", pending=True)
+        self.assertEqual(code, 0, out)
+        self.assertIn("  신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 0건 · 이동 따라 옮긴 기존분 2건\n", out)
+        self.assertLessEqual(set(findings), _section(out, _GM_TITLE), out)
+        self.assertIn("판정: 신규분 0건 → 차분 계열 강등", out)
+        self.assertIn("(이동 따라 옮긴 기존분 2건 제외)", out)
+
+    def test_relative_import_line_follows_the_depth_rewrite(self) -> None:
+        # 검사기는 상대 import 를 쓴 그대로 인용하고 창은 그 깊이를 바꾼다(`...x` → `....x`) — 줄 대응은 주어 파일 앵커 원문의 깊이 표로
+        # 견준다(주어는 게이트와 같은 `<검사기> :: <줄>` 꼴에서 읽는다).
+        repo, anchor, folder = self.toy("relative", low="\nfrom ...application_layer import port\n")
+        self.assertIn("from ....application_layer import port",
+                      (repo / _GM_SV / "tide/tide_level_low.py").read_text(encoding="utf-8"))
+        code, out = self.ctx(repo, anchor, "--group-moves", str(folder))
+        plain_code, plain = self.ctx(repo, anchor)
+        self.assertEqual((code, plain_code), (0, 2), out + plain)
+        self.assertIn(_GM_HEAD + "2건 ==\n", out)
+        moved: "set[str]" = _section(out, _GM_TITLE)
+        self.assertTrue(any(ln.startswith(f"[#1] {_GM_SV}tide/tide_level_low.py: ") and "`....application_layer`" in ln
+                            for ln in moved), out)
+        self.assertTrue(any(ln.startswith(f"↳ 앵커: [#1] {_GM_SV}tide_level_low.py: ") and "`...application_layer`" in ln
+                            for ln in moved), out)
+
+    def inflow_toy(self, name: str) -> "tuple[Path, str, Path]":
+        """승인 병합과 묶음 이동이 같은 줄에 닿는 꼴 — 앵커: 평평한 void_a(옛 `django.db`) · void_b · moon_phase. 레인이 moon_phase 를
+        고친 사이 상류가 `void/` 를 만들며 void_a · void_b 를 옮기고 void_c 를 더함 → 레인이 받음(승인 병합). 반환 (저장소, 앵커,
+        산출물 폴더 — `approved-merges.txt` 에 그 병합)."""
+        repo, _base = _init_repo(self.td, name, F / "skeleton" / "good_bc")
+        _write(repo, ".gitignore", "__pycache__/\n.dddjango/violations/\n")
+        _write(repo, _GM_SV + "void_a.py", _gm_vo("void_a", "from django.db import models"))
+        _write(repo, _GM_SV + "void_b.py", _gm_vo("void_b"))
+        _write(repo, _GM_SV + "moon_phase.py", _gm_vo("moon_phase"))
+        anchor: str = _commit_all(repo, "앵커 — 평평한 void_a(옛 위반)")
+        trunk: str = _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        self.assertEqual(_git(repo, "checkout", "-q", "-b", "lane").returncode, 0)
+        _write(repo, _GM_SV + "moon_phase.py", _gm_vo("moon_phase") + "# 레인\n")
+        _commit_all(repo, "레인 편집")
+        self.assertEqual(_git(repo, "checkout", "-q", trunk).returncode, 0)
+        _write(repo, _GM_SV + "void/__init__.py", "")
+        for stem in ("void_a", "void_b"):
+            self.assertEqual(_git(repo, "mv", f"{_GM_SV}{stem}.py", f"{_GM_SV}void/{stem}.py").returncode, 0)
+        _write(repo, _GM_SV + "void/void_c.py", _gm_vo("void_c"))
+        _commit_all(repo, "상류 — void 묶음")
+        self.assertEqual(_git(repo, "checkout", "-q", "lane").returncode, 0)
+        proc: subprocess.CompletedProcess[str] = _git(repo, "merge", "-q", "--no-ff", "-m", "M 상류 받음", trunk)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        merge: str = _git(repo, "rev-parse", "HEAD").stdout.strip()
+        folder: Path = repo / ".dddjango" / name
+        folder.mkdir(parents=True)
+        (folder / "build_anchor").write_text(anchor + "\n", encoding="utf-8")
+        (folder / "refactor-scope.md").write_text(f"실행 · G0 승인 {name} · build_anchor {anchor}\n\n", encoding="utf-8")
+        (folder / "approved-merges.txt").write_text(f"{merge} 받음\n", encoding="utf-8")
+        return repo, anchor, folder
+
+    def test_approved_inflow_wins_over_following(self) -> None:
+        # 차례: … → 승인 유입 → 이동 따라가기(registry_gate 와 같음) — 상류가 `void/` 로 옮겨 보낸 파일을 그대로 받으면 그 옛 위반 줄은
+        # 묶음 이동 쌍(void_a → void/void_a)에도 닿지만 «승인 유입» 이다(이동 채널로 새지 않는다).
+        repo, anchor, folder = self.inflow_toy("inflow")
+        code, out = self.ctx(repo, anchor, "--approved-merge-file", str(folder / "approved-merges.txt"),
+                             "--group-moves", str(folder))
+        self.assertEqual(code, 0, out)
+        self.assertTrue(any(ln.startswith(f"[#2] {_GM_SV}void/void_a.py: ") and "django.db" in ln
+                            for ln in _section(out, "승인 유입")), out)
+        self.assertIn(" · 승인 유입 1건 · 이동 따라 옮긴 기존분 0건\n", out)
+        self.assertIn(_GM_HEAD + "0건 ==\n  (쌍 계산 생략 — 따라갈 신규분이 없다)\n", out)
 
     def test_new_import_in_rewritten_or_moved_file_stays_new(self) -> None:
         # 창이 import 를 고친 admin 에 금지 import 를 더하면 그 #668 줄은 이동 치환과 글자가 달라 신규 · 옮긴 값 객체에 금지 import 를
@@ -4330,11 +4403,13 @@ class GroupMovesScopeRenderRegression(unittest.TestCase):
                                     ("빈 값", ["--group-moves="], "--group-moves 에 값이 없다"),
                                     ("값 없음", ["--group-moves"], "--group-moves 에 값이 없다"),
                                     ("폴더 아님", ["--group-moves", str(other)], "가 폴더가 아니다")):
-            with self.subTest(case=label):
-                code, out = self.ctx(repo, anchor, *flag)
-                self.assertEqual(code, 1, out)
-                self.assertIn(needle, out)
-                self.assertNotIn("판정:", out)
+            for script, _fixture, roster in _GM_FIVE:
+                with self.subTest(script=script, case=label):
+                    argv: "list[str]" = [*(_GM_SEL if script == CTX.name else roster), "--anchor", anchor, *flag]
+                    code, out = _run(S / script, repo, argv)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(needle, out)
+                    self.assertNotIn("판정:", out)
         scope: Path = folder / "refactor-scope.md"
         kept: str = scope.read_text(encoding="utf-8")
         scope.write_text(kept.replace(anchor, "0" * 40), encoding="utf-8")
