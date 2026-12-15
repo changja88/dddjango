@@ -118,19 +118,19 @@
 <div class="wrap">
   <p class="kicker">05 · dddjango · dddjango-web</p>
   <h1>작업 리스트</h1>
-  <p class="lead">현장 보고 가운데 아직 고치지 않은 일 <b>4개</b>다(dddjango 4 · dddjango-web 0). 사용자 2026-12-16 위임대로 하나씩 고쳐 판마다 배포한다(계획 승인 없음 · 독립 검토 · 검사는 그대로). 기준 판 dddjango 2.46.3 · dddjango-web 2.9.2(2026-12-16).</p>
+  <p class="lead">현장 보고 가운데 아직 고치지 않은 일 <b>3개</b>다(dddjango 3 · dddjango-web 0). 사용자 2026-12-16 위임대로 하나씩 고쳐 판마다 배포한다(계획 승인 없음 · 독립 검토 · 검사는 그대로). 기준 판 dddjango 2.46.4 · dddjango-web 2.9.2(2026-12-16).</p>
 
   <div class="index">
     <div class="tabs" role="tablist" aria-label="플러그인">
       <button type="button" role="tab" id="tab-core" aria-controls="panel-core" aria-selected="true" data-key="dddjango">
-        <span class="t">dddjango</span><span class="s">4개 · 새 보고</span>
+        <span class="t">dddjango</span><span class="s">3개 · 새 보고</span>
       </button>
       <button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="false" tabindex="-1" data-key="web">
         <span class="t">dddjango-web</span><span class="s">0개</span>
       </button>
     </div>
     <ul class="jump" id="jump-core" aria-label="dddjango 차례">
-      <li><a href="#core-new">새 보고<span class="n">4</span></a></li>
+      <li><a href="#core-new">새 보고<span class="n">3</span></a></li>
     </ul>
     <ul class="jump" id="jump-web" aria-label="dddjango-web 차례" hidden>
       <li><a href="#web-5">남은 일<span class="n">0</span></a></li>
@@ -139,11 +139,10 @@
 
   <div role="tabpanel" id="panel-core" aria-labelledby="tab-core">
     <section id="core-new">
-      <h2><span class="no">1</span>새 보고 — 하나씩 수리(2026-12-16 위임)<span class="cnt">4개</span></h2>
-      <p class="why">F4-213 · 220 · 222 는 재현됐다(2026-12-16 · 2.46.1) — 하나씩 고친다. F4-206 은 한 BC 의 운영자 HTTP 창구가 다른 BC 값을 읽을 표준 길이 트리에 없는 문제라 방향을 정해야 해 맨 뒤다(독립 검토가 같은 쪽을 권하면 위임 결정 · 엇갈리면 사용자에게 묻는다).</p>
+      <h2><span class="no">1</span>새 보고 — 하나씩 수리(2026-12-16 위임)<span class="cnt">3개</span></h2>
+      <p class="why">F4-220 · 222 는 재현됐다(2026-12-16 · 2.46.1) — 하나씩 고친다. F4-206 은 한 BC 의 운영자 HTTP 창구가 다른 BC 값을 읽을 표준 길이 트리에 없는 문제라 방향을 정해야 해 맨 뒤다(독립 검토가 같은 쪽을 권하면 위임 결정 · 엇갈리면 사용자에게 묻는다).</p>
       <ul class="items">
         <li><span class="num">F4-206</span><span class="what">운영자 HTTP 창구가 다른 BC 값을 읽어야 하는데 반대 방향 ACL 이 이미 있으면 #450 순환으로 막힌다 — <code>cross_context/backoffice</code> 는 Django admin 화면만 덮는다</span><span class="st left">그대로</span></li>
-        <li><span class="num">F4-213</span><span class="what"><code>folder_group.py draft --spec</code> 은 새 도메인 서비스 파일 자리를 이름 맞추기로, 검사기 #656 · <code>draft --run</code> 은 반환 값 객체 자리로 내 어느 자리에 적어도 다른 쪽 의무가 걸린다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-220</span><span class="what"><code>registry_gate.py</code> 가 <code>folder_group.py</code> 의 blob 읽기(<code>git cat-file --batch</code>)에서 CPU 0 으로 1시간 넘게 멈췄다 — 한 번 · 다시 돌리면 지나감 · «멈춤» 과 «긴 실행» 을 가를 길이 없다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-222</span><span class="what">scope 렌더 검사기 다섯(registry 2 · 5 · 6 · 15 · 16)이 묶음 이동 채널 <code>--group-moves</code> 를 받지 않아, 끝 맞춤 묶음 창이 옮긴 파일의 import 글자만 바뀐 기존 빚 줄을 «신규분» 으로 센다 — <code>registry_gate</code> 와 판정이 다르다</span><span class="st left">그대로</span></li>
       </ul>
@@ -159,8 +158,8 @@
 
   <div class="foot">
     <p>상태 — <b>그대로</b>: 아직 손대지 않음 · <b>일부</b>: 앞 판에서 일부만 고쳐짐.</p>
-    <p>뺀 것 — 배포로 끝난 83개(dddjango 2.34.0 ~ 2.46.3 · 2.46.3 에서 F4-207 · 2.46.2 에서 F4-219 · 2.46.1 에서 F4-215 · 217(F4-223 함께) · 218 · 221 · 224 — 2.45.0 의 F4-203 · 2.45.1 의 F4-216 · 2.46.1 의 F4-225 는 목록에 없던 보고) · 사용자가 고치지 않기로 정한 2개(F4-33 · F4-83 · 135 — 시험 본문 타입은 현행 유지) · 이미 정한 결정으로 닫은 1개(F4-214 — 2026-11-10 «시험 본문 타입은 기계로 안 잼 · 규칙 글 그대로» 와 같은 결) · 사용자가 목록에서 뺀 11개(2026-12-16 «보류,web 제거» — 보류 F4-30 · 31 · 36 · 41 · 161 · web F4-25 · 53 · 54 · 106 · 139 · 141 · 수리 계획 없음 · 다시 나면 새 보고로).</p>
-    <p>현장 보고 밖 후보 — 2.46.0 이 판 밖으로 둔 것(시험 재조직 <code>retain</code> 행이 정리 항목에 매였는지 · 확정 줄이 <code>--gate</code> 를 거쳤는지 · 앞에 닫힌 변경 창의 편집을 뒤 창에서 되돌리는 길을 장치가 안 봄 / 닫힌 마지막 창을 rebind 만 하고 close 를 다시 안 해도 verify 가 초록 · 마지막 창 rebind 로 다른 슬라이스만 건드린 확정의 red 가 풀림 — 둘 다 2.45.1 도 같음 / 이미 집행한 «바뀌는 것» 이 든 보탬을 되돌리면 명세를 맞출 길이 없어 멈춤 / 정리 항목이 모두 «불가» 이고 계획이 0행인 명세의 <code>changes</code> 가 새로 붉음 / 리뷰어가 표 일부만 코드 상자에 넣으면 그 행이 빠짐 / web 보탬 문 · 창 결속) · 2.45.1 이 판 밖으로 둔 것(Ninja <code>CursorPagination</code> 의 422 몸통 <code>{"detail": [{"cursor": …}]}</code> 이 정본 문서 꼴과 다름 — 2.37.0 부터) · 2.45.0 이 판 밖으로 둔 것(끝 <code>/</code> 폴더 주어 — #121 · #123 · ⓓ#511 — 는 승인 유입 증명이 안 돼 들인 빚이 레인 귀속 red · <code>application/</code> 끊어진 심링크면 게이트 exit 1 · pre-gate 기준선의 BC 이름 거름 · 게이트 «진단 미파싱» 줄끼리 상쇄 · BC 안 빈 폴더의 게이트 사본 비대칭 · dddjango-web 도구 셋의 격리 실행 실패 · web 쪽 캐시 BC(추정) · 빈 BC 폴더 · #390 기존 우회 · 봉인 매니페스트 기계 칸이 설치 경로를 공개 저장소에 실음) · 동작 보존 장치의 «기대 그대로» 넓힘 남은 꼴(2.44.0 받아들인 한계 — import · 열거형 상수 펼침 · <code>200 == r</code> ↔ <code>r == 200</code> 좌우 바꿈 · <code>pytest.raises(E, f).match(…)</code> 이어 부른 꼴 · pytest-django 픽스처 <code>django_assert_num_queries</code> · unittest 둘째 자리를 <code>second=</code> 밖 키워드로 준 꼴) · #188 입구 짝을 손님 API 없는 BC 로 넓힘(기동 전용 영역 자리 먼저) · 리팩토링 deps 의 빨리 감기 경고 · 2.44.1 이 판 밖으로 둔 넷(check-broker-contract #520 이 <code>x: T = ….publish(…)</code> 주석 대입을 못 봄 — 추정 · 재현부터 / #473 이 구문 오류 슬롯 파일을 조용히 건너뜀 / #473 try 안 창구 모듈 import / <code>except*</code>) · 기존 시험 장난감에 대상 저장소 BC 와 같은 이름 둘 — 지은 이름으로 바꿈 · 기준선 도구의 «그 판에 그 경로가 있나» 가 git 뿌리 아래 하위 폴더 대상에서 늘 «없음»(2.39.0 부터) · ⓓ#485 목록 밖 동사 소음 · ⓓ#191 바꾸는 동사 머리 + 명사 접미 · ⓓ#257 덧셈 대입만 하는 메서드 · 끝 <code>if</code> · 이 실행과 main 이 같은 시험 쪽 파일을 고친 자동 머지(pre-gate · arrange 점검 같은 사각) · 같은 프로세스의 시험 코드가 동작 보존 탐침의 셈 자체를 고쳐 쓰는 꼴(2.41.0 부터 · 2.42.0 설계 검토가 찾음) · G0 가 «규칙 둘이 반대 방향» 인 위반을 고칠 길이 있는지 보지 않고 «정리» 를 고르게 묻는 꼴(리팩토링 막힘 셋이 G1 에서 «불가» 로 다시 올라옴 · 2026-11-20) · 2.43.0 이 판 밖으로 둔 다섯(«401 은 Ninja 몫» 의 기계 집행 빈자리 · #228 에 남은 유스케이스 DTO 옛 구멍 · 0C «제품만 개명 · 시험 그대로» 녹색 · 성공 칸 <code>{**import}</code> 조용히 통과 · «인증 틀 있는 operation 에서만» 의 기계 판정) · 2.43.0 이 받아들인 한계 가운데 다시 볼 것(옮김 행 묶임 대조의 드문 두 꼴 — 서로 다른 외부 모듈의 같은 이름 픽스처 · conftest 와 같은 이름의 외부 import / 옮김 행마다 사슬 다시 읽기 / 진단 문구 둘 — 원 경로가 달라 비켜 주지 못함 · 뒤 고침으로 못 읽음 · 골든 갱신 동반 / #227 물음의 «펴서» 문구).</p>
+    <p>뺀 것 — 배포로 끝난 84개(dddjango 2.34.0 ~ 2.46.4 · 2.46.4 에서 F4-213 · 2.46.3 에서 F4-207 · 2.46.2 에서 F4-219 · 2.46.1 에서 F4-215 · 217(F4-223 함께) · 218 · 221 · 224 — 2.45.0 의 F4-203 · 2.45.1 의 F4-216 · 2.46.1 의 F4-225 는 목록에 없던 보고) · 사용자가 고치지 않기로 정한 2개(F4-33 · F4-83 · 135 — 시험 본문 타입은 현행 유지) · 이미 정한 결정으로 닫은 1개(F4-214 — 2026-11-10 «시험 본문 타입은 기계로 안 잼 · 규칙 글 그대로» 와 같은 결) · 사용자가 목록에서 뺀 11개(2026-12-16 «보류,web 제거» — 보류 F4-30 · 31 · 36 · 41 · 161 · web F4-25 · 53 · 54 · 106 · 139 · 141 · 수리 계획 없음 · 다시 나면 새 보고로).</p>
+    <p>현장 보고 밖 후보 — 2.46.4 가 판 밖으로 둔 것(새 서비스 반환 값 객체 import 줄을 boundary-imports 에 적게 하는 글 — F4-73 선례 연장 · 묶음 이동으로 옮겨지는 모듈을 새 파일이 import 하면 pre-gate 가 add 스텁 import 를 옮긴 경로로 고치거나 실존 판정이 옮긴 모듈을 실존으로 셈 · 새 폴더 = 있는 묶음 축의 draft · pre-gate 어긋남 · `cmd_draft` 가 plan 태그로 add · remove 를 뽑아 file-plan 블록 여럿 · `./` 경로를 닫음) · 2.46.0 이 판 밖으로 둔 것(시험 재조직 <code>retain</code> 행이 정리 항목에 매였는지 · 확정 줄이 <code>--gate</code> 를 거쳤는지 · 앞에 닫힌 변경 창의 편집을 뒤 창에서 되돌리는 길을 장치가 안 봄 / 닫힌 마지막 창을 rebind 만 하고 close 를 다시 안 해도 verify 가 초록 · 마지막 창 rebind 로 다른 슬라이스만 건드린 확정의 red 가 풀림 — 둘 다 2.45.1 도 같음 / 이미 집행한 «바뀌는 것» 이 든 보탬을 되돌리면 명세를 맞출 길이 없어 멈춤 / 정리 항목이 모두 «불가» 이고 계획이 0행인 명세의 <code>changes</code> 가 새로 붉음 / 리뷰어가 표 일부만 코드 상자에 넣으면 그 행이 빠짐 / web 보탬 문 · 창 결속) · 2.45.1 이 판 밖으로 둔 것(Ninja <code>CursorPagination</code> 의 422 몸통 <code>{"detail": [{"cursor": …}]}</code> 이 정본 문서 꼴과 다름 — 2.37.0 부터) · 2.45.0 이 판 밖으로 둔 것(끝 <code>/</code> 폴더 주어 — #121 · #123 · ⓓ#511 — 는 승인 유입 증명이 안 돼 들인 빚이 레인 귀속 red · <code>application/</code> 끊어진 심링크면 게이트 exit 1 · pre-gate 기준선의 BC 이름 거름 · 게이트 «진단 미파싱» 줄끼리 상쇄 · BC 안 빈 폴더의 게이트 사본 비대칭 · dddjango-web 도구 셋의 격리 실행 실패 · web 쪽 캐시 BC(추정) · 빈 BC 폴더 · #390 기존 우회 · 봉인 매니페스트 기계 칸이 설치 경로를 공개 저장소에 실음) · 동작 보존 장치의 «기대 그대로» 넓힘 남은 꼴(2.44.0 받아들인 한계 — import · 열거형 상수 펼침 · <code>200 == r</code> ↔ <code>r == 200</code> 좌우 바꿈 · <code>pytest.raises(E, f).match(…)</code> 이어 부른 꼴 · pytest-django 픽스처 <code>django_assert_num_queries</code> · unittest 둘째 자리를 <code>second=</code> 밖 키워드로 준 꼴) · #188 입구 짝을 손님 API 없는 BC 로 넓힘(기동 전용 영역 자리 먼저) · 리팩토링 deps 의 빨리 감기 경고 · 2.44.1 이 판 밖으로 둔 넷(check-broker-contract #520 이 <code>x: T = ….publish(…)</code> 주석 대입을 못 봄 — 추정 · 재현부터 / #473 이 구문 오류 슬롯 파일을 조용히 건너뜀 / #473 try 안 창구 모듈 import / <code>except*</code>) · 기존 시험 장난감에 대상 저장소 BC 와 같은 이름 둘 — 지은 이름으로 바꿈 · 기준선 도구의 «그 판에 그 경로가 있나» 가 git 뿌리 아래 하위 폴더 대상에서 늘 «없음»(2.39.0 부터) · ⓓ#485 목록 밖 동사 소음 · ⓓ#191 바꾸는 동사 머리 + 명사 접미 · ⓓ#257 덧셈 대입만 하는 메서드 · 끝 <code>if</code> · 이 실행과 main 이 같은 시험 쪽 파일을 고친 자동 머지(pre-gate · arrange 점검 같은 사각) · 같은 프로세스의 시험 코드가 동작 보존 탐침의 셈 자체를 고쳐 쓰는 꼴(2.41.0 부터 · 2.42.0 설계 검토가 찾음) · G0 가 «규칙 둘이 반대 방향» 인 위반을 고칠 길이 있는지 보지 않고 «정리» 를 고르게 묻는 꼴(리팩토링 막힘 셋이 G1 에서 «불가» 로 다시 올라옴 · 2026-11-20) · 2.43.0 이 판 밖으로 둔 다섯(«401 은 Ninja 몫» 의 기계 집행 빈자리 · #228 에 남은 유스케이스 DTO 옛 구멍 · 0C «제품만 개명 · 시험 그대로» 녹색 · 성공 칸 <code>{**import}</code> 조용히 통과 · «인증 틀 있는 operation 에서만» 의 기계 판정) · 2.43.0 이 받아들인 한계 가운데 다시 볼 것(옮김 행 묶임 대조의 드문 두 꼴 — 서로 다른 외부 모듈의 같은 이름 픽스처 · conftest 와 같은 이름의 외부 import / 옮김 행마다 사슬 다시 읽기 / 진단 문구 둘 — 원 경로가 달라 비켜 주지 못함 · 뒤 고침으로 못 읽음 · 골든 갱신 동반 / #227 물음의 «펴서» 문구).</p>
     <p>대상 코드 몫(플러그인 일 아님) — 로그인 필요를 403 으로 답하는 API 서버 BC 를 그 BC 리팩토링 때 401 로(F4-190 · 192 방향 · 손님 web · 앱 맞춤 동반) · 여러 BC 값을 보이는 admin 화면(정지 · 판촉)을 <code>cross_context/backoffice/</code> 로 옮기는 기능 · 수정 실행 → 순환이 풀린 BC 리팩토링 → 나머지 BC admin 은 그 BC 리팩토링이 새 admin 빚(#668)으로 갚는다.</p>
     <p>판마다 배포가 끝나면 끝난 항목을 이 목록에서 지운다.</p>
   </div>
