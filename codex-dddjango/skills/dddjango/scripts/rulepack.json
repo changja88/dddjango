@@ -3586,7 +3586,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s007/b12": {
-      "h": "5c656cb4660a1e5a",
+      "h": "737bb6fea51e19bc",
       "n": 2,
       "works": [
         "R-0301",
@@ -3615,7 +3615,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s007/b14": {
-      "h": "eee6f61ab17544de",
+      "h": "62a2c59fb6cecf57",
       "n": 1,
       "works": [
         "R-0317",
@@ -3627,7 +3627,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s007/b15": {
-      "h": "02a735103d8519e0",
+      "h": "30a422239d927262",
       "n": 1,
       "works": [
         "R-0323",
@@ -3893,7 +3893,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s007/b46": {
-      "h": "c77c5f015e24c357",
+      "h": "0651649ba293ec45",
       "n": 1,
       "works": [
         "R-0365",
@@ -15146,7 +15146,7 @@
     },
     {
       "path": "ontology/rules/command-dddjango.ttl",
-      "sha256": "80875c9f16ba85e37792dbec207932f336906bfe2eb61a222ab7a024896740c7"
+      "sha256": "e3ee1a88eee5ed1af8e4fea1a2ebbc4ac059508bd556ca33d4ccd0e35d05f023"
     },
     {
       "path": "ontology/rules/discipline-cleancode-final.ttl",
@@ -88091,8 +88091,8 @@
       "block_order": 13,
       "checkers": [],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3705@2026-10-27",
-      "label": "6번 registry_gate 에 --group-moves <산출물 폴더>(build_anchor·approved-merges 일치) · --introduced-json <산출물 폴더>/introduced.json(리팩토링 모드 G2 residual --gate-json 입력) · 이동 따라 옮긴 legacy 는 보고(exit 밖) · 계산 밖 이동은 귀속 · 같은 때 folder_group verify --run — red 면 G2 미제시(창 밖 이동 → 되돌리고 끝 맞춤 · red 묶음 창 → 철회·열기 앞 확인 뒤 다시 · 자리 다름 → 끝 맞춤)",
+      "expression": "https://numchida.com/ns/djr#R-3705@2026-12-16",
+      "label": "6번 registry_gate 에 --group-moves <산출물 폴더>(build_anchor·approved-merges 일치) · --introduced-json <산출물 폴더>/introduced.json(리팩토링 모드 G2 residual --gate-json 입력) · 이동 따라 옮긴 legacy 는 보고(exit 밖) · 계산 밖 이동은 귀속 · 같은 --group-moves 를 scope 렌더 다섯(#2·#5·#6·#15·#16)에도(경로·import 글자만 바뀐 앵커 기존 진단은 «이동 따라 옮긴 기존분» 보고 · 계산 밖 이동의 옛 진단은 신규분) · 같은 때 folder_group verify --run — red 면 G2 미제시(창 밖 이동 → 되돌리고 끝 맞춤 · red 묶음 창 → 철회·열기 앞 확인 뒤 다시 · 자리 다름 → 끝 맞춤)",
       "norm_kind": "Obligation",
       "order_rank": 1302,
       "overrides": [],

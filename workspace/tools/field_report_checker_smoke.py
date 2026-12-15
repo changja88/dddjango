@@ -1246,6 +1246,21 @@ class NormativeContractRegression(unittest.TestCase):
                 with self.subTest(path=rel, phrase=phrase):
                     self.assertTrue(phrase in text, f"{rel}: 문구 없음 — {phrase}")
 
+    def test_group_moves_channel_reaches_scope_renders(self) -> None:
+        """F4-222 — 묶음 이동 채널 `--group-moves` 를 scope 렌더 다섯에도 붙이고, 그 절의 줄은 기존분과 같은 보고 의무다(두 Coordinator)."""
+        phrases: tuple[str, ...] = (
+            "같은 `--group-moves <산출물 폴더>` 를 `--anchor` 를 붙이는 scope 렌더 다섯(registry #2·#5·#6·#15·#16 — 아래 렌더)에도 붙인다",
+            "계산한 묶음 이동 쌍을 따라 경로 · import 글자만 바뀐 앵커 기존 진단은 신규분에서 빠져 «이동 따라 옮긴 기존분» 절로 보고되며(exit 밖)",
+            "이 실행이 6번 «묶음 이동 채널» 을 쓰면 `--group-moves <산출물 폴더>` 도 함께 준다",
+            "묶음 이동 채널을 쓰면 `--group-moves`)를 위 네 checker 렌더와 같은 값으로 준다",
+            "«이동 따라 옮긴 기존분» 절에 실린 줄도 기존분과 같다(보고 의무 · 즉석 수리 금지)",
+        )
+        for rel in ("dddjango/commands/dddjango.md", "codex-dddjango/skills/dddjango/SKILL.md"):
+            text: str = (ROOT / rel).read_text(encoding="utf-8")
+            for phrase in phrases:
+                with self.subTest(path=rel, phrase=phrase):
+                    self.assertTrue(phrase in text, f"{rel}: 문구 없음 — {phrase}")
+
     def test_internal_normalization_and_public_500_are_distinct_in_six_sources(self):
         for rel in (
             "dddjango/agents/design-architect.md", "dddjango/agents/design-review-api.md",
