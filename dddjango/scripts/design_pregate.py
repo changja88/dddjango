@@ -1439,6 +1439,25 @@ def render_stub(entry: PlanEntry) -> str:
     return "\n".join(lines) + "\n"
 
 
+def add_stub_texts(plan: Plan) -> "dict[str, str]":
+    """file-plan `add` 행 가운데 도메인 층 `.py`(`folder_group._is_layer_py` — 묶음 자리를 재는 범위) → `render_stub` 글(정규화
+    경로 키). 묶음 자리 «지금 내용» 의 새 파일 글이다 — `_group_copy_moves` 와 `folder_group.py draft --spec` 이 같이 써서, 새 도메인
+    서비스도 검사기 단계 사본과 같은 반환 주석 · import 로 자리를 잰다. compile 못 하는 스텁(`materialize` 가 형식 red 로 내는 행)은
+    싣지 않는다(그 자리는 빈 글)."""
+    out: "dict[str, str]" = {}
+    for entry in plan.entries.values():
+        key: str = "/".join(_plan_parts(entry.path))
+        if entry.tag != "add" or not folder_group._is_layer_py(key):
+            continue
+        stub: str = render_stub(entry)
+        try:
+            compile(stub, entry.path, "exec")
+        except (SyntaxError, ValueError):
+            continue
+        out[key] = stub
+    return out
+
+
 # ── 격리 사본 — archive + dirty overlay + init (D1) ─────────────────────────
 
 def _git(cwd: Path, *args: str, check: bool = True,
@@ -6125,17 +6144,18 @@ def main(argv: "list[str]") -> int:
 
 def _group_copy_moves(copy: Path, plan: Plan, folder: Path, legacy: "list[str]") -> "list[tuple[str, str]]":
     """설계 9.3 — 격리 사본(기준선 ⊕ 승인 유입 ⊕ 미커밋 = 이 실행의 T₀′)에서 G0 ⓐ 묶음 빚 이동과 이 명세가 부르는 이 실행의
-    이동(«지금 내용» = 사본 + file-plan `add` 이름 · `remove` — `folder_group.py draft --spec` 과 같은 재료)을 한다. 앵커 커밋
-    «전» 에 불러 옮긴 파일의 옛 위반이 앵커 스냅숏(L)에도 실린다. 아직 없는 `add` 의 자리는 옮기지 않는다(명세가 묶음 경로로
-    적는다). `refactor-scope.md` 는 명세의 산출물 폴더에서 읽는다. 이관 빚 목록의 #656 줄(`legacy`)이 붙든 묶음 자리는
-    `draft --legacy-debt-file` 처럼 지킨다(5절 ⓪). R 에서 `__init__.py` 만 남는 묶음(`RunPlan.drops`)의 그 파일도 지운다
+    이동(«지금 내용» = 사본 + file-plan `add` 의 pre-gate 스텁 글(`add_stub_texts`) · `remove` — `folder_group.py draft --spec` 과
+    같은 재료)을 한다. 앵커 커밋 «전» 에 불러 옮긴 파일의 옛 위반이 앵커 스냅숏(L)에도 실린다. 아직 없는 `add` 의 자리는 옮기지
+    않는다(명세가 묶음 경로로 적는다). `refactor-scope.md` 는 명세의 산출물 폴더에서 읽는다. 이관 빚 목록의 #656 줄(`legacy`)이
+    붙든 묶음 자리는 `draft --legacy-debt-file` 처럼 지킨다(5절 ⓪). R 에서 `__init__.py` 만 남는 묶음(`RunPlan.drops`)의 그 파일도 지운다
     (`apply --run-moves` 와 같은 R). 돌려주는 값은 한 쌍(승격 폴더는 넓힌 쌍)."""
     files: "dict[str, str]" = folder_group.scan_tree(copy)[0]
     tags: "dict[str, str]" = {"/".join(_plan_parts(p)): e.tag for p, e in plan.entries.items()}
     now: "dict[str, str]" = {p: t for p, t in files.items() if tags.get(p) != "remove"}
+    stubs: "dict[str, str]" = add_stub_texts(plan)
     for p, tag in tags.items():
         if tag == "add":
-            now.setdefault(p, "")
+            now.setdefault(p, stubs.get(p, ""))
     scope: Path = folder / "refactor-scope.md"
     run = folder_group.load_run(copy, None, None, now_files=now)._replace(
         scope=scope.read_text(encoding="utf-8") if scope.is_file() else "")

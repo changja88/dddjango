@@ -76,6 +76,10 @@
   `empty kappa/__init__.py` → 같은 형식 red(배포판은 green — 받아들인 판정 변화) / 새 파일 셋만으로 서는 `gift/` · `empty` 없음 →
   사본 `__init__` 체인 보강이 묶음 폴더를 건너뛰어 #655 예보 1 · exit 2 / 같은 명세 + `empty gift/__init__.py` → exit 0 · 예보 0 /
   새 승격 서비스 `domain_service/lunar_rule/`(본체 + 부품 · `empty` 없음) → 체인 보강이 표지를 만들어 exit 0 · 예보 0.
+  group-return(F4-213 — 새 도메인 서비스의 자리는 반환 값 객체가 정한다 · 사본 묶음 이동과 `folder_group.py draft --spec` 이 add 를
+  pre-gate 스텁 글(`add_stub_texts`)로 잰다): 유닛(도메인 층 add 만 · `./` 정규화 키 · compile 못 하는 스텁 뺌) · 맞는 자리 exit 0 ·
+  틀린 자리 #656 «부모에 둔다» 1 · F2(`hull/` 값 객체를 돌려주는 서비스를 `hull/` 에) 사본 이동 2쌍 · exit 0 · F(같은 서비스를 부모에)
+  «`hull/` 에 둔다» 1 · «만든다» 없음 — 넷 모두 draft `새 파일` 의 자리 = 검사기 자리.
   묶음 joint(2.36.0 함께 커밋 — 합성 git 저장소 · 리포트 각 1): 유닛 = use-case-effects 행 끝 칸 형식(통과 4 · red 15 · 유스케이스 칸
   밖 행) · 블록 해시 · 지문(러너 독립 셈 `_joint_fp` · 행 · `함께` 차례 무관 · `잠금` 차례 · 행 0 = 빈 글) · `함께` 애그리거트 부재 ·
   리포트 두 소절(새 · 기준선 주석과 같은 칸 · 바꿈 · 전부터 있던 · 옮기거나 지우는 · 승격은 남음). G2 대조 장면 21(설계 §11.1 g01 · g02 ·
@@ -84,6 +88,7 @@
   pre-gate 리포트(skip exit 4 · 지문 1행 = 독립 셈 · 두 소절 · `--check-report` 정합). `--only-joint` 는 이 묶음만(처음 붉은 데서 멈춤).
   `--mutation-test`: «`apply_to_copy` 를 앵커 커밋 뒤로» 변이가 이 묶음을 붉게 하는지(계획 «단계 3 변이 회귀») · 이관 빚 · 빈 묶음 변이 ·
   묶음 표지 변이 넷(F4-183 — 묶음 창 몫 문면 · 그 표지 목록 넘김 · 체인 보강의 묶음 폴더 건너뜀 · 승격 폴더는 건너뛰지 않음) ·
+  사본 묶음 이동의 add 글 변이 하나(F4-213 — 스텁 대신 빈 글 · F2 · F 가 잡는다) ·
   함께 커밋 변이 17(`--only-joint` — 행 끝 칸 떼기 · 형식 red 넷 · 지문 1행 · 리포트 둘 · 대조 아홉).
   실행기 exit 규약: 0 green · 2 귀속 red(결손 병기) · 3 형식 red(문법 · 블록 부재·공허 · add 충돌 · update/remove 대상 기준선 부재) ·
   4 skip(실체화 0·결손 0) · 5 결손 ≥1 ∧ (귀속 0 ∨ 실체화 0) · 1 실행 불능 · `--check-report`: 0 정합 · 3 불비 · 1 리포트/절 부재.
@@ -2362,6 +2367,111 @@ def _run_group_marker_bundle(scratch: Path, failures: "list[str]") -> None:
               "#655 예보 1 · + empty = exit 0 · 새 승격 서비스 = exit 0 — 기대 일치")
 
 
+_GROUP_DS: str = "application/orders/domain_layer/domain_service/"
+_GROUP_PKG: str = "application.orders.domain_layer.shared_value_object"
+_SVC_SRC: str = '"""판정 서비스."""\n\n\ndef {name}(crew_count: int) -> int:\n    return crew_count\n'
+_FORECAST_TEXT_RE: "re.Pattern[str]" = re.compile(r"^\s*`[0-9a-f]{12}` \S+ :: (\[#[\w-]+\] .*)$", re.M)
+
+
+def _group_return_spec(path: str, ret: str, ret_module: str) -> str:
+    """새 도메인 서비스 하나 — `<stem>(base: FitnessStats) -> <ret>` · 인자 · 반환 값 객체 import 를 boundary-imports 에."""
+    stem: str = path.rsplit("/", 1)[-1][:-3]
+    rows: str = f"{path}  from {_GROUP_PKG}.fitness_stats import FitnessStats\n"
+    if ret != "FitnessStats":
+        rows += f"{path}  from {_GROUP_PKG}.{ret_module} import {ret}\n"
+    return (f"# 미니 설계 명세 — orders BC 새 도메인 서비스의 자리 (group-return)\n\n## 파일 계획\n\n<!-- machine: file-plan -->\n"
+            f"```paths\nadd\t{path}\t# 새 도메인 서비스\n```\n\n## 공개 심볼\n\n<!-- machine: symbols -->\n```symbols\n"
+            f"{path}::{stem}(base: FitnessStats) -> {ret}\n```\n\n## 경계 import\n\n<!-- machine: boundary-imports -->\n"
+            f"```imports\n{rows}```\n")
+
+
+def _group_return_unit_checks() -> "list[str]":
+    """`add_stub_texts` — file-plan `add` 의 도메인 층 `.py` 만 · 정규화 경로 키 · compile 못 하는 스텁은 뺌 · 글 = `render_stub`."""
+    fails: "list[str]" = []
+    pg: "types.ModuleType" = _load_module(EXECUTOR, "_pregate_group_return_units")
+    keep: str = _GROUP_DS + "rate_tide.py"
+    plan_rows: str = "".join(f"{tag}\t{path}\n" for tag, path in (
+        ("add", "./" + keep), ("add", _GROUP_DS + "dup_arg.py"), ("add", "application/orders/application_layer/tide/tide.py"),
+        ("empty", _GROUP_DS + "hull/__init__.py"), ("update", _GROUP_DS + "assess_tide.py")))
+    symbols: str = "".join(f"{p}::{s}\n" for p, s in (
+        ("./" + keep, "rate_tide(base: int) -> int"), (_GROUP_DS + "dup_arg.py", "dup_arg(base: int, base: int) -> int"),
+        ("application/orders/application_layer/tide/tide.py", "tide(base: int) -> int")))
+    plan, errors = pg.parse_spec(f"<!-- machine: file-plan -->\n```paths\n{plan_rows}```\n\n"
+                                 f"<!-- machine: symbols -->\n```symbols\n{symbols}```\n")
+    if plan is None or errors:
+        return [f"[group-return 유닛] 명세 파싱 실패 — {errors}"]
+    if not hasattr(pg, "add_stub_texts"):
+        return ["[group-return 유닛] design_pregate.add_stub_texts 없음"]
+    got: "dict[str, str]" = pg.add_stub_texts(plan)
+    want: "dict[str, str]" = {keep: pg.render_stub(plan.entries["./" + keep])}
+    if got != want:
+        fails.append(f"[group-return 유닛] add_stub_texts 키 {sorted(got)} ≠ {sorted(want)} 또는 글이 render_stub 과 다름")
+    elif "def rate_tide(base: int) -> int:" not in got[keep]:
+        fails.append("[group-return 유닛] 스텁 글에 반환 주석이 없다")
+    return fails
+
+
+def _run_group_return_bundle(scratch: Path, failures: "list[str]") -> None:
+    """F4-213 — 새 도메인 서비스의 자리는 반환 값 객체가 정한다(`folder_group` 서비스 자리 · 설계 4.7). 사본 묶음 이동의 «지금 내용»
+    과 `folder_group.py draft --spec` 이 add 를 pre-gate 스텁 글(`add_stub_texts`)로 재서, 검사기 단계(실체화 스텁)와 같은 자리를 낸다.
+    저장소 = `mini_repo` + 부모 값 객체 `FitnessStats` · 값 객체 묶음 `hull/`(셋) · 이름 맞춤 서비스 묶음 `vessel/`(셋) · 부모의 `hull`
+    이름 서비스 둘(둘이라 묶음이 서지 않음). ① 맞는 자리(부모 값 객체를 돌려주는 서비스를 부모에) exit 0 · draft 두 경로 같음 ② 틀린 자리
+    (`vessel/`) red #656 «부모에 둔다» 하나 · draft 는 부모를 가리킴 ③ F2 — `hull/` 값 객체를 돌려주는 서비스를 `hull/` 에: 사본이 부모의
+    `hull` 서비스 둘을 앵커 커밋 전에 옮김(2쌍) · exit 0 · draft 두 경로 같음 ④ F — 같은 서비스를 부모에: red 는 `rate_keel.py: 묶음
+    `hull/` 에 둔다` 하나(사본 이동이 묶음을 세워 «만든다» 줄이 없음) · draft 는 `hull/` 을 가리킴."""
+    fails: "list[str]" = _group_return_unit_checks()
+    repo: Path = scratch / "repo-group-return"
+    shutil.copytree(FIXTURES / "mini_repo", repo)
+    files: "dict[str, str]" = {_GROUP_SV + "fitness_stats.py": _VO_SRC.format(name="FitnessStats"),
+                               _GROUP_SV + "hull/__init__.py": "", _GROUP_DS + "vessel/__init__.py": ""}
+    files.update({f"{_GROUP_SV}hull/hull_{n}.py": _VO_SRC.format(name=f"Hull{n.capitalize()}") for n in ("grade", "depth", "paint")})
+    files.update({f"{_GROUP_DS}{rel}.py": _SVC_SRC.format(name=rel.rsplit("/", 1)[-1]) for rel in (
+        "vessel/judge_vessel_speed", "vessel/rank_vessel_crew", "vessel/count_vessel_cargo", "inspect_hull_paint",
+        "judge_hull_depth")})
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "fixture-baseline+group-return")
+    moved: str = "묶음 이동(사본 · 앵커 커밋 전) 2쌍"
+    # (이름, 명세 자리, 반환, 반환 모듈) → 기대 (exit, 예보 줄, 사본 이동 2쌍, draft 새 파일 줄)
+    cases: "tuple[tuple[str, str, str, str], ...]" = (
+        ("right", _GROUP_DS + "judge_vessel_fitness.py", "FitnessStats", "fitness_stats"),
+        ("wrong", _GROUP_DS + "vessel/judge_vessel_fitness.py", "FitnessStats", "fitness_stats"),
+        ("formed", _GROUP_DS + "hull/rate_keel.py", "HullGrade", "hull.hull_grade"),
+        ("forming", _GROUP_DS + "rate_keel.py", "HullGrade", "hull.hull_grade"))
+    want: "dict[str, tuple[int, list[str], bool, list[str]]]" = {
+        "right": (0, [], False, [f"새 파일 {_GROUP_DS}judge_vessel_fitness.py -> {_GROUP_DS}judge_vessel_fitness.py"]),
+        "wrong": (2, [f"[#656] {_GROUP_DS}vessel/judge_vessel_fitness.py: 부모에 둔다"], False,
+                  [f"새 파일 {_GROUP_DS}vessel/judge_vessel_fitness.py -> {_GROUP_DS}judge_vessel_fitness.py"]),
+        "formed": (0, [], True, [f"새 파일 {_GROUP_DS}hull/rate_keel.py -> {_GROUP_DS}hull/rate_keel.py"]),
+        "forming": (2, [f"[#656] {_GROUP_DS}rate_keel.py: 묶음 `hull/` 에 둔다"], True,
+                    [f"새 파일 {_GROUP_DS}rate_keel.py -> {_GROUP_DS}hull/rate_keel.py"])}
+    got: "dict[str, tuple[int, list[str], bool, list[str]]]" = {}
+    for name, path, ret, module in cases:
+        run: Path = scratch / f"group-return-{name}"
+        run.mkdir()
+        (run / "refactor-scope.md").write_text(f"실행 · G0 승인 group-return-{name}\n\n", encoding="utf-8")
+        spec: Path = run / "design-spec.md"
+        spec.write_text(_group_return_spec(path, ret, module), encoding="utf-8")
+        draft: "subprocess.CompletedProcess[str]" = subprocess.run(
+            [sys.executable, "-I", str(EXECUTOR.parent / "folder_group.py"), "draft", str(repo), "--bc", "orders",
+             "--spec", str(spec), "--run", str(run)], capture_output=True, text=True)
+        proc: "subprocess.CompletedProcess[str]" = _run_pregate(spec, repo, scratch / f"pregate-report-group-return-{name}.md")
+        got[name] = (proc.returncode, sorted(set(_FORECAST_TEXT_RE.findall(proc.stdout))), moved in proc.stdout,
+                     [ln for ln in draft.stdout.splitlines() if ln.startswith("새 파일 ")] if draft.returncode == 0 else
+                     [f"draft exit {draft.returncode}: {draft.stderr.strip()[-200:]}"])
+        if got[name] != want[name]:
+            _dump(f"group-return {name}", proc)
+    if got != want:
+        fails.append(f"group-return(F4-213) 기대 {want} ≠ 실측 {got}")
+    failures.extend(fails)
+    if not fails:
+        print("group-return: 새 도메인 서비스 — 맞는 자리 exit 0 · 틀린 자리 #656 «부모에 둔다» 1 · F2 사본 이동 2쌍 exit 0 · "
+              "F «hull/ 에 둔다» 1(«만든다» 없음) · draft 새 파일 자리 = 검사기 자리 · add_stub_texts 유닛 — 기대 일치")
+
+
 def _sid(path: str) -> str:
     """선언 #541 행의 안정 ID — 실행기 `_stable_id` 와 같은 결합(sha256(규칙#+경로)[:12])을 러너가 독립으로 계산한다."""
     return hashlib.sha256(f"#541+{path}".encode("utf-8")).hexdigest()[:12]
@@ -2906,6 +3016,8 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      "and not _group_dir(copy, parent):", ":"),
     ("F4-183 체인 보강이 승격 폴더도 묶음으로 보고 건너뜀(거짓 #638)",
      'and folder_group.recognize(copy / rel, hit[0].row) == "group")', "and True)"),
+    ("F4-213 사본 묶음 이동이 add 를 빈 글로 잼(스텁 안 씀)", '            now.setdefault(p, stubs.get(p, ""))\n',
+     '            now.setdefault(p, "")\n'),
 )
 # 함께 커밋(2.36.0) 변이 — `--only-joint`(유닛 · G2 대조 장면 · pre-gate 리포트)가 붉어야 한다.
 _JOINT_MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
@@ -2940,6 +3052,7 @@ def _only_group(scratch: Path) -> "list[str]":
     _run_group_legacy_bundle(scratch, failures)
     _run_group_dissolve_bundle(scratch, failures)
     _run_group_marker_bundle(scratch, failures)
+    _run_group_return_bundle(scratch, failures)
     return failures
 
 
@@ -3054,6 +3167,7 @@ def main(argv: "list[str]") -> int:
         _run_group_legacy_bundle(scratch, failures)       # 검토 B2 — 이관 빚이 붙든 묶음 자리(설계 5절 ⓪)
         _run_group_dissolve_bundle(scratch, failures)     # 합류 — 풀린 묶음의 빈 `__init__.py` 도 사본에서 지움
         _run_group_marker_bundle(scratch, failures)       # F4-183 — 묶음 표지 두 갈래(묶음 창 몫 · 새 파일만 묶음 #655)
+        _run_group_return_bundle(scratch, failures)       # F4-213 — 새 도메인 서비스 자리: 사본 이동 · draft 가 add 스텁 글로
         _run_joint_bundle(scratch, failures)              # 2.36.0 함께 커밋 — G2 대조 장면 · pre-gate 리포트
 
         if failures:

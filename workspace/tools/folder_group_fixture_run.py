@@ -1269,6 +1269,110 @@ def scen_marker(fg, scripts: Path, run: Run, td: Path) -> None:
                ([f"이동 {m}" for m in moves], [], marker, b"SHARED: int = 1\n", False, 0, []))
 
 
+# ── F4-213 새 도메인 서비스의 반환 자리 — draft --spec 은 add 를 pre-gate 스텁 글로 잰다 ──────────────────────────────
+
+FIT_IMPORT: str = f"from {PKG}.fitness_stats import FitnessStats"
+VESSEL_FIT: str = DS + "vessel/judge_vessel_fitness.py"
+PARENT_FIT: str = DS + "judge_vessel_fitness.py"
+
+
+def _svc(name: str) -> str:
+    """원시 값을 돌려주는 서비스 — 반환 참조가 없어 이름 맞추기로 선다."""
+    return f'"""{name} 판정."""\n\n\ndef {name}(crew_count: int) -> int:\n    return crew_count\n'
+
+
+def _return_files(extra: "dict[str, str]" = ()) -> "dict[str, str]":
+    """부모 서비스 `assess_tide` · 이름 맞춤 서비스 묶음 `vessel/` 셋 · 부모 공유 값 객체 `FitnessStats`."""
+    files: "dict[str, str]" = {SV + "__init__.py": "", SV + "fitness_stats.py": _vo("fitness_stats"), DS + "__init__.py": "",
+                               DS + "assess_tide.py": _svc("assess_tide"), DS + "vessel/__init__.py": ""}
+    files.update({f"{DS}vessel/{n}.py": _svc(n) for n in ("judge_vessel_speed", "rank_vessel_crew", "count_vessel_cargo")})
+    files.update(dict(extra))
+    return files
+
+
+def _return_spec(adds: "list[str]", symbols: "list[str]" = (), imports: "list[tuple[str, str]]" = ()) -> str:
+    text: str = "# 명세\n\n<!-- machine: file-plan -->\n```paths\n" + "".join(f"add {p}\n" for p in adds) + "```\n"
+    if symbols:
+        text += "\n<!-- machine: symbols -->\n```symbols\n" + "".join(f"{s}\n" for s in symbols) + "```\n"
+    if imports:
+        text += "\n<!-- machine: boundary-imports -->\n```imports\n" + "".join(f"{p}  {i}\n" for p, i in imports) + "```\n"
+    return text
+
+
+def _fit_spec(path: str, *, imports: bool = True, symbols: bool = True, params: str = "base: FitnessStats") -> str:
+    """`path` 에 `FitnessStats` 를 돌려주는 새 서비스 하나(`imports` · `symbols` 를 빼면 그 블록이 없는 명세)."""
+    stem: str = path.rsplit("/", 1)[-1][:-3]
+    return _return_spec([path], [f"{path}::{stem}({params}) -> FitnessStats"] if symbols else [],
+                        [(path, FIT_IMPORT)] if imports else [])
+
+
+def scen_return_place(fg, scripts: Path, run: Run, td: Path) -> None:
+    """F4-213 — 새 도메인 서비스의 자리는 반환 값 객체가 정한다(서비스 자리 · 설계 4.7). `draft --spec` 은 file-plan `add` 를 pre-gate
+    스텁 글(symbols 의 반환 주석 · boundary-imports 의 import)로 넣어, pre-gate 검사기 단계 · Phase 2 실제 본문과 같은 자리를 낸다.
+    import 줄이 없으면 스텁도 반환을 못 풀어 이름 맞추기(한계) · compile 못 하는 스텁 · symbols 없는 명세는 빈 글 그대로 · 작업 트리에
+    그 파일이 있으면 실제 글이 이긴다."""
+    repo = Repo(td / "return")
+    repo.write(_return_files())
+    repo.commit("앵커")
+    spec: Path = td / "return-spec.md"
+
+    def draft(text: str, root: Path = repo.root, *extra: object) -> "tuple[int, list[str]]":
+        spec.write_text(text, encoding="utf-8")
+        rc, out = _tool(scripts, "draft", root, "--bc", "orbit", "--spec", spec, *extra)
+        return rc, _lines_of(out, "줄 ", "이 실행 이동", "새 파일", "! ")
+
+    run.eq("F4-213 부모 값 객체를 돌려주는 서비스를 `vessel/` 에 적음 → 부모로", draft(_fit_spec(VESSEL_FIT)), (0, [
+        f"줄 [#656] {VESSEL_FIT}: 부모에 둔다", f"새 파일 {VESSEL_FIT} -> {PARENT_FIT}"]))
+    run.eq("F4-213 같은 서비스를 부모에 적음 → 그 자리 그대로(줄 0)", draft(_fit_spec(PARENT_FIT)), (0, [
+        f"새 파일 {PARENT_FIT} -> {PARENT_FIT}"]))
+    rule: str = DS + "vessel/vessel_fitness_rule.py"
+    run.eq("F4-213 클래스 꼴 서비스(메서드 반환) → 부모로", draft(_return_spec(
+        [rule], [f"{rule}::VesselFitnessRule", f"{rule}::VesselFitnessRule.judge(self, base: FitnessStats) -> FitnessStats"],
+        [(rule, FIT_IMPORT)])), (0, [f"줄 [#656] {rule}: 부모에 둔다", f"새 파일 {rule} -> {DS}vessel_fitness_rule.py"]))
+    hull: str = DS + "vessel/judge_vessel_hull.py"
+    run.eq("F4-213 반환 값 객체도 새 파일(부모) → 서비스도 부모로", draft(_return_spec(
+        [SV + "hull_grade.py", hull], [f"{SV}hull_grade.py::HullGrade {{value: int}}",
+                                       f"{hull}::judge_vessel_hull(base: FitnessStats) -> HullGrade"],
+        [(hull, FIT_IMPORT), (hull, f"from {PKG}.hull_grade import HullGrade")])), (0, [
+            f"줄 [#656] {hull}: 부모에 둔다", f"새 파일 {hull} -> {DS}judge_vessel_hull.py",
+            f"새 파일 {SV}hull_grade.py -> {SV}hull_grade.py"]))
+    # 한계 · 그대로인 꼴 — 반환을 못 풀거나 스텁이 없으면 빈 글처럼 이름 맞추기(`vessel/`)
+    stay: "tuple[int, list[str]]" = (0, [f"새 파일 {VESSEL_FIT} -> {VESSEL_FIT}"])
+    run.eq("F4-213 한계 — 반환 값 객체 import 줄 없음 → 이름 맞추기", draft(_fit_spec(VESSEL_FIT, imports=False)), stay)
+    run.eq("F4-213 file-plan 만 있는 명세 → 이름 맞추기 그대로", draft(_fit_spec(VESSEL_FIT, imports=False, symbols=False)), stay)
+    run.eq("F4-213 compile 못 하는 스텁(같은 인자 둘)은 빈 글 → 이름 맞추기",
+           draft(_fit_spec(VESSEL_FIT, params="base: FitnessStats, base: FitnessStats")), stay)
+    # 반대 방향 — 반환 값 객체가 묶음 안이면 이름에 그 낱말이 없어도 그 묶음
+    toward = Repo(td / "return-toward")
+    toward.write(_return_files({SV + "vessel/__init__.py": "", **{f"{SV}vessel/vessel_{n}.py": _vo(f"vessel_{n}")
+                                                                    for n in ("speed", "crew", "cargo")}}))
+    toward.commit("앵커")
+    rate: str = DS + "rate_hull.py"
+    run.eq("F4-213 반대 방향 — `vessel/` 값 객체를 돌려주는 서비스를 부모에 적음 → `vessel/` 로", draft(_return_spec(
+        [rate], [f"{rate}::rate_hull(base: FitnessStats) -> VesselSpeed"],
+        [(rate, FIT_IMPORT), (rate, f"from {PKG}.vessel.vessel_speed import VesselSpeed")]), toward.root), (0, [
+            f"줄 [#656] {rate}: 묶음 `vessel/` 에 둔다", f"새 파일 {rate} -> {DS}vessel/rate_hull.py"]))
+    # 묶음 생김 — 새 서비스의 반환이 부모의 `hull` 이름 서비스 둘과 함께 `hull/` 을 세운다(F · F2)
+    forming = Repo(td / "return-forming")
+    forming.write(_return_files({SV + "hull/__init__.py": "", DS + "inspect_hull_paint.py": _svc("inspect_hull_paint"),
+                                 DS + "judge_hull_depth.py": _svc("judge_hull_depth"),
+                                 **{f"{SV}hull/hull_{n}.py": _vo(f"hull_{n}") for n in ("grade", "depth", "paint")}}))
+    forming.commit("앵커")
+    moves: "list[str]" = [f"이 실행 이동 {DS}{n}.py -> {DS}hull/{n}.py" for n in ("inspect_hull_paint", "judge_hull_depth")]
+    for name, keel in (("F 부모에 적음", DS + "rate_keel.py"), ("F2 `hull/` 에 적음", DS + "hull/rate_keel.py")):
+        run.eq(f"F4-213 묶음 생김 {name} → `hull/` 형성 · 부모 둘 이동 · 새 파일은 `hull/`", draft(_return_spec(
+            [keel], [f"{keel}::rate_keel(base: FitnessStats) -> HullGrade"],
+            [(keel, FIT_IMPORT), (keel, f"from {PKG}.hull.hull_grade import HullGrade")]), forming.root), (0, [
+                f"줄 [#656] {DS}__init__.py: 묶음 `hull/` 을(를) 만든다", *moves, f"새 파일 {keel} -> {DS}hull/rate_keel.py"]))
+    # 실제 파일이 이긴다 — Phase 2 끝 맞춤처럼 작업 트리에 그 파일이 있으면(본문이 원시 값을 돌려줌) 스텁이 아니라 그 글로
+    real = Repo(td / "return-real")
+    real.write(_return_files())
+    folder: Path = _folder(real, "r213", real.commit("앵커"))
+    real.write({VESSEL_FIT: _svc("judge_vessel_fitness")})
+    real.commit("슬라이스 — 명세와 다른 반환의 실제 본문")
+    run.eq("F4-213 작업 트리의 실제 파일이 명세 스텁을 이김", draft(_fit_spec(VESSEL_FIT), real.root, "--run", folder), stay)
+
+
 # ── 진입 ──────────────────────────────────────────────────────────────────────
 
 def run_all(scripts: Path, fail_fast: bool = False) -> "tuple[Run, object]":
@@ -1291,6 +1395,7 @@ def run_all(scripts: Path, fail_fast: bool = False) -> "tuple[Run, object]":
              ("검토 하위 폴더", lambda td: scen_review_subfolder(fg, scripts, run, td)),
              ("F4-176 BC 이름", lambda td: scen_bc_names(fg, scripts, run, td)),
              ("F4-183 묶음 표지", lambda td: scen_marker(fg, scripts, run, td)),
+             ("F4-213 반환 자리", lambda td: scen_return_place(fg, scripts, run, td)),
              ("검사기", lambda td: check_checkers(fg, scripts, run, td)))
     with tempfile.TemporaryDirectory(prefix="fg-fixture-") as tmp:
         for name, step in steps:
@@ -1465,6 +1570,11 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      '    if bad:\n        raise FolderGroupError("BC 이름이 한 낱말이 아님', '    if False:\n        raise FolderGroupError("BC 이름이 한 낱말이 아님'),
     ("F4-157 apply 가 앞 실행 파일로 창을 엶", 'if not run_anchor(folder):\n        raise FolderGroupError(f"{folder}: 이번 실행의 build_anchor 없음 — apply',
      'if not _read_folder(folder, "build_anchor"):\n        raise FolderGroupError(f"{folder}: 이번 실행의 build_anchor 없음 — apply'),
+    # F4-213 — draft --spec 새 파일 글
+    ("F4-213 draft --spec 이 add 를 빈 글로 잼(스텁 안 씀)", 'now_override.setdefault(a, stubs.get(a, ""))',
+     'now_override.setdefault(a, "")'),
+    ("F4-213 명세 스텁이 작업 트리의 실제 파일을 덮음", 'now_override.setdefault(a, stubs.get(a, ""))',
+     'now_override[a] = stubs.get(a, "")'),
 )
 
 
