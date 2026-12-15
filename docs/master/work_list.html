@@ -118,19 +118,19 @@
 <div class="wrap">
   <p class="kicker">05 · dddjango · dddjango-web</p>
   <h1>작업 리스트</h1>
-  <p class="lead">현장 보고 가운데 아직 고치지 않은 일 <b>17개</b>다(dddjango 11 · dddjango-web 6). 새 보고는 판을 정해 넣고, web 은 맨 뒤다. 기준 판 dddjango 2.46.0 · dddjango-web 2.9.2(2026-11-26).</p>
+  <p class="lead">현장 보고 가운데 아직 고치지 않은 일 <b>23개</b>다(dddjango 17 · dddjango-web 6). 새 보고는 판을 정해 넣고, web 은 맨 뒤다. 기준 판 dddjango 2.46.0 · dddjango-web 2.9.2(2026-11-26) · 새 보고 재현 2026-12-15.</p>
 
   <div class="index">
     <div class="tabs" role="tablist" aria-label="플러그인">
       <button type="button" role="tab" id="tab-core" aria-controls="panel-core" aria-selected="true" data-key="dddjango">
-        <span class="t">dddjango</span><span class="s">11개 · 새 보고 · 보류</span>
+        <span class="t">dddjango</span><span class="s">17개 · 새 보고 · 보류</span>
       </button>
       <button type="button" role="tab" id="tab-web" aria-controls="panel-web" aria-selected="false" tabindex="-1" data-key="web">
         <span class="t">dddjango-web</span><span class="s">6개 · 5판(맨 뒤)</span>
       </button>
     </div>
     <ul class="jump" id="jump-core" aria-label="dddjango 차례">
-      <li><a href="#core-new">새 보고<span class="n">6</span></a></li>
+      <li><a href="#core-new">새 보고<span class="n">12</span></a></li>
       <li><a href="#core-hold">보류<span class="n">5</span></a></li>
     </ul>
     <ul class="jump" id="jump-web" aria-label="dddjango-web 차례" hidden>
@@ -140,15 +140,21 @@
 
   <div role="tabpanel" id="panel-core" aria-labelledby="tab-core">
     <section id="core-new">
-      <h2><span class="no">1</span>새 보고 — 판 아직 안 정함<span class="cnt">6개</span></h2>
-      <p class="why">F4-206 은 한 BC 의 운영자 HTTP 창구가 다른 BC 값을 읽을 표준 길이 트리에 없는 문제다. F4-207 · 213 ~ 215 는 아직 재현 전이다(검사기 · 도구 셋 · 역할 하나). F4-217 은 리팩토링 동작 보존 장치의 이동 짝 문제로, 2.46.0 을 구현하는 동안 들어와 다음 판으로 넘겼다.</p>
+      <h2><span class="no">1</span>새 보고 — 판 아직 안 정함<span class="cnt">12개</span></h2>
+      <p class="why">F4-206 은 한 BC 의 운영자 HTTP 창구가 다른 BC 값을 읽을 표준 길이 트리에 없는 문제다. 검사기 오탐 F4-215 · 218 · 221 · 224 와 동작 보존 장치의 이동 짝 문제 F4-217(F4-223 으로 세 번째)은 배포판 2.46.0 에서 재현됐다(2026-12-15 · 장난감 저장소). F4-207 · 213 · 214 · 219 · 220 · 222 는 아직 재현 전이다.</p>
       <ul class="items">
         <li><span class="num">F4-206</span><span class="what">운영자 HTTP 창구가 다른 BC 값을 읽어야 하는데 반대 방향 ACL 이 이미 있으면 #450 순환으로 막힌다 — <code>cross_context/backoffice</code> 는 Django admin 화면만 덮는다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-207</span><span class="what">G1 arrange 점검 역할(acceptance-tester)이 닫힌 읽기 목록 밖 셸 명령(<code>find -prune</code> · <code>xargs</code> · <code>awk</code> 등)을 다섯 번 중 네 번 썼다 — 목록 안 명령으로 찾을 길 또는 목록 넓힘(낮음)</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-213</span><span class="what"><code>folder_group.py draft --spec</code> 은 새 도메인 서비스 파일 자리를 이름 맞추기로, 검사기 #656 · <code>draft --run</code> 은 반환 값 객체 자리로 내 어느 자리에 적어도 다른 쪽 의무가 걸린다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-214</span><span class="what"><code>check-public-surface-annotation</code> 의 시험 본문 갈래가 #647 만 내고 #645(변수 · 속성 <code>Any</code>) · ⓓ 를 버린다(낮음)</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-215</span><span class="what"><code>check-business-vocabulary</code> #47 이 framework 병렬 작업 인자 이름 <code>task</code> · <code>tasks</code> 를 업무 낱말로 잡는다(BC 고정 문구 키 <code>TASK</code> 와 합집합)</span><span class="st left">그대로</span></li>
-        <li><span class="num">F4-217</span><span class="what">리팩토링 동작 보존 장치가 한 창에서 골격이 같은 파일 여럿(다른 BC 의 같은 이름 · 같은 본문 꼴)을 함께 옮기면 이동 짝을 하나도 세우지 못해, 그 파일을 가리키는 시험 import 경로 바뀜을 «설명되지 않는 변경» red 로 낸다 — <code>folder_group.py apply</code> 로 창을 BC 마다 나눌 길도 없다</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-217</span><span class="what">리팩토링 동작 보존 장치가 한 창에서 골격이 같은 파일 여럿(다른 BC 의 같은 이름 · 같은 본문 꼴)을 함께 옮기면 이동 짝을 하나도 세우지 못해, 그 파일을 가리키는 시험 import 경로 바뀜을 «설명되지 않는 변경» red 로 낸다 — <code>folder_group.py apply</code> 로 창을 BC 마다 나눌 길도 없다. F4-223 으로 세 번째 — 모으기 · 풀기 방향 모두, 한 BC 안 애그리거트 사이도 같고, 같은 창의 <code>folder_group.py verify --window</code> 는 초록이라 두 도구가 엇갈린다</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-218</span><span class="what"><code>check-naming</code> #33 이 BC 이름이 트리 폴더 낱말(<code>event</code> · <code>api</code> · <code>admin</code> · <code>command</code> 등 31개)로 시작하면 표준 자리의 <code>&lt;bc&gt;_unit_of_work.py</code> · <code>&lt;bc&gt;_repository.py</code> 를 «접두가 조상 폴더에 없다» 로 잡는다</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-219</span><span class="what">implementation-django-ninja §6.2 «프로젝트 행» 일반절이 정규식 <code>.</code> 의 줄바꿈 틈까지 덮는지 정하지 않아, 흔한 운영자 창구 정규식 설정이 <code>exempt_pattern</code> 칸을 못 쓰는 쪽으로 읽힌다(규칙 글 모호)</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-220</span><span class="what"><code>registry_gate.py</code> 가 <code>folder_group.py</code> 의 blob 읽기(<code>git cat-file --batch</code>)에서 CPU 0 으로 1시간 넘게 멈췄다 — 한 번 · 다시 돌리면 지나감 · «멈춤» 과 «긴 실행» 을 가를 길이 없다</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-221</span><span class="what"><code>check-context-isolation</code> #473 이 ACL 의 받은 글 검증 try(같은 파일 모델 짓기 함수 + pydantic 검증만)를, 짓기 함수가 같은 BC 응용 포트 자료 클래스를 받거나 칸 정의 별칭에 pydantic <code>FieldInfo</code> 를 담으면 «상대 창구가 돌 수 있음» 으로 잡는다 — 원인 둘 · 따로 붉힌다</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-222</span><span class="what">scope 렌더 검사기 다섯(registry 2 · 5 · 6 · 15 · 16)이 묶음 이동 채널 <code>--group-moves</code> 를 받지 않아, 끝 맞춤 묶음 창이 옮긴 파일의 import 글자만 바뀐 기존 빚 줄을 «신규분» 으로 센다 — <code>registry_gate</code> 와 판정이 다르다</span><span class="st left">그대로</span></li>
+        <li><span class="num">F4-224</span><span class="what"><code>check-test-config</code> #390 이 입구를 별도 프로세스(<code>python -m &lt;모듈&gt;</code>)로 띄워 종료 코드를 보는 e2e 시험을 «입구를 안 거침» 으로 센다</span><span class="st left">그대로</span></li>
       </ul>
     </section>
 
@@ -168,11 +174,11 @@
   <div role="tabpanel" id="panel-web" aria-labelledby="tab-web" hidden>
     <section id="web-5">
       <h2><span class="no">1</span>5판 — dddjango-web(맨 뒤)<span class="cnt">6개</span></h2>
-      <p class="why">web 은 dddjango 판들이 끝난 뒤 한 판으로 묶는다.</p>
+      <p class="why">web 은 dddjango 판들이 끝난 뒤 한 판으로 묶는다. F4-106 의 남은 몫은 검사기 오탐이 아니라 규칙 글의 빈자리다(2026-12-15 배포판 2.9.2 재현) — 고칠 때 글에 넣을지를 먼저 정한다.</p>
       <ul class="items">
         <li><span class="num">F4-54</span><span class="what">web 시험 폴더가 호스트 전체 시험에 이어지지 않아, 머지 뒤 web 시험이 돌지 않는다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-53</span><span class="what">web 마지막 관문에 호스트 타입 검사가 없어 mypy 오류가 있는 채 올라온다</span><span class="st left">그대로</span></li>
-        <li><span class="num">F4-106</span><span class="what">web CSS 링크 오탐은 대부분 풀렸고, JS 로 여는 자리만 남았다</span><span class="st part">일부</span></li>
+        <li><span class="num">F4-106</span><span class="what">web 교차 BC CSS 링크 — 임베드 자리 꼴은 2.8.2 에서 풀렸다. 남은 «JS 로 여는 층»(주소를 data-* · <code>&lt;a href&gt;</code> · json_script 로 넘기고 기능 JS 가 조각을 받는 꼴)은 규칙 글대로 막히고, 빠진 것은 «누르거나 이벤트로 여는 다른 BC 층도 주소를 <code>hx-get</code> 자리로» 안내(규칙 글 · 교정 줄)다</span><span class="st part">일부</span></li>
         <li><span class="num">F4-25</span><span class="what">낡은 디자인 목록 파일을 경고 없이 원천으로 쓴다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-139</span><span class="what">미디어 기준점 시험에 관한 규칙 세 줄이 서로 다르다</span><span class="st left">그대로</span></li>
         <li><span class="num">F4-141</span><span class="what">범위 밖 문서의 CSS 누락을 한 글은 반송하고 다른 글은 보고만 한다</span><span class="st left">그대로</span></li>
