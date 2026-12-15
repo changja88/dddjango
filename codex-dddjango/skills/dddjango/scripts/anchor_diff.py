@@ -44,6 +44,12 @@ G2 를 통과할 수 없었다(같은 게이트를 다른 레인은 «해석»�
   이름으로 렌더한다(`snapshot_bc_aliases` — inventory 검사 때문에 서지 못하는 registry #2 에만 넘긴다). 지금 이름으로 서는 렌더는 그대로 쓴다. 대응이 1:1 로 서지
   않거나 승인 목록이 없으면 지금과 같다. 앵커 사본에 사본 밖을 가리키는 심링크가 있으면 앵커 실행을
   기준선으로 쓰지 않는다(fail-closed).
+- 묶음 이동 채널(`--group-moves <산출물 폴더>` · registry_gate 와 같은 재료 대조 · 같은 쌍 · 같은 줄 대응): 승인 유입 뒤
+  신규분이 남고 정상 측정이면 쌍(실제 이동 ∩ `folder_group` 계산)을 한 번 계산해, 앵커에만 있는 줄의 결정적 이동 치환이
+  신규 줄의 정규화 열쇠와 같으면 1:1 로 짝짓고 그 열쇠의 신규 줄을 모두 «이동 따라 옮긴 기존분» 절로 옮긴다(exit 밖 ·
+  보고 · 빚 · 승인 유입이 먼저). 산출물 폴더의 `build_anchor` 가 `--anchor` 와 다른 커밋이거나 `approved-merges.txt` 가
+  승인 머지 목록과 다르면 진단이 없는 실행도 사용 오류다. 쌍 계산의 git 읽기가 멈추면 stderr `계측 실패(멈춤 의심): …` ·
+  exit 1. flag 가 없으면 출력은 이 채널 도입 전과 같다.
 - 라인 대조는 registry_gate 와 같은 정규화만 한다: 절대 경로 echo 제거·라인번호
   `:N` 치환 — 경로 «파싱»을 하지 않는다.
 - 앵커 · 승인 유입 측정 사본은 임시 뿌리 `<기본 임시 폴더>/dddjango/` 아래 주인 표식(`owner.json`)이 붙은 폴더에
@@ -85,6 +91,9 @@ DEBT_FLAG: str = "--legacy-debt-file"
 # 도구는 소유(누가 썼는가)를 검증하지 않고 형식·git 사실(ⓐ resolve · ⓑ 부모 2 · ⓒ 앵커..HEAD
 # first-parent 사슬 위 · ⓓ 앵커 이전이면 판정 불참)만 fail-closed 로 검증한다.
 APPROVED_MERGE_FLAG: str = "--approved-merge-file"
+# 묶음 이동 채널 flag — registry_gate 와 같은 이름 · 같은 재료 대조(`group_folder_error`) · 같은 쌍(`group_pairs`) · 같은 줄
+# 대응(`follow_moves`). 검사기 다섯은 승인 머지 flag 처럼 argparse 앞에서 걷는다(`split_group_moves` — `--help` 무변).
+GROUP_MOVES_FLAG: str = "--group-moves"
 
 # pre-gate 사본에서도 원 TARGET의 소유 조건을 쓰기 위한 내부 전달 채널.
 SISTER_SOURCE_ENV: str = "DJR_SISTER_SOURCE_ROOT"
@@ -774,10 +783,11 @@ def _baseline_argv(
     i: int = 0
     while i < len(argv):
         token: str = argv[i]
-        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG):
+        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG, GROUP_MOVES_FLAG):
             i += 2
             continue
-        if token.startswith(("--anchor=", DEBT_FLAG + "=", APPROVED_MERGE_FLAG + "=")) or token == BASELINE_FLAG:
+        if token.startswith(("--anchor=", DEBT_FLAG + "=", APPROVED_MERGE_FLAG + "=", GROUP_MOVES_FLAG + "=")) \
+                or token == BASELINE_FLAG:
             i += 1
             continue
         if token.startswith("--"):
@@ -1459,36 +1469,48 @@ def load_approved_merges(path: Path, root: Path, anchor_sha: str,
     return out, chain
 
 
-def split_approved_merge(argv: "list[str]") -> "tuple[list[str], str | None, str | None]":
-    """검사기 다섯의 `--approved-merge-file` 을 argparse «앞에서» 걷는다 → (나머지 argv, 값, 사용 오류 글).
-
-    argparse 에 등록하지 않는 까닭: 줄임 옵션(`--ap` = `--api-module`)의 뜻이 바뀌지 않게 — 플래그 없는 실행의
-    argv 해석이 2.21.1 과 같다. 받는 꼴은 정확한 두 꼴(`--approved-merge-file <v>` · `--approved-merge-file=<v>`)뿐이다."""
+def _split_value_flag(argv: "list[str]", flag: str) -> "tuple[list[str], str | None, str | None]":
+    """값 하나를 받는 `flag` 를 argparse «앞에서» 걷는다 → (나머지 argv, 값, 사용 오류 글). 받는 꼴은 정확한 두 꼴
+    (`<flag> <v>` · `<flag>=<v>`)뿐이고 두 번 주거나 값이 비면 사용 오류 글을 돌려준다."""
     rest: "list[str]" = []
     values: "list[str]" = []
     error: "str | None" = None
     i: int = 0
     while i < len(argv):
         token: str = argv[i]
-        if token == APPROVED_MERGE_FLAG:
+        if token == flag:
             if i + 1 >= len(argv):
-                error = f"{APPROVED_MERGE_FLAG} 에 값이 없다"
+                error = f"{flag} 에 값이 없다"
                 i += 1
                 continue
             values.append(argv[i + 1])
             i += 2
             continue
-        if token.startswith(APPROVED_MERGE_FLAG + "="):
+        if token.startswith(flag + "="):
             values.append(token.partition("=")[2])
             i += 1
             continue
         rest.append(token)
         i += 1
     if len(values) > 1:
-        error = f"{APPROVED_MERGE_FLAG} 는 한 번만 준다"
+        error = f"{flag} 는 한 번만 준다"
     if values and not values[0]:
-        error = f"{APPROVED_MERGE_FLAG} 에 값이 없다"
+        error = f"{flag} 에 값이 없다"
     return rest, (values[0] if values else None), error
+
+
+def split_approved_merge(argv: "list[str]") -> "tuple[list[str], str | None, str | None]":
+    """검사기 다섯의 `--approved-merge-file` 을 argparse «앞에서» 걷는다 → (나머지 argv, 값, 사용 오류 글).
+
+    argparse 에 등록하지 않는 까닭: 줄임 옵션(`--ap` = `--api-module`)의 뜻이 바뀌지 않게 — 플래그 없는 실행의
+    argv 해석이 2.21.1 과 같다. 받는 꼴은 정확한 두 꼴(`--approved-merge-file <v>` · `--approved-merge-file=<v>`)뿐이다."""
+    return _split_value_flag(argv, APPROVED_MERGE_FLAG)
+
+
+def split_group_moves(argv: "list[str]") -> "tuple[list[str], str | None, str | None]":
+    """검사기 다섯의 `--group-moves` 를 argparse «앞에서» 걷는다(`split_approved_merge` 와 같은 꼴 · 같은 까닭 — `--help` ·
+    줄임 옵션 해석이 flag 도입 전과 같다)."""
+    return _split_value_flag(argv, GROUP_MOVES_FLAG)
 
 
 
@@ -1529,13 +1551,13 @@ def debt_match(normalized_line: str, debt_rules: "list[tuple[str, str]]", *,
 
 
 def validate_materials(target: Path, anchor: str, debt_file: "str | None",
-                       approved_merge_file: "str | None" = None) -> None:
+                       approved_merge_file: "str | None" = None, group_moves: "str | None" = None) -> None:
     """`--anchor` 재료 선검증 — findings 유무와 무관하게 parse 직후 호출한다.
 
     무발견 clean 실행에서도 resolve 불능 앵커·부재/형식 오류 빚 파일·공허 차분
-    (앵커=HEAD·clean)이 침묵 exit 0 으로 새지 않게 AnchorDiffUsage(호출측 사용 오류
-    exit 1)로 보낸다(fail-closed). partition_exit 의 재검증과 중복이지만 그쪽은
-    findings 가 있을 때만 도달한다."""
+    (앵커=HEAD·clean)·묶음 이동 산출물 폴더의 재료 어긋남(`group_folder_error`)이 침묵 exit 0 으로
+    새지 않게 AnchorDiffUsage(호출측 사용 오류 exit 1)로 보낸다(fail-closed). partition_exit 의 재검증과
+    중복이지만 그쪽은 findings 가 있을 때만 도달한다."""
     resolve_anchor(target.resolve(), anchor)
     if debt_file is not None:
         debt_path: Path = Path(debt_file)
@@ -1549,6 +1571,11 @@ def validate_materials(target: Path, anchor: str, debt_file: "str | None",
         root: Path = target.resolve()
         load_approved_merges(merge_path, root, run_git(root, "rev-parse", "--verify", f"{anchor}^{{commit}}").stdout.strip(),
                              run_git(root, "rev-parse", "HEAD").stdout.strip())
+    if group_moves is not None:
+        why: "str | None" = group_folder_error(target.resolve(), Path(group_moves).resolve(), anchor,
+                                               Path(approved_merge_file) if approved_merge_file is not None else None)
+        if why is not None:
+            raise AnchorDiffUsage(why)
 
 
 def _normalize(line: str, roots: "tuple[str, ...]") -> str:
@@ -2094,8 +2121,10 @@ def partition_exit(
     analysis_pending: bool = False,
     approved_merge_file: "str | None" = None,
     baseline_collects_all: bool = False,
+    group_moves: "str | None" = None,
 ) -> int:
-    """현재 진단을 앵커 기준선·승인 빚·증명한 승인 유입으로 나누어 보고하고 신규분의 exit를 정한다."""
+    """현재 진단을 앵커 기준선·승인 빚·증명한 승인 유입·(`group_moves` 면) 묶음 이동을 따라 옮긴 기존분으로 나누어 보고하고
+    신규분의 exit를 정한다."""
     debt_rules: "list[tuple[str, str]]" = []
     if debt_file is not None:
         debt_path: Path = Path(debt_file)
@@ -2114,7 +2143,16 @@ def partition_exit(
             raise AnchorDiffUsage(f"승인 머지 목록 {merge_path} 없음")
         head_sha = run_git(resolved_target, "rev-parse", "HEAD").stdout.strip()
         merges, chain = load_approved_merges(merge_path, resolved_target, sha, head_sha)
+    group_folder: "Path | None" = None
+    if group_moves is not None:
+        group_folder = Path(group_moves).resolve()
+        why: "str | None" = group_folder_error(resolved_target, group_folder, anchor,
+                                               Path(approved_merge_file) if approved_merge_file is not None else None)
+        if why is not None:
+            raise AnchorDiffUsage(why)
     split: "_InflowSplit | None" = None
+    group: "GroupMoves | None" = None
+    followed: "list[tuple[str, str]]" = []   # (신규였던 줄, 짝지은 앵커 줄 — 정규화)
     with owned_tempdir("anchor-diff") as td:
         snap: Path = Path(td) / "anchor"
         anchor_pruned: "list[str]" = snapshot_anchor(resolved_target, sha, snap)
@@ -2159,6 +2197,32 @@ def partition_exit(
             else:
                 split = _InflowSplit([], {})
 
+        if group_folder is not None and new and normal_measurement:
+            # 승인 유입 뒤 · 자매 앞(registry_gate 와 같은 차례) — 남은 신규분이 있을 때만 쌍을 계산한다. 짝은 정규화 열쇠 단위다:
+            # 짝지은 열쇠의 신규 줄은 모두 옮긴다(기존분 가름과 같은 집합 뜻 — 줄 번호만 다른 같은 진단 여럿).
+            import folder_group
+            try:
+                group = group_pairs(resolved_target, group_folder, sha, merges,
+                                    Path(debt_file) if debt_file is not None else None)
+            except folder_group.FolderGroupStall as exc:
+                print(f"계측 실패(멈춤 의심): {GROUP_MOVES_FLAG} 묶음 이동 계산 — {exc}", file=sys.stderr)
+                return 1
+            except folder_group.FolderGroupError as exc:
+                raise AnchorDiffUsage(f"{GROUP_MOVES_FLAG} 묶음 이동 계산 불능 — {exc}") from None
+            prefix: str = f"{script.name} :: "   # `line_subject` 가 읽는 게이트 줄 꼴(`<검사기> :: <줄>`)
+            now_keys: "set[str]" = {_normalize(finding, roots) for finding in findings}
+            paired: "dict[str, str]" = follow_moves(sorted({prefix + _normalize(line, roots) for line in new}),
+                                                    sorted(prefix + key for key in anchor_set - now_keys),
+                                                    group.pairs, snapshot_reader(snap))[2]
+            rest = []
+            for line in new:
+                key: str = prefix + _normalize(line, roots)
+                if key in paired:
+                    followed.append((line, paired[key][len(prefix):]))
+                else:
+                    rest.append(line)
+            new = rest
+
     sister: "list[str]" = []
     if has_sister and normal_measurement:
         rest = []
@@ -2171,6 +2235,8 @@ def partition_exit(
     counts: str = f"  신규분(앵커 이후) {len(new)}건 · 앵커 기존분(잔존) {len(existing)}건 · 이관 빚 {len(debt)}건"
     if split is not None:
         counts += f" · 승인 유입 {len(split.inflow)}건"
+    if group_folder is not None:
+        counts += f" · 이동 따라 옮긴 기존분 {len(followed)}건"
     print(counts)
     if base.aliases:
         print(f"  기준선 영역 이름 대응(승인 머지가 가져온 BC 이름 바꾸기 — 앵커 사본은 그 이름으로 렌더): {base.alias_note()}")
@@ -2222,6 +2288,19 @@ def partition_exit(
         print(f"  == {SISTER_TITLE} {len(sister)}건 ==")
         for line in sister:
             print(f"  {line.strip()}")
+    if group_folder is not None:
+        print(f"  == 이동 따라 옮긴 기존분(묶음 이동 쌍 — exit 제외 · 보고) {len(followed)}건 ==")
+        for line, anchor_line in followed:
+            print(f"  {line.strip()}")
+            print(f"    ↳ 앵커: {anchor_line}")
+        if group is None:
+            print("  (쌍 계산 생략 — " + ("따라갈 신규분이 없다)" if normal_measurement
+                                         else "정상 측정이 아니라 따라가지 않는다 · 신규분은 그대로)"))
+        else:
+            for a, c in sorted(group.pairs.items()):
+                print(f"  쌍 {a} -> {c}")
+            for a, c in sorted(group.dropped.items()):
+                print(f"  계산 밖 이동(쌍에서 뺌 — 그 파일의 옛 진단은 신규분) {a} -> {c}")
     if existing:
         print("  == 앵커 기존분 — blocker 아님·보고 의무(침묵 금지)·이 빌드에서 즉석 수리하지 않는다 ==")
         for line in existing:
@@ -2236,6 +2315,9 @@ def partition_exit(
               + (": " + " ".join(unapproved) if unapproved else "") + f") · 스냅숏 기준선 실행 {split.renders}"
               + (f" · 숨김 경로 링크를 뺀 사본 {split.pruned}" if split.pruned else ""))
         tail = f"(승인 유입 {len(split.inflow)}건 제외)"
+    if group_folder is not None:
+        followed_note: str = f"이동 따라 옮긴 기존분 {len(followed)}건 제외"
+        tail = f"{tail[:-1]} · {followed_note})" if tail else f"({followed_note})"
     if new:
         print(f"판정: 신규분 {len(new)}건 → blocker(exit 2) — 기존분 {len(existing)}건은 별도 보고{tail}")
         return 2

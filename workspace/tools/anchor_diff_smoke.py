@@ -4067,13 +4067,354 @@ class ViolationSinkRegression(unittest.TestCase):
         self.assertEqual(self.jsonl(folder), [])
 
 
+# F4-222 바로 앞 배포판(dddjango 2.46.1) — scope 렌더 다섯에 묶음 이동 채널이 없던 판. «flag 없는 출력은 옛 판과 글자 같음»
+# 대조의 옛 판(HEAD 금지 — 이 고침을 커밋한 뒤에도 옛 판이다).
+_RELEASED_2461_COMMIT: str = "a5232e42"
+_GM_SV: str = "application/orders/domain_layer/shared_value_object/"
+_GM_FEATURE: str = "application/orders/driven_layer/django_orders/admin/order/feature/"
+_GM_ADMIN: str = _GM_FEATURE + "tide_board_page.py"
+# 현장 꼴 selector — #6 은 API-error selector 를 받기만 하고 쓰지 않는다(호환 심).
+_GM_SEL: "list[str]" = [
+    "--error-profile", "dddjango-code-json", "--scope", "api", "--api-module", "config/api.py",
+    "--controller-module", "application/orders/driving_layer/api/order/order_controller.py",
+    "--scope-bc", "orders", "--error-bc", "orders"]
+_GM_TITLE: str = "이동 따라 옮긴 기존분"
+_GM_HEAD: str = "  == 이동 따라 옮긴 기존분(묶음 이동 쌍 — exit 제외 · 보고) "
+_GM_SELECTOR_BASE: str = "기준선=selector 렌더 재실행)"
+# (검사기, bad_rules 픽스처 폴더, 로스터 argv) — 다섯 모두 앵커부터 있던 진단으로 partition_exit 에 닿는 재료.
+_GM_FIVE: "tuple[tuple[str, str, tuple[str, ...]], ...]" = (
+    ("check-error-centralization.py", "error_centralization", ("--error-profile", "auto")),
+    ("check-openapi-error-declaration.py", "openapi_error_declaration", ("--error-profile", "auto")),
+    ("check-context-isolation.py", "context_isolation", ()),
+    ("check-api-error-controller-contract.py", "api_error_controller", ("--error-profile", "auto")),
+    ("check-composition-root.py", "composition_root", ()),
+)
+# 앵커 사본에서도 같은 줄을 내는 작은 검사기 — `# 표지` 가 있는 줄마다 `[#9] <경로>:<줄>: 표지 줄`(같은 규칙 · 줄 번호만 다름).
+_GM_MARK_CHECKER: str = (
+    "import sys\nfrom pathlib import Path\n\nroot = Path(sys.argv[1])\nlines = []\n"
+    "for f in sorted((root / 'application').rglob('*.py')):\n"
+    "    for no, text in enumerate(f.read_text(encoding='utf-8').splitlines(), 1):\n"
+    "        if '# 표지' in text:\n"
+    "            lines.append(f'[#9] {f.relative_to(root).as_posix()}:{no}: 표지 줄')\n"
+    "print('\\n'.join(lines))\nsys.exit(2 if lines else 0)\n")
+# 묶음 이동 계산의 cat-file 에 시간 초과를 낸 채 검사기를 돈다(제품에 환경 손잡이를 두지 않는다 · registry_gate_smoke F4-220 과 같은 꼴).
+# 인자: <scripts 폴더> <검사기 파일> <검사기 인자…>.
+_GM_STALL_WRAPPER: str = """
+import runpy, subprocess, sys, types
+sys.path.insert(0, sys.argv[1])
+import folder_group
+real_run = subprocess.run
+
+
+def run(argv, *args, **kw):
+    if "cat-file" in argv:
+        raise subprocess.TimeoutExpired(argv, kw.get("timeout"), stderr=b"smoke: cat-file stalled")
+    return real_run(argv, *args, **kw)
+
+
+folder_group.subprocess = types.SimpleNamespace(**{**vars(subprocess), "run": run})
+script = sys.argv[1] + "/" + sys.argv[2]
+sys.argv = [script, *sys.argv[3:]]
+runpy.run_path(script, run_name="__main__")
+"""
+
+
+def _gm_vo(stem: str, *imports: str) -> str:
+    cls: str = "".join(x.capitalize() for x in stem.split("_"))
+    return (f'"""{stem} 값."""\nfrom dataclasses import dataclass\n' + "".join(f"{i}\n" for i in imports)
+            + f"\n\n@dataclass(frozen=True)\nclass {cls}:\n    value: str\n")
+
+
+def _gm_admin(*stems: str) -> str:
+    """앵커부터 있던 #668 — admin 화면이 자기 BC 의 값 객체를 import 한다."""
+    names: "list[tuple[str, str]]" = [(s, "".join(x.capitalize() for x in s.split("_"))) for s in stems]
+    return ('"""물때 판 화면."""\n'
+            + "".join(f"from application.orders.domain_layer.shared_value_object.{s} import {c}\n" for s, c in names)
+            + "\n" + "".join(f'{s.upper()}: {c} = {c}(value="{s}")\n' for s, c in names))
+
+
+def _gm_strip(out: str) -> str:
+    """flag 를 준 출력에서 이 채널이 더한 글자(셈 꼬리 · 절 머리와 생략 줄 · 판정 꼬리 — 옮긴 줄 0건일 때)만 걷는다."""
+    out = out.replace(" · 이동 따라 옮긴 기존분 0건", "")
+    out = re.sub(r"^  == 이동 따라 옮긴 기존분\(묶음 이동 쌍 — exit 제외 · 보고\) 0건 ==\n  \(쌍 계산 생략 — [^\n]*\)\n", "",
+                 out, flags=re.M)
+    return out.replace("(이동 따라 옮긴 기존분 0건 제외)", "")
+
+
+def _gm_gate_moved(out: str) -> "set[str]":
+    """registry_gate 의 «이동 따라 옮긴 legacy» 절 줄(`<검사기> :: <줄>` — ↳ · 쌍 줄은 뺀다)."""
+    match: "re.Match[str] | None" = re.search(r"^== 이동 따라 옮긴 legacy\(.*?\n(.*?)(?=^\n|^== |\Z)", out, re.S | re.M)
+    body: str = match.group(1) if match else ""
+    return {ln.strip() for ln in body.splitlines() if ln.startswith("  ") and not ln.startswith("    ") and " :: " in ln}
+
+
+class GroupMovesScopeRenderRegression(unittest.TestCase):
+    """F4-222 — scope 렌더 다섯이 registry_gate 의 묶음 이동 채널 `--group-moves <산출물 폴더>` 를 받는다.
+
+    같은 재료 대조(`build_anchor` = `--anchor` · `approved-merges.txt` = 승인 머지 목록 — 진단 0 실행도 어긋나면 exit 1) · 같은 쌍 ·
+    같은 줄 대응. 빚 · 승인 유입 뒤에 남은 신규분만 따라가고, 짝은 정규화 열쇠 단위다(그 열쇠의 신규 줄은 모두 옮긴다). 옮긴 줄은
+    «이동 따라 옮긴 기존분» 절(exit 밖 · 보고). flag 가 없으면 출력은 2.46.1 과 글자 같고, `--help` 도 그대로다(배포판 견줌 시험).
+    재료: good_bc 위 장난감 — 앵커의 admin 화면이 값 객체를 import(#668) · 레인이 같은 앞마디 값 객체 둘을 더하고 끝 맞춤 묶음 창이
+    셋을 `tide/` 로 옮기며 admin 의 import 를 기계 치환한다."""
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="group-moves-scope-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+
+    def released(self) -> Path:
+        """2.46.1 배포 커밋의 scripts 사본(HEAD 금지)."""
+        old: Path = self.td / "released-2461"
+        if not old.exists():
+            old.mkdir()
+            archive: subprocess.CompletedProcess[bytes] = subprocess.run(
+                ["git", "-C", str(ROOT), "archive", _RELEASED_2461_COMMIT, "dddjango/scripts"], capture_output=True, check=True)
+            subprocess.run(["tar", "-x", "-C", str(old)], input=archive.stdout, check=True)
+        return old / "dddjango" / "scripts"
+
+    def toy(self, name: str, *, admin: "tuple[str, ...]" = ("tide_level_low",), low: str = "") -> "tuple[Path, str, Path]":
+        """앵커(값 객체 tide_level_low · moon_phase + admin 화면) → 레인 값 객체 둘 → 끝 맞춤 묶음 창(`apply --run-moves`) 커밋.
+        반환 (저장소, 앵커, 산출물 폴더 `.dddjango/run-1`)."""
+        repo, _base = _init_repo(self.td, name, F / "skeleton" / "good_bc")
+        _write(repo, ".gitignore", "__pycache__/\n.dddjango/violations/\n")
+        _write(repo, _GM_SV + "tide_level_low.py", _gm_vo("tide_level_low") + low)
+        _write(repo, _GM_SV + "moon_phase.py", _gm_vo("moon_phase"))
+        _write(repo, _GM_FEATURE + "__init__.py", "")
+        _write(repo, _GM_ADMIN, _gm_admin(*admin))
+        anchor: str = _commit_all(repo, "앵커 — 값 객체 + admin 화면(옛 #668)")
+        folder: Path = repo / ".dddjango" / "run-1"
+        folder.mkdir(parents=True)
+        (folder / "build_anchor").write_text(anchor + "\n", encoding="utf-8")
+        (folder / "refactor-scope.md").write_text(f"실행 · G0 승인 run-1 · build_anchor {anchor}\n\n", encoding="utf-8")
+        for stem in ("tide_level_high", "tide_level_mid"):
+            _write(repo, _GM_SV + f"{stem}.py", _gm_vo(stem))
+        _commit_all(repo, "레인 — 값 객체 둘")
+        proc: subprocess.CompletedProcess[str] = subprocess.run(
+            [sys.executable, str(S / "folder_group.py"), "apply", str(repo), "--run", str(folder), "--run-moves"],
+            capture_output=True, text=True, env=_scrubbed_env())
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(f"이동 {_GM_SV}tide_level_low.py -> {_GM_SV}tide/tide_level_low.py", proc.stdout)
+        _commit_all(repo, "끝 맞춤 묶음 창")
+        return repo, anchor, folder
+
+    def ctx(self, repo: Path, anchor: str, *extra: str) -> "tuple[int, str]":
+        return _run(CTX, repo, _GM_SEL + ["--anchor", anchor, *extra])
+
+    def test_field_shape_moved_line_follows_and_registry_gate_moves_the_same_line(self) -> None:
+        repo, anchor, folder = self.toy("field")
+        code, out = self.ctx(repo, anchor, "--group-moves", str(folder))
+        plain_code, plain = self.ctx(repo, anchor)
+        self.assertEqual((code, plain_code), (0, 2), out + plain)
+        self.assertIn(_GM_SELECTOR_BASE, out)
+        self.assertIn("  신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 0건 · 이동 따라 옮긴 기존분 1건\n", out)
+        self.assertIn(_GM_HEAD + "1건 ==\n", out)
+        moved: "set[str]" = _section(out, _GM_TITLE)
+        lines: "list[str]" = [ln for ln in moved if ln.startswith("[#668] ")]
+        self.assertEqual(len(lines), 1, out)
+        self.assertIn(".tide.tide_level_low']", lines[0])
+        anchors: "list[str]" = [ln for ln in moved if ln.startswith("↳ 앵커: [#668] ")]
+        self.assertEqual(len(anchors), 1, out)
+        self.assertIn("shared_value_object.tide_level_low']", anchors[0])
+        self.assertIn(f"쌍 {_GM_SV}tide_level_low.py -> {_GM_SV}tide/tide_level_low.py", moved)
+        self.assertNotIn("== 신규분", out)
+        self.assertIn("(이동 따라 옮긴 기존분 1건 제외)", out)
+        self.assertIn(lines[0], _section(plain, "신규분"))
+        _gate_code, gate = _run(S / "registry_gate.py", repo, ["--anchor", anchor, "--group-moves", str(folder)])
+        self.assertLessEqual({f"check-context-isolation.py :: {line}" for line in lines}, _gm_gate_moved(gate), gate)
+
+    def test_same_rule_lines_differing_only_in_line_number_follow_together(self) -> None:
+        # 짝은 정규화 열쇠 단위 — 줄 번호만 다른 같은 진단 둘(`…:9:` · `…:12:`)은 한 열쇠다. 짝지은 열쇠의 신규 줄은 모두 옮긴다.
+        repo, anchor, folder = self.toy("same-key", low="\n# 표지 하나\n\n\n# 표지 둘\n")
+        checker: Path = self.td / "check-mark.py"
+        checker.write_text(_GM_MARK_CHECKER, encoding="utf-8")
+        proc: subprocess.CompletedProcess[str] = subprocess.run([sys.executable, str(checker), str(repo)],
+                                                                capture_output=True, text=True)
+        findings: "list[str]" = proc.stdout.splitlines()
+        self.assertEqual(len(findings), 2, proc.stdout)
+        self.assertEqual({re.sub(r":\d+:", ":N:", ln) for ln in findings},
+                         {f"[#9] {_GM_SV}tide/tide_level_low.py:N: 표지 줄"})
+        anchor_diff: ModuleType = _checker_module(S / "anchor_diff.py")
+        argv: "list[str]" = [str(repo), "--anchor", anchor, "--group-moves", str(folder)]
+        printed: io.StringIO = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            code: int = anchor_diff.partition_exit(script=checker, label="[check-mark]", target=repo, anchor=anchor, argv=argv,
+                                                   findings=findings, group_moves=str(folder))
+        out: str = printed.getvalue()
+        self.assertEqual(code, 0, out)
+        self.assertIn(_GM_SELECTOR_BASE, out)
+        self.assertIn("  신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 0건 · 이동 따라 옮긴 기존분 2건\n", out)
+        moved: "set[str]" = _section(out, _GM_TITLE)
+        self.assertLessEqual(set(findings), moved, out)
+        self.assertIn(f"↳ 앵커: [#9] {_GM_SV}tide_level_low.py:N: 표지 줄", moved)
+
+    def test_new_import_in_rewritten_or_moved_file_stays_new(self) -> None:
+        # 창이 import 를 고친 admin 에 금지 import 를 더하면 그 #668 줄은 이동 치환과 글자가 달라 신규 · 옮긴 값 객체에 금지 import 를
+        # 더하면 그 줄은 신규이고 admin 의 옛 #668 은 그대로 따라간다.
+        order: str = "from application.orders.domain_layer.order.order import Order\n"
+        for label, rel, edit, moved_count in (
+                ("admin 에 새 import", _GM_ADMIN, lambda t: t.replace('"""물때 판 화면."""\n', '"""물때 판 화면."""\n' + order, 1)
+                 + "\nKIND: str = Order.__name__\n", 0),
+                ("옮긴 값 객체에 새 import", _GM_SV + "tide/tide_level_low.py",
+                 lambda t: t.replace("from dataclasses import dataclass\n", "from dataclasses import dataclass\nfrom django.db import models\n", 1), 1)):
+            with self.subTest(label=label):
+                repo, anchor, folder = self.toy(f"new-{moved_count}")
+                path: Path = repo / rel
+                path.write_text(edit(path.read_text(encoding="utf-8")), encoding="utf-8")
+                _commit_all(repo, label)
+                code, out = self.ctx(repo, anchor, "--group-moves", str(folder))
+                self.assertEqual(code, 2, out)
+                self.assertIn(_GM_HEAD + f"{moved_count}건 ==\n", out)
+                fresh: "set[str]" = _section(out, "신규분")
+                if moved_count:
+                    self.assertTrue(any(ln.startswith(f"[#2] {_GM_SV}tide/tide_level_low.py: ") and "django.db" in ln
+                                        for ln in fresh), out)
+                    self.assertFalse(any(ln.startswith("[#668] ") for ln in fresh), out)
+                else:
+                    self.assertTrue(any(ln.startswith("[#668] ") and "order.order" in ln for ln in fresh), out)
+
+    def test_hand_move_outside_the_calculation_stays_new(self) -> None:
+        # 계산 밖 손 이동(moon_phase → lunar/) — 쌍에서 빼고 목록으로 낸다 · 그 이동이 바꾼 #668 줄은 신규(exit 2).
+        repo, anchor, folder = self.toy("outside", admin=("moon_phase", "tide_level_low"))
+        _write(repo, _GM_SV + "lunar/__init__.py", "")
+        self.assertEqual(_git(repo, "mv", _GM_SV + "moon_phase.py", _GM_SV + "lunar/moon_phase.py").returncode, 0)
+        admin: Path = repo / _GM_ADMIN
+        admin.write_text(admin.read_text(encoding="utf-8").replace("shared_value_object.moon_phase import",
+                                                                    "shared_value_object.lunar.moon_phase import"), encoding="utf-8")
+        _commit_all(repo, "손 이동(계산 밖)")
+        code, out = self.ctx(repo, anchor, "--group-moves", str(folder))
+        self.assertEqual(code, 2, out)
+        self.assertIn(_GM_HEAD + "0건 ==\n", out)
+        moved: "set[str]" = _section(out, _GM_TITLE)
+        self.assertIn(f"계산 밖 이동(쌍에서 뺌 — 그 파일의 옛 진단은 신규분) {_GM_SV}moon_phase.py -> {_GM_SV}lunar/moon_phase.py", moved)
+        self.assertIn(f"쌍 {_GM_SV}tide_level_low.py -> {_GM_SV}tide/tide_level_low.py", moved)
+        self.assertTrue(any(ln.startswith("[#668] ") and "lunar.moon_phase" in ln for ln in _section(out, "신규분")), out)
+
+    def test_debt_line_wins_over_following(self) -> None:
+        # 차례: 기존분 → 빚 → 승인 유입 → 이동 따라가기 → 자매(registry_gate 와 같음) — 빚 목록에 맞는 줄은 빚 절로 간다.
+        repo, anchor, folder = self.toy("debt")
+        debt: Path = self.td / "debt.txt"
+        debt.write_text("#668 tide_board_page.py\n", encoding="utf-8")
+        code, out = self.ctx(repo, anchor, "--legacy-debt-file", str(debt), "--group-moves", str(folder))
+        self.assertEqual(code, 0, out)
+        self.assertIn("  신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 1건 · 이동 따라 옮긴 기존분 0건\n", out)
+        self.assertIn(_GM_HEAD + "0건 ==\n  (쌍 계산 생략 — 따라갈 신규분이 없다)\n", out)
+        self.assertTrue(any(ln.startswith("[#668] ") for ln in _section(out, "이관 빚")), out)
+
+    def test_baseline_rerun_drops_the_flag(self) -> None:
+        anchor_diff: ModuleType = _checker_module(S / "anchor_diff.py")
+        snap: Path = self.td / "snap"
+        snap.mkdir()
+        for flag in (["--group-moves", "/x/run-1"], ["--group-moves=/x/run-1"]):
+            with self.subTest(flag=flag):
+                argv: "list[str]" = anchor_diff._baseline_argv(CTX, snap, ["target", "--anchor", "a", *flag, "--scope-bc", "z"],
+                                                                frozenset())
+                self.assertFalse(any(token in ("--group-moves", "/x/run-1") or token.startswith("--group-moves=")
+                                     for token in argv), argv)
+                self.assertEqual(argv[-1], anchor_diff.BASELINE_FLAG)
+        repo, anchor, folder = self.toy("baseline")
+        for flag in (["--group-moves", str(folder)], [f"--group-moves={folder}"]):
+            with self.subTest(flag=flag[0][:14]):
+                code, out = self.ctx(repo, anchor, *flag)
+                self.assertEqual(code, 0, out)
+                self.assertIn(f"[check-context-isolation] 앵커 차분(--anchor {anchor[:12]} · {_GM_SELECTOR_BASE}:\n", out)
+
+    def test_usage_errors_exit_1_before_partition(self) -> None:
+        repo, anchor, folder = self.toy("usage")
+        for script, _fixture, roster in _GM_FIVE:
+            with self.subTest(script=script, case="--anchor 없음"):
+                code, out = _run(S / script, repo, [*roster, "--group-moves", str(folder)])
+                self.assertEqual(code, 1, out)
+                self.assertIn("--group-moves 는 --anchor 와 함께만 쓸 수 있", out)
+        other: Path = self.td / "not-a-folder"
+        for label, flag, needle in (("두 번", ["--group-moves", str(folder), f"--group-moves={folder}"], "--group-moves 는 한 번만 준다"),
+                                    ("빈 값", ["--group-moves="], "--group-moves 에 값이 없다"),
+                                    ("값 없음", ["--group-moves"], "--group-moves 에 값이 없다"),
+                                    ("폴더 아님", ["--group-moves", str(other)], "가 폴더가 아니다")):
+            with self.subTest(case=label):
+                code, out = self.ctx(repo, anchor, *flag)
+                self.assertEqual(code, 1, out)
+                self.assertIn(needle, out)
+                self.assertNotIn("판정:", out)
+        scope: Path = folder / "refactor-scope.md"
+        kept: str = scope.read_text(encoding="utf-8")
+        scope.write_text(kept.replace(anchor, "0" * 40), encoding="utf-8")
+        with self.subTest(case="쌍 계산 불능"):
+            code, out = self.ctx(repo, anchor, "--group-moves", str(folder))
+            self.assertEqual(code, 1, out)
+            self.assertIn("사용 오류: --group-moves 묶음 이동 계산 불능 — ", out)
+        scope.write_text(kept, encoding="utf-8")
+        with self.subTest(case="쌍 계산 멈춤"):
+            proc: subprocess.CompletedProcess[str] = subprocess.run(
+                [sys.executable, "-c", _GM_STALL_WRAPPER, str(S), CTX.name, str(repo), *_GM_SEL, "--anchor", anchor,
+                 "--group-moves", str(folder)], capture_output=True, text=True, env=_scrubbed_env())
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertNotIn("Traceback", proc.stderr)
+            self.assertNotIn("판정:", proc.stdout)
+            self.assertTrue(proc.stderr.startswith("계측 실패(멈춤 의심): --group-moves 묶음 이동 계산 — "), proc.stderr)
+            self.assertIn("smoke: cat-file stalled", proc.stderr)
+
+    def test_materials_are_checked_even_without_findings(self) -> None:
+        # 진단 0 실행도 산출물 폴더의 재료가 어긋나면 exit 1(registry_gate 와 같은 fail-closed).
+        repo, first = _init_repo(self.td, "zero", F / "skeleton" / "good_bc")
+        _write(repo, "note.md", "변경\n")
+        anchor: str = _commit_all(repo, "앵커")
+        _write(repo, "lane.md", "레인\n")
+        folder: Path = self.td / "zero-run"
+        folder.mkdir()
+        (folder / "build_anchor").write_text(anchor + "\n", encoding="utf-8")
+        self.assertEqual(_run(CTX, repo, ["--anchor", anchor, "--group-moves", str(folder)])[0], 0)
+        (folder / "approved-merges.txt").write_text(f"{first} 받음\n", encoding="utf-8")
+        code, out = _run(CTX, repo, ["--anchor", anchor, "--group-moves", str(folder)])
+        self.assertEqual(code, 1, out)
+        self.assertIn("approved-merges.txt 와 --approved-merge-file 가 같은 목록이 아니다", out)
+        (folder / "approved-merges.txt").unlink()
+        (folder / "build_anchor").write_text(first + "\n", encoding="utf-8")
+        for script, _fixture, roster in _GM_FIVE:
+            with self.subTest(script=script):
+                self.assertEqual(_run(S / script, repo, [*roster, "--anchor", anchor])[0], 0)
+                code, out = _run(S / script, repo, [*roster, "--anchor", anchor, "--group-moves", str(folder)])
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"build_anchor({first[:12]}) 와 --anchor({anchor[:12]}) 가 다른 커밋이다", out)
+
+    def test_five_checkers_take_the_flag_and_noflag_output_is_released_2461(self) -> None:
+        # 배선 — 다섯 모두 앵커부터 있던 진단으로 partition_exit 에 닿는 bad_rules 재료에서 flag 를 주면 절 머리가 서고, 그 채널 글자를
+        # 걷으면 flag 없는 출력과 같다. flag 없는 출력은 2.46.1 과 글자 같다. 현장 꼴 장난감에서도 flag 없는 출력은 2.46.1 과 같다.
+        old: Path = self.released()
+        for script, fixture, roster in _GM_FIVE:
+            with self.subTest(script=script, repo="bad_rules"):
+                repo, anchor = _init_repo(self.td, "wire-" + fixture, F / fixture / "bad_rules")
+                _write(repo, "lane_note.md", "레인\n")
+                folder: Path = self.td / f"wire-{fixture}-run"
+                folder.mkdir()
+                (folder / "build_anchor").write_text(anchor + "\n", encoding="utf-8")
+                argv: "list[str]" = [*roster, "--anchor", anchor]
+                flagged: "tuple[int, str]" = _run(S / script, repo, argv + ["--group-moves", str(folder)])
+                plain: "tuple[int, str]" = _run(S / script, repo, argv)
+                self.assertIn("앵커 차분(--anchor", plain[1])
+                self.assertEqual(plain, _run(old / script, repo, argv))
+                self.assertIn(_GM_HEAD + "0건 ==\n", flagged[1])
+                self.assertEqual((flagged[0], _gm_strip(flagged[1])), plain)
+        repo, anchor, folder = self.toy("five")
+        for script, _fixture, roster in _GM_FIVE:
+            with self.subTest(script=script, repo="field"):
+                argv = [*(_GM_SEL if script == CTX.name else roster), "--anchor", anchor]
+                plain = _run(S / script, repo, argv)
+                self.assertEqual(plain, _run(old / script, repo, argv))
+                flagged = _run(S / script, repo, argv + ["--group-moves", str(folder)])
+                if script == CTX.name:
+                    self.assertEqual((flagged[0], plain[0]), (0, 2), flagged[1])
+                    self.assertIn(_GM_HEAD + "1건 ==\n", flagged[1])
+                else:
+                    self.assertEqual(flagged, plain)
+
+
 def _main() -> int:
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(case) for case in (
         BaselineBcArgvRegression, EmptyScopeBcRegression, BcSelectorPartitionRegression, SisterAnchorRegression,
         UnnumberedDebtRegression, BaselineSliceRegression, ApprovedInflowPartitionRegression,
         BcRenamePairingRegression, RenamedBcBaselineRegression, AnchorSnapshotEscapeRegression,
         SnapshotLinkHelperRegression, HiddenSnapshotRegression, BaselineLadderHoldsRegression,
-        ViolationSinkRegression, NewScopeApiModuleRegression))
+        ViolationSinkRegression, NewScopeApiModuleRegression, GroupMovesScopeRenderRegression))
     result = unittest.TextTestRunner(verbosity=2).run(
         suite)
     if not result.wasSuccessful():

@@ -235,6 +235,7 @@ class Config:
     anchor_debt_file: str | None
     anchor_baseline: bool
     anchor_approved_merge_file: str | None = None
+    anchor_group_moves: str | None = None
 
 
 @dataclass(frozen=True)
@@ -365,8 +366,14 @@ def _parse_config(argv: list[str]) -> Config:
     if any(t == anchor_diff.APPROVED_MERGE_FLAG or t.startswith(anchor_diff.APPROVED_MERGE_FLAG + "=") for t in argv):
         # 플래그가 있을 때만 새 함수를 부른다 — 플래그 없는 실행은 2.21.1 과 같은 argv·같은 anchor_diff 이름만 쓴다.
         argv, approved_merge_file, approved_merge_error = anchor_diff.split_approved_merge(argv)
+    group_moves: "str | None" = None
+    group_moves_error: "str | None" = None
+    if any(t == anchor_diff.GROUP_MOVES_FLAG or t.startswith(anchor_diff.GROUP_MOVES_FLAG + "=") for t in argv):
+        # 묶음 이동 채널도 같은 꼴 — 플래그 없는 실행은 이 채널 전과 같은 argv·같은 anchor_diff 이름만 쓴다.
+        argv, group_moves, group_moves_error = anchor_diff.split_group_moves(argv)
     namespace = _argument_parser().parse_args(argv)
     namespace.anchor_approved_merge_file: str | None = approved_merge_file
+    namespace.anchor_group_moves: str | None = group_moves
     try:
         root = Path(namespace.target).resolve()
         root_is_dir = root.is_dir()
@@ -406,6 +413,10 @@ def _parse_config(argv: list[str]) -> Config:
         issues.append(f"{anchor_diff.APPROVED_MERGE_FLAG} 는 --anchor 와 함께만 쓸 수 있음(차분 전용 승인 유입 채널)")
     if approved_merge_error is not None:
         issues.append(approved_merge_error)
+    if namespace.anchor_group_moves is not None and namespace.anchor is None:
+        issues.append(f"{anchor_diff.GROUP_MOVES_FLAG} 는 --anchor 와 함께만 쓸 수 있음(차분 전용 묶음 이동 채널)")
+    if group_moves_error is not None:
+        issues.append(group_moves_error)
     if namespace.anchor_baseline and anchor_diff.is_git_worktree(root):
         issues.append(
             f"{anchor_diff.BASELINE_FLAG} 는 앵커 스냅숏(비-git) 재실행 전용 — git 저장소 TARGET 금지"
@@ -503,6 +514,7 @@ def _parse_config(argv: list[str]) -> Config:
         namespace.anchor_debt_file,
         namespace.anchor_baseline,
         namespace.anchor_approved_merge_file,
+        namespace.anchor_group_moves,
     )
 
 
@@ -4833,7 +4845,8 @@ def main(argv: list[str]) -> int:
         try:
             anchor_diff.validate_materials(config.root, config.anchor, config.anchor_debt_file,
                 **({"approved_merge_file": config.anchor_approved_merge_file}
-                   if config.anchor_approved_merge_file is not None else {}))
+                   if config.anchor_approved_merge_file is not None else {}),
+                **({"group_moves": config.anchor_group_moves} if config.anchor_group_moves is not None else {}))
         except anchor_diff.AnchorDiffUsage as exc:
             print(f"[check-error-centralization] 사용 오류: {exc}", file=sys.stderr)
             return 1
@@ -5030,6 +5043,7 @@ def main(argv: list[str]) -> int:
                 debt_file=config.anchor_debt_file,
                 **({"approved_merge_file": config.anchor_approved_merge_file}
                    if config.anchor_approved_merge_file is not None else {}),
+                **({"group_moves": config.anchor_group_moves} if config.anchor_group_moves is not None else {}),
                 analysis_pending=bool(pending_analysis),
             )
         except anchor_diff.AnchorDiffUsage as exc:

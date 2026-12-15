@@ -3736,6 +3736,16 @@ _CAND_SPLIT: str = (
     "                                                             cand_new, n_records, cur_prefixes, Path(td), cache=samples)\n"
     "            cand_inflow = cand_prov.inflow\n"
     "            cand_new = [line for line in cand_new if line not in cand_prov.inflow_lines]\n")
+_GROUP_SCOPE: str = "GroupMovesScopeRenderRegression."
+_GROUP_SCOPE_WIRE: str = _GROUP_SCOPE + "test_five_checkers_take_the_flag_and_noflag_output_is_released_2461"
+_GROUP_SCOPE_DEBT: str = (
+    "        if debt_rules:  # 빚 매칭은 «신규분»에만 건다(registry_gate 동형 — 기존분은 이미 비-blocker).\n"
+    "            rest: \"list[str]\" = []\n"
+    "            for line in new:\n"
+    "                hit: bool = debt_match(_normalize(line, roots), debt_rules, checker=script.name)\n"
+    "                (debt if hit else rest).append(line)\n"
+    "            new = rest\n")
+_GROUP_SCOPE_PASS: str = "**({{\"group_moves\": {0}.anchor_group_moves}} if {0}.anchor_group_moves is not None else {{}}),\n"
 # 기준선 · 귀속 변이(F4-160 · F4-162 · F4-166 · 2.40.0 F4-27 · F4-28 · F4-46) — (이름, scripts 파일, ((옛 글, 새 글) …), 시험
 # 파일, 붉어야 할 시험 이름).
 # 옛 글은 그 파일에 정확히 한 번 있어야 한다. 고침을 옛 코드로 되돌린 것과 고침의 조건을 하나씩 무른 것.
@@ -3948,6 +3958,51 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "registry_gate_smoke.py", (_ISOLATED + "test_regen_core_sparql_selector_loads_the_rulepack",)),
     ("F4-189 refactor_audit 제 폴더 줄 걷음", "refactor_audit.py", ((_SELF_PATH_LINES, ""),),
      "registry_gate_smoke.py", (_ISOLATED + "test_refactor_audit_function_imports_load",)),
+    # F4-222 — scope 렌더 다섯의 묶음 이동 채널(`--group-moves`): 따라가기 · 기준선 argv · 재료 대조 · `--anchor` 짝 · 차례 · flag
+    # 없는 출력 · 열쇠 단위 짝 · 멈춤 갈래 · 검사기마다의 넘김.
+    ("F4-222 scope 렌더 따라가기 지움", "anchor_diff.py", (
+        ("        if group_folder is not None and new and normal_measurement:\n", "        if False:\n"),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_field_shape_moved_line_follows_and_registry_gate_moves_the_same_line",)),
+    ("F4-222 기준선 재실행 argv 에서 flag 를 걷지 않음", "anchor_diff.py", (
+        ('        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG, GROUP_MOVES_FLAG):\n',
+         '        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG):\n'),
+        ('APPROVED_MERGE_FLAG + "=", GROUP_MOVES_FLAG + "=")) \\\n', 'APPROVED_MERGE_FLAG + "=")) \\\n')),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_baseline_rerun_drops_the_flag",)),
+    ("F4-222 재료 선검증 걷음(진단 0 실행이 틀린 폴더로 통과)", "anchor_diff.py", (
+        ('    if group_moves is not None:\n        why: "str | None" = group_folder_error(target.resolve()',
+         '    if False:\n        why: "str | None" = group_folder_error(target.resolve()'),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_materials_are_checked_even_without_findings",)),
+    ("F4-222 --anchor 없이도 받음(#6)", "check-context-isolation.py", (
+        ("    if ns.anchor_group_moves is not None and ns.anchor is None:\n", "    if False:\n"),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_usage_errors_exit_1_before_partition",)),
+    ("F4-222 빚보다 따라가기 먼저", "anchor_diff.py", (
+        (_GROUP_SCOPE_DEBT, ""),
+        ('    sister: "list[str]" = []\n', _GROUP_SCOPE_DEBT.replace("\n    ", "\n").removeprefix("    ")
+         + '    sister: "list[str]" = []\n')),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_debt_line_wins_over_following",)),
+    ("F4-222 flag 없이도 절을 찍음", "anchor_diff.py", (
+        ('    if group_folder is not None:\n        print(f"  == 이동 따라 옮긴 기존분',
+         '    if True:\n        print(f"  == 이동 따라 옮긴 기존분'),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    ("F4-222 짝지은 열쇠의 첫 줄만 옮김", "anchor_diff.py", (
+        ("                    followed.append((line, paired[key][len(prefix):]))\n",
+         "                    followed.append((line, paired.pop(key)[len(prefix):]))\n"),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_same_rule_lines_differing_only_in_line_number_follow_together",)),
+    ("F4-222 쌍 계산 멈춤을 사용 오류로", "anchor_diff.py", (
+        ("            except folder_group.FolderGroupStall as exc:\n"
+         "                print(f\"계측 실패(멈춤 의심): {GROUP_MOVES_FLAG} 묶음 이동 계산 — {exc}\", file=sys.stderr)\n"
+         "                return 1\n", ""),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_usage_errors_exit_1_before_partition",)),
+    ("F4-222 #2 넘김 걷음", "check-error-centralization.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    ("F4-222 #5 넘김 걷음", "check-openapi-error-declaration.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    ("F4-222 #6 넘김 걷음", "check-context-isolation.py", ((_GROUP_SCOPE_PASS.format("ns"), ""),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    ("F4-222 #15 넘김 걷음", "check-api-error-controller-contract.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    ("F4-222 #16 넘김 걷음", "check-composition-root.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
+     "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
 )
 
 

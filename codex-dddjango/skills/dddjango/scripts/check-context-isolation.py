@@ -3413,10 +3413,19 @@ def main(argv: list[str]) -> int:
     if any(t == anchor_diff.APPROVED_MERGE_FLAG or t.startswith(anchor_diff.APPROVED_MERGE_FLAG + "=") for t in argv):
         # 플래그가 있을 때만 새 함수를 부른다 — 플래그 없는 실행은 2.21.1 과 같은 argv·같은 anchor_diff 이름만 쓴다.
         rest, approved_merge_file, approved_merge_error = anchor_diff.split_approved_merge(argv)
+    group_moves: str | None = None
+    group_moves_error: str | None = None
+    if any(t == anchor_diff.GROUP_MOVES_FLAG or t.startswith(anchor_diff.GROUP_MOVES_FLAG + "=") for t in rest):
+        # 묶음 이동 채널도 같은 꼴 — 플래그 없는 실행은 이 채널 전과 같은 argv·같은 anchor_diff 이름만 쓴다.
+        rest, group_moves, group_moves_error = anchor_diff.split_group_moves(rest)
     ns = _build_parser().parse_args(rest)
     ns.anchor_approved_merge_file: str | None = approved_merge_file
+    ns.anchor_group_moves: str | None = group_moves
     if approved_merge_error is not None:
         print(f"사용 오류: {approved_merge_error}", file=sys.stderr)
+        return 1
+    if group_moves_error is not None:
+        print(f"사용 오류: {group_moves_error}", file=sys.stderr)
         return 1
     target = Path(ns.target)
     bad_target_reason = checker_target.bc_shaped_target_reason(target)
@@ -3435,6 +3444,9 @@ def main(argv: list[str]) -> int:
     if ns.anchor_approved_merge_file is not None and ns.anchor is None:
         print(f"사용 오류: {anchor_diff.APPROVED_MERGE_FLAG} 는 --anchor 와 함께만 쓸 수 있다(차분 전용 승인 유입 채널)", file=sys.stderr)
         return 1
+    if ns.anchor_group_moves is not None and ns.anchor is None:
+        print(f"사용 오류: {anchor_diff.GROUP_MOVES_FLAG} 는 --anchor 와 함께만 쓸 수 있다(차분 전용 묶음 이동 채널)", file=sys.stderr)
+        return 1
     if ns.anchor_baseline and anchor_diff.is_git_worktree(target.resolve()):
         print(
             f"사용 오류: {anchor_diff.BASELINE_FLAG} 는 앵커 스냅숏(비-git) 재실행 전용이다 — "
@@ -3448,7 +3460,8 @@ def main(argv: list[str]) -> int:
         try:
             anchor_diff.validate_materials(target, ns.anchor, ns.anchor_debt_file,
                 **({"approved_merge_file": ns.anchor_approved_merge_file}
-                   if ns.anchor_approved_merge_file is not None else {}))
+                   if ns.anchor_approved_merge_file is not None else {}),
+                **({"group_moves": ns.anchor_group_moves} if ns.anchor_group_moves is not None else {}))
         except anchor_diff.AnchorDiffUsage as exc:
             print(f"사용 오류: {exc}", file=sys.stderr)
             return 1
@@ -3536,6 +3549,7 @@ def main(argv: list[str]) -> int:
                     debt_file=ns.anchor_debt_file,
                     **({"approved_merge_file": ns.anchor_approved_merge_file, "baseline_collects_all": True}
                        if ns.anchor_approved_merge_file is not None else {}),
+                    **({"group_moves": ns.anchor_group_moves} if ns.anchor_group_moves is not None else {}),
                 )
             except anchor_diff.AnchorDiffUsage as exc:
                 print(f"사용 오류: {exc}", file=sys.stderr)
