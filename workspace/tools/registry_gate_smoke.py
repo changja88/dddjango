@@ -2996,11 +2996,11 @@ class GroupMoveGateRegression(unittest.TestCase):
         old_a: str = "c.py :: [#1] app/x.py: imports app.x"
         old_b: str = "c.py :: [#1] app/x.py: imports app.g.x"
         new: str = "c.py :: [#1] app/g/x.py: imports app.g.x"
-        rest, resolved, moved = gate._follow_moves([new, "c.py :: [#2] app/y.py: other"], [old_a, old_b], pairs)
+        rest, resolved, moved = gate.anchor_diff.follow_moves([new, "c.py :: [#2] app/y.py: other"], [old_a, old_b], pairs)
         self.assertEqual(rest, ["c.py :: [#2] app/y.py: other"])
         self.assertEqual(moved, {new: old_a})
         self.assertEqual(resolved, [old_b])
-        self.assertEqual(gate._follow_moves([new], [old_a], {}), ([new], [old_a], {}))
+        self.assertEqual(gate.anchor_diff.follow_moves([new], [old_a], {}), ([new], [old_a], {}))
 
     def test_usage_errors_fail_before_measuring(self) -> None:
         repo, anchor, folder = _pure_move_repo(self.td, "usage")
@@ -3533,11 +3533,11 @@ class IsolatedToolRegression(unittest.TestCase):
 
 
 # F4-220 — 게이트를 감싸 folder_group 의 git 부름에 시간 초과를 낸다(제품에 환경 손잡이를 두지 않는다). `pairs` 는 처음부터 ·
-# `inflow` 는 묶음 이동 계산(`_group_pairs`)이 끝난 뒤의 cat-file 에서. 인자: <scripts 폴더> <꼴> <게이트 인자…>.
+# `inflow` 는 묶음 이동 계산(`anchor_diff.group_pairs`)이 끝난 뒤의 cat-file 에서. 인자: <scripts 폴더> <꼴> <게이트 인자…>.
 _STALL_WRAPPER: str = """
 import subprocess, sys, types
 sys.path.insert(0, sys.argv[1])
-import folder_group, registry_gate
+import anchor_diff, folder_group, registry_gate
 armed = [sys.argv[2] == "pairs"]
 real_run = subprocess.run
 
@@ -3549,7 +3549,7 @@ def run(argv, *args, **kw):
 
 
 folder_group.subprocess = types.SimpleNamespace(**{**vars(subprocess), "run": run})
-real_pairs = registry_gate._group_pairs
+real_pairs = anchor_diff.group_pairs
 
 
 def pairs(*args, **kw):
@@ -3558,7 +3558,7 @@ def pairs(*args, **kw):
     return out
 
 
-registry_gate._group_pairs = pairs
+anchor_diff.group_pairs = pairs
 sys.exit(registry_gate.main(sys.argv[3:]))
 """
 _STALL_HEAD: str = "계측 실패(멈춤 의심):"
@@ -3664,39 +3664,42 @@ def _unnumbered_debt_rows(td: Path, repo: Path, anchor: str, debt: Path,
     return rows
 
 
-# (이름, [(옛 글, 새 글) …]) — 옛 글은 registry_gate.py 에 정확히 한 번 있어야 한다. 계획 «단계 3 변이 회귀»의 게이트 채널 다섯 +
+# (이름, scripts 파일, [(옛 글, 새 글) …]) — 옛 글은 그 파일에 정확히 한 번 있어야 한다. 계획 «단계 3 변이 회귀»의 게이트 채널 다섯 +
 # 검토 B 고침(B6 깊이 표 · SB1 ⓓ 후보 줄 · B1 이동 따라 유입 · 순수 이동 확인 · 앵커 밖 T₀′ 파일의 계산 대조) + F4-220 멈춤 갈래 둘.
-_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...]], ...]" = (
-    ("채널 지움", (("attributed, resolved, moved = _follow_moves(attributed, resolved, group_pairs, source)",
-                  "moved = {}"),)),
-    ("쌍을 실제만으로(계산과 교집합 안 함)", (("if expected.get(a) == c:", "if True:"),)),
-    ("1:1 대신 다:1", (("[line for line in resolved if line not in taken]",
-                       "[line for line in resolved if mover(line) not in moved]"),)),
-    ("채널을 승인 유입 판정 앞에", (
-        ("            attributed, resolved, moved = _follow_moves(attributed, resolved, group_pairs, source)\n", ""),
+# 쌍 계산 · 줄 대응은 anchor_diff.py(scope 렌더 다섯과 같이 씀 · F4-222) · 차례 · 유입 판정은 registry_gate.py 에 있다.
+_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...]" = (
+    ("채널 지움", "registry_gate.py",
+     (("attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source)",
+       "moved = {}"),)),
+    ("쌍을 실제만으로(계산과 교집합 안 함)", "anchor_diff.py", (("if expected.get(a) == c:", "if True:"),)),
+    ("1:1 대신 다:1", "anchor_diff.py", (("[line for line in resolved if line not in taken]",
+                                         "[line for line in resolved if mover(line) not in moved]"),)),
+    ("채널을 승인 유입 판정 앞에", "registry_gate.py", (
+        ("            attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source)\n", ""),
         ("        if approved_path is not None:\n            # 순서: attributed → 빚 분리 → provenance 분리(빚 우선) → 잔여 = exit 근거.\n",
          "        if group_pairs is not None:\n"
-         "            attributed, resolved, _early = _follow_moves(attributed, resolved, group_pairs, _snapshot_reader(pair_root))\n"
+         "            attributed, resolved, _early = anchor_diff.follow_moves(attributed, resolved, group_pairs,\n"
+         "                                                                    anchor_diff.snapshot_reader(pair_root))\n"
          "        if approved_path is not None:\n            # 순서: attributed → 빚 분리 → provenance 분리(빚 우선) → 잔여 = exit 근거.\n"))),
-    ("병합 몫을 이어 붙이지 않음", (("b: str = merge_share.get(a, a)", "b: str = a"),)),
-    ("상대 import 깊이 표 없이(경로 치환만 — 검토 B6)",
-     (("tables[path] = _depth_table(text, path, where.get(path, path), moves) if text else {}", "tables[path] = {}"),)),
-    ("ⓓ 후보 줄은 이동을 따라가지 않음(검토 SB1)", (
-        ("            cand_new, _cand_gone, cand_moved = _follow_moves(\n"
+    ("병합 몫을 이어 붙이지 않음", "anchor_diff.py", (("b: str = merge_share.get(a, a)", "b: str = a"),)),
+    ("상대 import 깊이 표 없이(경로 치환만 — 검토 B6)", "anchor_diff.py",
+     (("tables[path] = depth_table(text, path, where.get(path, path), moves) if text else {}", "tables[path] = {}"),)),
+    ("ⓓ 후보 줄은 이동을 따라가지 않음(검토 SB1)", "registry_gate.py", (
+        ("            cand_new, _cand_gone, cand_moved = anchor_diff.follow_moves(\n"
          "                cand_new, sorted((l_cands - n_cands) - set(cand_shrunk.values())), group_pairs, source)\n",
          "            _cand_gone: \"list[str]\" = []\n"),)),
-    ("이동 따라 유입 판정 지움(검토 B1)",
+    ("이동 따라 유입 판정 지움(검토 B1)", "registry_gate.py",
      (("            if provenance is not None and group is not None and group.lane and attributed:", "            if False:"),)),
-    ("순수 이동 확인 지움(검토 B1)", (("        if c not in self.pure:", "        if False:"),)),
-    ("앵커 밖 T₀′ 파일은 계산과 견주지 않음(검토 B1)",
+    ("순수 이동 확인 지움(검토 B1)", "registry_gate.py", (("        if c not in self.pure:", "        if False:"),)),
+    ("앵커 밖 T₀′ 파일은 계산과 견주지 않음(검토 B1)", "anchor_diff.py",
      (("lane.update({b: c for b, c in fresh.items() if base_final.get(b) == c})", "lane.update(fresh)"),)),
-    ("앵커 밖 승격 폴더를 통째로 넓히지 않음(검토 B1 × B5)",
+    ("앵커 밖 승격 폴더를 통째로 넓히지 않음(검토 B1 × B5)", "anchor_diff.py",
      (("dict(folder_group._expand(plan.pairs(plan.base, plan.final), t0p))", "dict(plan.pairs(plan.base, plan.final))"),)),
-    ("F4-220 묶음 이동 계산의 멈춤 갈래 지움(사용 오류로 샘)",
+    ("F4-220 묶음 이동 계산의 멈춤 갈래 지움(사용 오류로 샘)", "registry_gate.py",
      (("                except folder_group.FolderGroupStall as exc:\n"
        "                    print(f\"계측 실패(멈춤 의심): --group-moves 묶음 이동 계산 — {exc}\", file=sys.stderr)\n"
        "                    return 1\n", ""),)),
-    ("F4-220 이동 따라 유입 판정의 멈춤 갈래 지움(traceback)",
+    ("F4-220 이동 따라 유입 판정의 멈춤 갈래 지움(traceback)", "registry_gate.py",
      (("                try:\n"
        "                    attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,\n"
        "                                               cur_prefixes, Path(td), group, provenance)\n"
@@ -3954,7 +3957,7 @@ def _mutation_test() -> int:
     from concurrent.futures import ThreadPoolExecutor
     here: Path = Path(__file__).resolve()
     items: "list[tuple[str, str, tuple[tuple[str, str], ...], Path, tuple[str, ...]]]" = [
-        (name, GATE.name, edits, here, ("--only-group",)) for name, edits in _MUTATIONS] + [
+        (name, file, edits, here, ("--only-group",)) for name, file, edits in _MUTATIONS] + [
         (name, file, edits, here.parent / smoke, tests) for name, file, edits, smoke, tests in _BASELINE_MUTATIONS]
 
     def one(item: "tuple[str, str, tuple[tuple[str, str], ...], Path, tuple[str, ...]]") -> "tuple[str, str]":

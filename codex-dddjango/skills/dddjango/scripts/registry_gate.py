@@ -696,157 +696,6 @@ def _run_registry(target: Path,
     return exits, lines, records, cands
 
 
-def _group_folder_error(root: Path, folder: Path, anchor: "str | None", approved: "Path | None") -> "str | None":
-    """`--group-moves` 재료 대조 — 산출물 폴더의 `build_anchor` 가 `--anchor` 와 같은 커밋이고 `approved-merges.txt` 가
-    `--approved-merge-file` 과 같은 목록(둘 다 없음 포함)이어야 한다. 어긋나면 사용 오류 문면."""
-    if not folder.is_dir():
-        return f"--group-moves {folder} 가 폴더가 아니다"
-    marker: Path = folder / "build_anchor"
-    recorded: str = marker.read_text(encoding="utf-8").strip() if marker.is_file() else ""
-    if not recorded:
-        return f"--group-moves {folder}/build_anchor 없음 — 묶음 이동 계산의 앵커가 없다"
-    if anchor is None:
-        return None  # git TARGET 의 --anchor 누락은 아래 본 자리가 낸다
-    shas: "list[str]" = []
-    for ref in (recorded, anchor):
-        rev: "subprocess.CompletedProcess[str]" = anchor_diff.run_git(root, "rev-parse", "--verify", f"{ref}^{{commit}}")
-        shas.append(rev.stdout.strip() if rev.returncode == 0 else f"(resolve 불능 {ref})")
-    if shas[0] != shas[1]:
-        return f"--group-moves {folder}/build_anchor({shas[0][:12]}) 와 --anchor({shas[1][:12]}) 가 다른 커밋이다"
-    listed: Path = folder / "approved-merges.txt"
-    mine: "bytes | None" = listed.read_bytes() if listed.is_file() else None
-    given: "bytes | None" = approved.read_bytes() if approved is not None else None
-    if mine != given:
-        return (f"--group-moves {folder}/approved-merges.txt 와 {anchor_diff.APPROVED_MERGE_FLAG} 가 같은 목록이 아니다 — "
-                "묶음 이동 계산과 승인 유입 판정이 같은 승인 병합을 써야 한다")
-    return None
-
-
-@dataclass
-class _GroupMoves:
-    """설계 9.4 재료 — 쌍(앵커 → 지금 · 계산 안) · 계산 밖 실제 쌍 · 레인 이동(T₀′ → 지금 · 계산 안) · T₀′ 지문 · 순수 레인 이동."""
-
-    pairs: "dict[str, str]"
-    dropped: "dict[str, str]"
-    lane: "dict[str, str]"            # T₀′ 경로 B → 지금 경로 C(계산 안 — 병합이 들인 새 파일 포함)
-    base: "dict[str, str]"            # T₀′ 경로 → blob
-    pure: "set[str]"                  # 지금 글이 T₀′ 글에 같은 이동의 import 기계 치환만 한 C
-
-
-def _group_pairs(root: Path, folder: Path, anchor_sha: str, merges: "list[anchor_diff.ApprovedMerge]",
-                 legacy: "Path | None") -> _GroupMoves:
-    """설계 9.4 — 쌍 = 실제(병합 몫 `앵커 → T₀′` 과 레인 이동 `T₀′ → 지금` 을 이은 `A → C`) ∩ 계산(`expected_moves`).
-    실제 이동 · T₀′ · 계산은 `folder_group` 의 한 정의다(불변식 7). 레인 이동은 승인 유입이 이동을 따라가는 재료다(검토 B1 —
-    병합이 들인 파일을 이 실행이 옮기면 그 줄의 유입 증명을 T₀′ 자리에서 한다 · 앵커에 없던 파일은 5절 계산 `T₀′ → R` 로 가린다)."""
-    import folder_group
-    expected: "dict[str, str]" = folder_group.expected_moves(root, folder, legacy)
-    t0: "dict[str, str]" = folder_group.tree_oids(root, anchor_sha, folder_group.git_prefix(root))
-    t0p: "dict[str, str]" = folder_group.base_tree(root, anchor_sha, merges)
-    now_bytes: "dict[str, bytes]" = folder_group.worktree_bytes(root)
-    now: "dict[str, str]" = {p: folder_group.blob_oid(b) for p, b in now_bytes.items()}
-    merge_share: "dict[str, str]" = folder_group.actual_moves(t0, t0p)
-    lane_all: "dict[str, str]" = folder_group.actual_moves(t0p, now)
-    pairs: "dict[str, str]" = {}
-    dropped: "dict[str, str]" = {}
-    lane: "dict[str, str]" = {}
-    for a in sorted(t0):
-        b: str = merge_share.get(a, a)
-        c: str = lane_all.get(b, b)
-        if c == a or c not in now:
-            continue
-        if expected.get(a) == c:
-            pairs[a] = c
-            if b != c:
-                lane[b] = c
-        else:
-            dropped[a] = c
-    reached: "set[str]" = set(merge_share.values())
-    fresh: "dict[str, str]" = {b: c for b, c in lane_all.items() if b not in t0 and b not in reached}
-    if fresh:  # 앵커에 없던 T₀′ 파일(병합이 들인 새 파일) — 5절 계산 `T₀′ 자리 → R` 와 같을 때만(승격 폴더는 통째로 · 검토 B5)
-        plan = folder_group.plan_for(folder_group.load_run(root, folder, None),
-                                     folder_group.legacy_entries(legacy))
-        base_final: "dict[str, str]" = dict(folder_group._expand(plan.pairs(plan.base, plan.final), t0p))
-        lane.update({b: c for b, c in fresh.items() if base_final.get(b) == c})
-    forward: "list[tuple[str, str]]" = sorted(lane.items())
-    moves: "dict[str, str]" = folder_group.module_moves(forward)
-    sub = folder_group.string_substituter(forward) if forward else None
-    texts: "dict[str, bytes]" = folder_group.blob_bytes(root, [t0p[b] for b in lane if b in t0p])
-    pure: "set[str]" = set()
-    for b, c in forward:
-        if b not in t0p or t0p[b] not in texts:
-            continue
-        before: str = texts[t0p[b]].decode("utf-8", "replace")
-        want: str = folder_group.rewrite_source(before, b, c, moves, sub) if c.endswith(".py") else before
-        if now_bytes[c].decode("utf-8", "replace") == want:
-            pure.add(c)
-    return _GroupMoves(pairs=pairs, dropped=dropped, lane=lane, base=t0p, pure=pure)
-
-
-_QUOTED_RE: "re.Pattern[str]" = re.compile(r"`([^`\n]*)`")
-_SUBJECT_LINENO_RE: "re.Pattern[str]" = re.compile(r"(?::(?:\d+|N))+$")
-
-
-def _line_subject(line: str) -> "str | None":
-    """정규화된 줄(`<검사기> :: [#n] <주어>[:N]: …`)의 주어 경로 — 줄 번호 꼬리는 걷는다."""
-    _checker, sep, rest = line.partition(" :: ")
-    subject: "str | None" = anchor_diff.subject_path(rest) if sep else None
-    return _SUBJECT_LINENO_RE.sub("", subject) if subject else None
-
-
-def _relative_froms(text: str) -> "list[str] | None":
-    """상대 import 의 모듈 글(`..x` · `...`)을 문장 차례로 — 검사기가 인용하는 꼴(점 level 개 + module)."""
-    try:
-        parsed: ast.Module = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return None
-    nodes: "list[ast.ImportFrom]" = sorted(
-        (n for n in ast.walk(parsed) if isinstance(n, ast.ImportFrom) and n.level > 0),
-        key=lambda n: (n.lineno, n.col_offset))
-    return ["." * n.level + (n.module or "") for n in nodes]
-
-
-def _depth_table(text: str, old_path: str, new_path: str, moves: "dict[str, str]") -> "dict[str, str]":
-    """그 파일 원문에 `apply` 와 같은 import 기계 치환(`folder_group.rewrite_source`)을 했을 때 상대 import 글이 어떻게 바뀌는가 —
-    옛 글 → 새 글(바뀐 것만 · 문장 수가 달라지면(나눔) 빈 표 · 한 옛 글이 두 새 글로 갈리면 그 글은 뺀다 — 결정적 깊이 치환만)."""
-    import folder_group
-    before: "list[str] | None" = _relative_froms(text)
-    after: "list[str] | None" = _relative_froms(folder_group.rewrite_source(text, old_path, new_path, moves))
-    if before is None or after is None or len(before) != len(after):
-        return {}
-    table: "dict[str, str]" = {}
-    clash: "set[str]" = set()
-    for old, new in zip(before, after):
-        if table.get(old, new) != new:
-            clash.add(old)
-        table[old] = new
-    return {old: new for old, new in table.items() if old not in clash and old != new}
-
-
-def _line_mover(pairs: "list[tuple[str, str]]",
-                source: "Callable[[str], str | None] | None") -> "Callable[[str], str]":
-    """옛 줄 → 이동 뒤 줄(설계 9.4 줄 대응의 결정적 치환) — 주어 파일 원문(`source`)의 상대 import 깊이 표로 백틱 인용 글을 바꾸고
-    (검토 B6 — 검사기는 상대 import 를 쓴 그대로 인용한다) «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로» 를 치환한다."""
-    import folder_group
-    subst: "Callable[[str], str]" = folder_group.string_substituter(pairs)
-    moves: "dict[str, str]" = folder_group.module_moves(pairs)
-    where: "dict[str, str]" = dict(pairs)
-    tables: "dict[str, dict[str, str]]" = {}
-
-    def table(path: str) -> "dict[str, str]":
-        if path not in tables:
-            text: "str | None" = source(path) if source is not None else None
-            tables[path] = _depth_table(text, path, where.get(path, path), moves) if text else {}
-        return tables[path]
-
-    def move(line: str) -> str:
-        subject: "str | None" = _line_subject(line)
-        depth: "dict[str, str]" = table(subject) if subject is not None else {}
-        if depth:
-            line = _QUOTED_RE.sub(lambda m: f"`{depth.get(m.group(1), m.group(1))}`", line)
-        return subst(line)
-    return move
-
-
 def _back_mover(lane: "dict[str, str]", base_text: "Callable[[str], str | None]") -> "Callable[[str], str]":
     """지금 줄(이동 뒤 C 자리) → T₀′ 자리(B) 줄 — B 의 T₀′ 원문으로 낸 깊이 표(B → C)를 뒤집고(한 새 글에 옛 글 둘이면 뺀다)
     경로 · 점 경로를 C → B 로 치환한다(검토 B1 — 승인 유입 증명은 상류 경로의 줄로 한다). 이동 전 커밋의 B 자리 줄은 그대로다."""
@@ -860,7 +709,7 @@ def _back_mover(lane: "dict[str, str]", base_text: "Callable[[str], str | None]"
     def table(c: str) -> "dict[str, str]":
         if c not in tables:
             text: "str | None" = base_text(origin[c])
-            ahead: "dict[str, str]" = _depth_table(text, origin[c], c, moves) if text else {}
+            ahead: "dict[str, str]" = anchor_diff.depth_table(text, origin[c], c, moves) if text else {}
             seen: "dict[str, int]" = {}
             for new in ahead.values():
                 seen[new] = seen.get(new, 0) + 1
@@ -868,52 +717,17 @@ def _back_mover(lane: "dict[str, str]", base_text: "Callable[[str], str | None]"
         return tables[c]
 
     def move(line: str) -> str:
-        subject: "str | None" = _line_subject(line)
+        subject: "str | None" = anchor_diff.line_subject(line)
         depth: "dict[str, str]" = table(subject) if subject in origin else {}
         if depth:
-            line = _QUOTED_RE.sub(lambda m: f"`{depth.get(m.group(1), m.group(1))}`", line)
+            line = anchor_diff.QUOTED_RE.sub(lambda m: f"`{depth.get(m.group(1), m.group(1))}`", line)
         return subst(line)
     return move
 
 
-def _follow_moves(attributed: "list[str]", resolved: "list[str]", pairs: "dict[str, str]",
-                  source: "Callable[[str], str | None] | None" = None
-                  ) -> "tuple[list[str], list[str], dict[str, str]]":
-    """설계 9.4 줄 대응 — 귀속 줄 ℓ 마다 해소 줄 ℓ′ 의 결정적 이동 치환(`_line_mover` — 주어 파일 앵커 원문 `source` 의 상대 import
-    깊이 표 + «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로»)이 ℓ 과 글자로 같으면 1:1 로 짝짓는다. 반환 (남은 귀속, 남은 해소, {ℓ: ℓ′})."""
-    if not pairs:
-        return attributed, resolved, {}
-    mover: "Callable[[str], str]" = _line_mover(sorted(pairs.items()), source)
-    pool: "dict[str, list[str]]" = {}
-    for old in resolved:
-        new: str = mover(old)
-        if new != old:
-            pool.setdefault(new, []).append(old)
-    rest: "list[str]" = []
-    moved: "dict[str, str]" = {}
-    for line in attributed:
-        if pool.get(line):
-            moved[line] = pool[line].pop(0)
-        else:
-            rest.append(line)
-    taken: "set[str]" = set(moved.values())
-    return rest, [line for line in resolved if line not in taken], moved
-
-
-def _snapshot_reader(base: "Path | None") -> "Callable[[str], str | None] | None":
-    """사본(앵커 스냅숏)의 파일 글 읽기 — 줄 대응의 깊이 표 재료. 사본이 없으면(기준선 불능) None — 깊이 표 없이 견준다."""
-    if base is None:
-        return None
-
-    def read(rel: str) -> "str | None":
-        f: Path = base / rel
-        return f.read_text(encoding="utf-8", errors="replace") if f.is_file() and not f.is_symlink() else None
-    return read
-
-
 def _moved_inflow(root: Path, anchor_sha: str, head_sha: str, merges: "list[anchor_diff.ApprovedMerge]",
                   chain: "list[anchor_diff.ChainCommit]", attributed: "list[str]", records: "list[dict]",
-                  prefixes: "tuple[str, ...]", td: Path, group: _GroupMoves,
+                  prefixes: "tuple[str, ...]", td: Path, group: anchor_diff.GroupMoves,
                   provenance: _ProvenanceResult) -> "list[str]":
     """검토 B1 — 이동 채널 뒤에도 남은 귀속 줄 가운데 이 실행이 옮긴(계산 안 · 순수) 파일의 줄을 T₀′ 자리에서 승인 유입으로 다시
     판정한다(설계 :255 «병합이 들인 void_b 도 옮긴다» — 옮기지 않았으면 유입이었을 줄). 증명된 줄은 provenance 에 합쳐 «승인 유입»
@@ -1658,11 +1472,11 @@ def main(argv: "list[str]") -> int:
                   file=sys.stderr)
             return 1
         group_folder = Path(ns.group_moves).resolve()
-        why: "str | None" = _group_folder_error(root, group_folder, ns.anchor, approved_path)
+        why: "str | None" = anchor_diff.group_folder_error(root, group_folder, ns.anchor, approved_path)
         if why is not None:
             print(f"사용 오류: {why}", file=sys.stderr)
             return 1
-    group: "_GroupMoves | None" = None
+    group: "anchor_diff.GroupMoves | None" = None
     group_pairs: "dict[str, str] | None" = None
     group_dropped: "dict[str, str]" = {}
 
@@ -1737,8 +1551,8 @@ def main(argv: "list[str]") -> int:
             if group_folder is not None:
                 import folder_group
                 try:
-                    group = _group_pairs(root, group_folder, anchor_sha, merges,
-                                         Path(ns.legacy_debt_file) if ns.legacy_debt_file is not None else None)
+                    group = anchor_diff.group_pairs(root, group_folder, anchor_sha, merges,
+                                                    Path(ns.legacy_debt_file) if ns.legacy_debt_file is not None else None)
                     group_pairs, group_dropped = group.pairs, group.dropped
                 except folder_group.FolderGroupStall as exc:
                     print(f"계측 실패(멈춤 의심): --group-moves 묶음 이동 계산 — {exc}", file=sys.stderr)
@@ -1834,10 +1648,10 @@ def main(argv: "list[str]") -> int:
         moved: "dict[str, str]" = {}
         cand_moved: "dict[str, str]" = {}
         if group_pairs is not None:
-            source: "Callable[[str], str | None] | None" = _snapshot_reader(pair_root)
-            attributed, resolved, moved = _follow_moves(attributed, resolved, group_pairs, source)
+            source: "Callable[[str], str | None] | None" = anchor_diff.snapshot_reader(pair_root)
+            attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source)
             # ⓓ 후보 줄도 같은 쌍 · 같은 치환으로 따라간다(검토 SB1 — 옮긴 파일의 옛 ⓓ 줄은 «ⓓ 신규» 가 아니다).
-            cand_new, _cand_gone, cand_moved = _follow_moves(
+            cand_new, _cand_gone, cand_moved = anchor_diff.follow_moves(
                 cand_new, sorted((l_cands - n_cands) - set(cand_shrunk.values())), group_pairs, source)
             cand_legacy += len(cand_moved)
             cand_resolved -= len(cand_moved)
