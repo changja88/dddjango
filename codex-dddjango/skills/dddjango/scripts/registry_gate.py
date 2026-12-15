@@ -110,6 +110,8 @@ provenance 차분 — 귀속의 분할이지 재정의가 아니다
   해소(L∖N) 줄 ℓ′ 의 «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로» 치환이 ℓ 과 글자로 같으면 1:1 로 짝지어 «이동 따라 옮긴
   legacy» 절로 보낸다(exit 밖 · 항상 보고 · sidecar `group_moves`). 산출물 폴더의 `build_anchor` 는 `--anchor` 와 같은 커밋 ·
   `approved-merges.txt` 는 `--approved-merge-file` 과 같은 목록이어야 한다(아니면 사용 오류). flag 가 없으면 출력 · sidecar 무변.
+  이 채널의 git 읽기(`folder_group` — 묶음 이동 계산 · 이동 따라 승인 유입 판정)가 한 부름에 `folder_group.GIT_TIMEOUT_SECONDS`
+  (300초)를 넘기면 끊고 stderr `계측 실패(멈춤 의심): …` · exit 1 이다(판정 · sidecar 없음 — 같은 명령을 한 번 다시 돌린다).
 - **묶음 부모의 캐시만 남은 폴더**: 값 객체 · 엔티티 · 이벤트 · 예외 · 서비스 칸의 하위 폴더에 캐시만 남았으면 현재 사본에서
   뺀다(지운 묶음이 빈 폴더로 남아 거짓 위반을 내지 않게 — 설계 7.4 의 21).
 
@@ -119,7 +121,7 @@ provenance 차분 — 귀속의 분할이지 재정의가 아니다
       python3 registry_gate.py --temp-report
 환경(선택): DJR_REGISTRY_WORKERS=<양의 정수> — 검사기 동시 실행 수. 없으면 빈 코어 수(CPU − 1분 부하 · 1~8)다.
       앵커·현재 두 벌이 한 한도를 나눠 쓴다. 출력·sidecar 는 워커 수와 무관하다(REGISTRY 순서 병합).
-exit 0 = 귀속 0 / exit 2 = 귀속 존재 / exit 1 = 사용 오류·재료 결손·공허 차분·승인 목록 형식/사슬 오류.
+exit 0 = 귀속 0 / exit 2 = 귀속 존재 / exit 1 = 사용 오류·재료 결손·공허 차분·승인 목록 형식/사슬 오류·계측 실패(멈춤 의심).
 flag 가 없으면 출력·sidecar 는 이 채널 도입 전과 byte 동일하다(상시 진단 «앵커가 HEAD 의 조상이
 아니다» 1행만 병리 시 추가 — exit 무변).
 """
@@ -1738,6 +1740,9 @@ def main(argv: "list[str]") -> int:
                     group = _group_pairs(root, group_folder, anchor_sha, merges,
                                          Path(ns.legacy_debt_file) if ns.legacy_debt_file is not None else None)
                     group_pairs, group_dropped = group.pairs, group.dropped
+                except folder_group.FolderGroupStall as exc:
+                    print(f"계측 실패(멈춤 의심): --group-moves 묶음 이동 계산 — {exc}", file=sys.stderr)
+                    return 1
                 except folder_group.FolderGroupError as exc:
                     print(f"사용 오류: --group-moves 묶음 이동 계산 불능 — {exc}", file=sys.stderr)
                     return 1
@@ -1837,8 +1842,12 @@ def main(argv: "list[str]") -> int:
             cand_legacy += len(cand_moved)
             cand_resolved -= len(cand_moved)
             if provenance is not None and group is not None and group.lane and attributed:
-                attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,
-                                           cur_prefixes, Path(td), group, provenance)
+                try:
+                    attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,
+                                               cur_prefixes, Path(td), group, provenance)
+                except folder_group.FolderGroupStall as exc:
+                    print(f"계측 실패(멈춤 의심): --group-moves 이동 따라 승인 유입 판정 — {exc}", file=sys.stderr)
+                    return 1
 
         cand_inflow: "list[tuple[str, str, str]]" = []
         if approved_path is not None and cand_new:

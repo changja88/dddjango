@@ -3532,7 +3532,107 @@ class IsolatedToolRegression(unittest.TestCase):
         self.assertEqual(_mask(safe[1]), _mask(normal[1]))
 
 
-_GROUP_CASES: "tuple[type, ...]" = (GroupMoveGateRegression, GroupEndMatchingScenario)
+# F4-220 — 게이트를 감싸 folder_group 의 git 부름에 시간 초과를 낸다(제품에 환경 손잡이를 두지 않는다). `pairs` 는 처음부터 ·
+# `inflow` 는 묶음 이동 계산(`_group_pairs`)이 끝난 뒤의 cat-file 에서. 인자: <scripts 폴더> <꼴> <게이트 인자…>.
+_STALL_WRAPPER: str = """
+import subprocess, sys, types
+sys.path.insert(0, sys.argv[1])
+import folder_group, registry_gate
+armed = [sys.argv[2] == "pairs"]
+real_run = subprocess.run
+
+
+def run(argv, *args, **kw):
+    if armed[0] and "cat-file" in argv:
+        raise subprocess.TimeoutExpired(argv, kw.get("timeout"), stderr=b"smoke: cat-file stalled")
+    return real_run(argv, *args, **kw)
+
+
+folder_group.subprocess = types.SimpleNamespace(**{**vars(subprocess), "run": run})
+real_pairs = registry_gate._group_pairs
+
+
+def pairs(*args, **kw):
+    out = real_pairs(*args, **kw)
+    armed[0] = True
+    return out
+
+
+registry_gate._group_pairs = pairs
+sys.exit(registry_gate.main(sys.argv[3:]))
+"""
+_STALL_HEAD: str = "계측 실패(멈춤 의심):"
+
+
+def _moved_inflow_repo(td: Path, name: str) -> "tuple[Path, str, Path]":
+    """검토 B1 «상류가 앵커 파일을 고침» 꼴 — 승인 병합이 void_a 에 옛 위반을 들이고, 레인 슬라이스의 셋째 void 파일이 부른 형성이
+    void_a 를 `void/` 로 옮긴다(게이트가 이동 따라 승인 유입 판정을 도는 상태 · 커밋까지)."""
+    repo, _pre = _make_repo(td, name)
+    for stem in ("void_a", "moon_phase", "star_x"):
+        _write(repo, _SV + f"{stem}.py", _fg_vo(stem))
+    anchor: str = _commit_all(repo, "앵커")
+    _git(repo, "checkout", "-q", "-b", "lane")
+    _write(repo, _SV + "star_x.py", _fg_vo("star_x") + "# 레인\n")
+    _commit_all(repo, "레인 편집")
+    _git(repo, "checkout", "-q", "main")
+    _write(repo, _SV + "void_a.py", _fg_vo("void_a", "from django.db import models"))
+    _commit_all(repo, "상류")
+    _git(repo, "checkout", "-q", "lane")
+    proc: "subprocess.CompletedProcess[str]" = _git(repo, "merge", "-q", "--no-ff", "-m", "M main 받음", "main")
+    if proc.returncode != 0:
+        raise RuntimeError(f"git merge 실패: {proc.stderr.strip()} {proc.stdout.strip()}")
+    folder: Path = _fg_folder(repo, name, anchor, merges=(_head(repo),))
+    for stem in ("void_b", "void_c"):
+        _write(repo, _SV + f"{stem}.py", _fg_vo(stem))
+    _commit_all(repo, "레인 슬라이스 — 새 파일(void 셋째)")
+    rc, out = _fg_tool("apply", repo, "--run", folder, "--run-moves")
+    if rc != 0:
+        raise RuntimeError(f"folder_group apply 실패: {out}")
+    _commit_all(repo, "끝 맞춤 묶음 창")
+    return repo, anchor, folder
+
+
+class GroupStallGateRegression(unittest.TestCase):
+    """F4-220 — `--group-moves` 의 folder_group git 읽기가 시간 한도로 끊기면(`FolderGroupStall`) 두 자리(묶음 이동 계산 · 이동 따라
+    승인 유입 판정) 모두 stderr `계측 실패(멈춤 의심): …` · exit 1(기존 계측 실패 exit) · 표준 출력 없음 · traceback 없음. 시작 때
+    쓸기의 `정리:` 줄은 앞에 와도 된다."""
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-stall-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+
+    def stalled_gate(self, mode: str, repo: Path, anchor: str, *extra: str) -> "tuple[int, str, str]":
+        proc: "subprocess.CompletedProcess[str]" = subprocess.run(
+            [sys.executable, "-c", _STALL_WRAPPER, str(GATE.parent), mode, str(repo), "--anchor", anchor, *extra],
+            capture_output=True, text=True, env=_scrubbed_env())
+        return proc.returncode, proc.stdout, proc.stderr
+
+    def assert_stall(self, got: "tuple[int, str, str]", where: str) -> None:
+        code, out, err = got
+        self.assertEqual(code, 1, err)
+        self.assertEqual(out, "", out)
+        self.assertNotIn("Traceback", err)
+        lines: "list[str]" = [ln for ln in err.splitlines() if not ln.startswith("정리:")]
+        self.assertTrue(lines and lines[0].startswith(_STALL_HEAD), err)
+        for piece in (where, "git cat-file --batch", "계측 실패다", "다시 돌린다", "smoke: cat-file stalled"):
+            self.assertIn(piece, lines[0], err)
+
+    def test_group_move_calculation_stall_is_measurement_failure(self) -> None:
+        repo, anchor, folder = _pure_move_repo(self.td, "stall-pairs")
+        rc, out = _fg_tool("apply", repo, "--run", folder, "--debt")
+        self.assertEqual(rc, 0, out)
+        _commit_all(repo, "묶음 창 — void_c 를 void/ 로")
+        self.assert_stall(self.stalled_gate("pairs", repo, anchor, "--group-moves", str(folder)), "묶음 이동 계산")
+
+    def test_moved_inflow_stall_is_measurement_failure(self) -> None:
+        repo, anchor, folder = _moved_inflow_repo(self.td, "stall-inflow")
+        self.assert_stall(self.stalled_gate("inflow", repo, anchor, "--group-moves", str(folder), "--approved-merge-file",
+                                            str(folder / "approved-merges.txt")), "이동 따라 승인 유입 판정")
+
+
+# 멈춤 시험이 앞 — 빠르고(수 초) 그 갈래 변이가 `--fail-fast` 로 곧바로 붉는다.
+_GROUP_CASES: "tuple[type, ...]" = (GroupStallGateRegression, GroupMoveGateRegression, GroupEndMatchingScenario)
 
 
 def _unnumbered_debt_rows(td: Path, repo: Path, anchor: str, debt: Path,
@@ -3565,7 +3665,7 @@ def _unnumbered_debt_rows(td: Path, repo: Path, anchor: str, debt: Path,
 
 
 # (이름, [(옛 글, 새 글) …]) — 옛 글은 registry_gate.py 에 정확히 한 번 있어야 한다. 계획 «단계 3 변이 회귀»의 게이트 채널 다섯 +
-# 검토 B 고침(B6 깊이 표 · SB1 ⓓ 후보 줄 · B1 이동 따라 유입 · 순수 이동 확인 · 앵커 밖 T₀′ 파일의 계산 대조).
+# 검토 B 고침(B6 깊이 표 · SB1 ⓓ 후보 줄 · B1 이동 따라 유입 · 순수 이동 확인 · 앵커 밖 T₀′ 파일의 계산 대조) + F4-220 멈춤 갈래 둘.
 _MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...]], ...]" = (
     ("채널 지움", (("attributed, resolved, moved = _follow_moves(attributed, resolved, group_pairs, source)",
                   "moved = {}"),)),
@@ -3592,6 +3692,19 @@ _MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...]], ...]" = (
      (("lane.update({b: c for b, c in fresh.items() if base_final.get(b) == c})", "lane.update(fresh)"),)),
     ("앵커 밖 승격 폴더를 통째로 넓히지 않음(검토 B1 × B5)",
      (("dict(folder_group._expand(plan.pairs(plan.base, plan.final), t0p))", "dict(plan.pairs(plan.base, plan.final))"),)),
+    ("F4-220 묶음 이동 계산의 멈춤 갈래 지움(사용 오류로 샘)",
+     (("                except folder_group.FolderGroupStall as exc:\n"
+       "                    print(f\"계측 실패(멈춤 의심): --group-moves 묶음 이동 계산 — {exc}\", file=sys.stderr)\n"
+       "                    return 1\n", ""),)),
+    ("F4-220 이동 따라 유입 판정의 멈춤 갈래 지움(traceback)",
+     (("                try:\n"
+       "                    attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,\n"
+       "                                               cur_prefixes, Path(td), group, provenance)\n"
+       "                except folder_group.FolderGroupStall as exc:\n"
+       "                    print(f\"계측 실패(멈춤 의심): --group-moves 이동 따라 승인 유입 판정 — {exc}\", file=sys.stderr)\n"
+       "                    return 1\n",
+       "                attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,\n"
+       "                                           cur_prefixes, Path(td), group, provenance)\n"),)),
 )
 
 

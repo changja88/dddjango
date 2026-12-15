@@ -11,6 +11,7 @@
 - 검사기 단계(단계 2 · 불변식 2): `good/` 은 온전한 BC 골격이라 등록 검사기 27종이 모두 exit 0 · 줄 0 이다.
   사례마다 검사기 #656 줄 = 도구 `lines` 이고, 도구 자리대로 옮긴 사본에서는 #654 ~ #656 줄이 0 이다.
 - 임시 저장소 · 사본은 시스템 임시 폴더에 만든다(플러그인 폴더를 링크하지 않는다 — 파일을 복사한다).
+- git 표준 입력 · 시간 한도 장면(F4-220): 가짜 git 을 PATH 앞에 두고 잰다 — 시간을 재므로 `--emit` 글에는 넣지 않는다.
 - 종료: 0 green · 1 red · 2 변이 생존.
 """
 from __future__ import annotations
@@ -23,7 +24,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import types
 from pathlib import Path
+from typing import Callable
 
 ROOT: Path = Path(__file__).resolve().parents[2]
 FIX: Path = ROOT / "workspace" / "eval" / "fixtures" / "folder_group"
@@ -1373,6 +1377,97 @@ def scen_return_place(fg, scripts: Path, run: Run, td: Path) -> None:
     run.eq("F4-213 작업 트리의 실제 파일이 명세 스텁을 이김", draft(_fit_spec(VESSEL_FIT), real.root, "--run", folder), stay)
 
 
+_SHIM_PY: str = """import os, stat, sys, time
+REAL, MODE, REC = {real!r}, {mode!r}, {rec!r}
+if "cat-file" in sys.argv[1:]:
+    if MODE == "rec":
+        with open(REC, "a", encoding="utf-8") as out:
+            out.write("file\\n" if stat.S_ISREG(os.fstat(0).st_mode) else "pipe-or-other\\n")
+    else:
+        sys.stderr.write("fixture-git: cat-file sleeping\\n")
+        sys.stderr.flush()
+        time.sleep(8)
+os.execv(REAL, [REAL, *sys.argv[1:]])
+"""
+
+
+def _git_shim(where: Path, real: str, mode: str, rec: Path) -> Path:
+    """가짜 `git` 폴더 — `rec` 는 cat-file 의 표준 입력이 보통 파일인지 적고, `stall` 은 cat-file 에서 stderr 한 줄을 낸 뒤 8초 잔다.
+    둘 다 그다음 진짜 git 으로 이어 간다(exec — 시간 한도가 끊는 프로세스가 곧 그 가짜 git 이다)."""
+    where.mkdir(parents=True)
+    (where / "git_shim.py").write_text(_SHIM_PY.format(real=real, mode=mode, rec=str(rec)), encoding="utf-8")
+    (where / "git").write_text(f'#!/bin/sh\nexec "{sys.executable}" -I "{where / "git_shim.py"}" "$@"\n', encoding="utf-8")
+    (where / "git").chmod(0o755)
+    return where
+
+
+def _on_path(shim: Path, call: "Callable[[], object]") -> object:
+    saved: str = os.environ.get("PATH", "")
+    os.environ["PATH"] = f"{shim}{os.pathsep}{saved}"
+    try:
+        return call()
+    finally:
+        os.environ["PATH"] = saved
+
+
+def scen_git_feed(fg, scripts: Path, run: Run, td: Path) -> None:
+    """F4-220 — git 표준 입력은 관이 아니라 임시 파일 · 읽기 git 부름은 시간 한도를 넘기면 `FolderGroupStall`(계측 실패) · `git mv` 는
+    한도 밖. 진짜 git 은 PATH 를 바꾸기 전에 잡는다. 멈춤 가짜 git 은 정해진 시간(6초)만 자고 진짜 git 으로 이어 가므로, 한도를
+    지운 코드도 끝없이 멈추지 않고 «6초 뒤 정상 반환» 으로 red 다."""
+    real: "str | None" = shutil.which("git")
+    if real is None:
+        run.true("F4-220 진짜 git", False, "PATH 에 git 이 없다")
+        return
+    repo = Repo(td / "feed")
+    rels: "list[str]" = [f"{SV}moon_{n}.py" for n in ("a", "b", "c")]
+    repo.write({SV + "__init__.py": "", **{rel: _vo(Path(rel).stem) for rel in rels}})
+    head: str = repo.commit("앵커")
+    oids: "list[str]" = [repo.oid(head, rel) for rel in rels]
+    want: "dict[str, bytes]" = {oid: subprocess.run([real, "cat-file", "blob", oid], cwd=repo.root, capture_output=True,
+                                                    check=True).stdout for oid in oids}
+    rec: Path = td / "cat-file-stdin.txt"
+    got = _on_path(_git_shim(td / "shim-rec", real, "rec", rec), lambda: fg.blob_bytes(repo.root, oids))
+    run.eq("F4-220 임시 파일 입력 — blob 바이트 그대로", got, want)
+    run.eq("F4-220 cat-file 표준 입력 = 보통 파일(관 아님)",
+           rec.read_text(encoding="utf-8").split() if rec.is_file() else [], ["file"])
+
+    stall = _git_shim(td / "shim-stall", real, "stall", rec)
+    limit: int = fg.GIT_TIMEOUT_SECONDS
+    fg.GIT_TIMEOUT_SECONDS = 3
+    caught: "BaseException | None" = None
+    started: float = time.monotonic()
+    try:
+        _on_path(stall, lambda: fg.blob_bytes(repo.root, oids))
+    except fg.FolderGroupError as exc:
+        caught = exc
+    finally:
+        fg.GIT_TIMEOUT_SECONDS = limit
+    took: float = time.monotonic() - started
+    run.true("F4-220 멈춘 cat-file → FolderGroupStall", isinstance(caught, fg.FolderGroupStall),
+             f"{type(caught).__name__ if caught else '예외 없음'}({took:.1f}초)")
+    run.true("F4-220 한도 3초에 끊음(8초 잠보다 먼저)", caught is not None and took < 6.0, f"{took:.1f}초")
+    text: str = str(caught)
+    for piece in ("git cat-file --batch", "3초", "보통 몇 초", "계측 실패", "다시 돌린다", "조정자에게 알린다",
+                  str(repo.root), "fixture-git: cat-file sleeping"):
+        run.true(f"F4-220 멈춤 글에 «{piece}»", piece in text, text[:300])
+
+    seen: "list[tuple[str, object]]" = []
+    real_sub = fg.subprocess
+
+    def spy(argv: "list[str]", *args: object, **kw: object):
+        env = kw.get("env")
+        seen.append((argv[3 + len(fg.GIT_PINS)], kw.get("timeout"),
+                     env.get("GIT_OPTIONAL_LOCKS") if isinstance(env, dict) else None))
+        return real_sub.run(argv, *args, **kw)
+    fg.subprocess = types.SimpleNamespace(**{**vars(real_sub), "run": spy})
+    try:
+        fg.perform(repo.root, [(rels[0], f"{SV}moon/moon_a.py")], True)
+    finally:
+        fg.subprocess = real_sub
+    run.eq("F4-220 perform — 읽기(ls-files)만 한도 · git mv 는 한도 없음 · 선택 잠금 끔", seen,
+           [("ls-files", fg.GIT_TIMEOUT_SECONDS, "0"), ("mv", None, "0")])
+
+
 # ── 진입 ──────────────────────────────────────────────────────────────────────
 
 def run_all(scripts: Path, fail_fast: bool = False) -> "tuple[Run, object]":
@@ -1396,6 +1491,7 @@ def run_all(scripts: Path, fail_fast: bool = False) -> "tuple[Run, object]":
              ("F4-176 BC 이름", lambda td: scen_bc_names(fg, scripts, run, td)),
              ("F4-183 묶음 표지", lambda td: scen_marker(fg, scripts, run, td)),
              ("F4-213 반환 자리", lambda td: scen_return_place(fg, scripts, run, td)),
+             ("F4-220 git 입력 · 시간 한도", lambda td: scen_git_feed(fg, scripts, run, td)),
              ("검사기", lambda td: check_checkers(fg, scripts, run, td)))
     with tempfile.TemporaryDirectory(prefix="fg-fixture-") as tmp:
         for name, step in steps:
@@ -1570,6 +1666,15 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      '    if bad:\n        raise FolderGroupError("BC 이름이 한 낱말이 아님', '    if False:\n        raise FolderGroupError("BC 이름이 한 낱말이 아님'),
     ("F4-157 apply 가 앞 실행 파일로 창을 엶", 'if not run_anchor(folder):\n        raise FolderGroupError(f"{folder}: 이번 실행의 build_anchor 없음 — apply',
      'if not _read_folder(folder, "build_anchor"):\n        raise FolderGroupError(f"{folder}: 이번 실행의 build_anchor 없음 — apply'),
+    # F4-220 — git 표준 입력 · 시간 한도(멈춤 가짜 git 은 8초만 잔다 — 한도를 지운 변이도 끝난다)
+    ("F4-220 입력을 관(input=)으로 되돌림", "proc = subprocess.run(argv, stdin=feed, capture_output=True, timeout=limit, env=env)",
+     "proc = subprocess.run(argv, input=data, capture_output=True, timeout=limit, env=env)"),
+    ("F4-220 읽기 git 이 선택 잠금을 잡음", 'env: "dict[str, str]" = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}',
+     'env: "dict[str, str]" = dict(os.environ)'),
+    ("F4-220 시간 한도 지움", 'limit: "Optional[int]" = None if writes else GIT_TIMEOUT_SECONDS', 'limit: "Optional[int]" = None'),
+    ("F4-220 멈춤을 보통 실패로 올림", "raise FolderGroupStall(_stall_text(root, args, exc)) from None",
+     "raise FolderGroupError(_stall_text(root, args, exc)) from None"),
+    ("F4-220 git mv 에도 시간 한도", '_git(root, "mv", "--", old, new, writes=True)', '_git(root, "mv", "--", old, new)'),
     # F4-213 — draft --spec 새 파일 글
     ("F4-213 draft --spec 이 add 를 빈 글로 잼(스텁 안 씀)", 'now_override.setdefault(a, stubs.get(a, ""))',
      'now_override.setdefault(a, "")'),

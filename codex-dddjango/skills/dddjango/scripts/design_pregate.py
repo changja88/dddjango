@@ -1859,9 +1859,14 @@ def _apply_inflow(repo: Path, copy: Path, inflow: ApprovedInflow) -> None:
                 parent = parent.parent
     if not writes:
         return
-    proc: "subprocess.CompletedProcess[bytes]" = subprocess.run(
-        ["git", "-C", str(repo), "cat-file", "--batch"],
-        input="".join(f"{c.blob}\n" for c in writes).encode("ascii"), capture_output=True)
+    try:
+        with tempfile.TemporaryFile() as feed:  # blob id 는 관이 아니라 임시 파일로(관 쓰기 · git 출력 쓰기 맞물림 — F4-220)
+            feed.write("".join(f"{c.blob}\n" for c in writes).encode("ascii"))
+            feed.seek(0)
+            proc: "subprocess.CompletedProcess[bytes]" = subprocess.run(
+                ["git", "-C", str(repo), "cat-file", "--batch"], stdin=feed, capture_output=True)
+    except OSError as exc:
+        raise RunError(f"git cat-file --batch 입력 임시 파일 실패: {exc}") from exc
     if proc.returncode != 0:
         raise RunError(f"git cat-file --batch 실패: {proc.stderr.decode('utf-8', 'replace').strip()[:400]}")
     data: bytes = proc.stdout

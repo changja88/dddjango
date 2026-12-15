@@ -328,12 +328,18 @@ def link_crosses_pruned(link: str, target: str, kept: "frozenset[str]") -> bool:
 
 
 def blob_texts(root: Path, oids: "list[str]") -> "list[str] | None":
-    """blob 내용(링크 대상)을 `git cat-file --batch` 1회로 읽는다(UTF-8 · surrogateescape). 읽지 못하면 None."""
+    """blob 내용(링크 대상)을 `git cat-file --batch` 1회로 읽는다(UTF-8 · surrogateescape). 읽지 못하면 None.
+    blob id 목록은 관이 아니라 임시 파일로 준다(관 쓰기와 git 출력 쓰기가 서로 기다리는 멈춤 — F4-220)."""
     if not oids:
         return []
-    proc: "subprocess.CompletedProcess[bytes]" = subprocess.run(
-        ["git", "-C", str(root), "cat-file", "--batch"],
-        input="".join(f"{oid}\n" for oid in oids).encode("ascii"), capture_output=True)
+    try:
+        with tempfile.TemporaryFile() as feed:
+            feed.write("".join(f"{oid}\n" for oid in oids).encode("ascii"))
+            feed.seek(0)
+            proc: "subprocess.CompletedProcess[bytes]" = subprocess.run(
+                ["git", "-C", str(root), "cat-file", "--batch"], stdin=feed, capture_output=True)
+    except OSError:
+        return None
     if proc.returncode != 0:
         return None
     data: bytes = proc.stdout

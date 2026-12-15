@@ -6,8 +6,8 @@ fixture 에서 exit 2 가 나는지를 전수로 실측하고 표로 남긴다. 
 FROZEN 이므로 실측은 이 fixture 결정 레인만 쓴다.
 
 케이스: skeleton 9 + 기존 15종×2 + API-error 3종×2(--error-profile auto)
-       + 신설 8종×2 + checker_lint 3 + 호출 계약 27 + 수정 사이클 레인 3×2 + 음성 · 양성 단독 레인
-       = exit 대조 129 + 줄 대조 44(GROUP_CASES — 아래) = 173(실행 표 끝 «케이스» 줄이 실측이다).
+       + 신설 8종×2 + checker_lint 6 + 호출 계약 27 + 수정 사이클 레인 3×2 + 음성 · 양성 단독 레인
+       = exit 대조 132 + 줄 대조 44(GROUP_CASES — 아래) = 176(실행 표 끝 «케이스» 줄이 실측이다).
 
 의미 묶음 줄 대조(2.28.0 · #654~#656 · 설계 7.4): exit 만 보는 레인은 ⓓ 후보 줄(exit 불산입)과
 줄 글자(#656 주어)를 못 본다 — 이 레인은 거름 규칙의 줄 전부를 글자 그대로 기대와 대조한다.
@@ -1466,7 +1466,8 @@ def build_cases() -> "list[tuple[str, list[str], str, int]]":
         for sub, want in (("good", 0), ("bad_rules", 2)):
             fx = F / fixture / sub
             cases.append((f"{fixture}/{sub}", [sys.executable, str(S / script), str(fx)], f"{fixture}/{sub}", want))
-    for sub, want in (("good", 0), ("bad_rules", 2), ("bad_self_path", 2)):
+    for sub, want in (("good", 0), ("bad_rules", 2), ("bad_self_path", 2), ("bad_pipe_input", 2),
+                      ("bad_pipe_stdin", 2), ("bad_pipe_communicate", 2)):
         fx = F / "checker_lint" / sub
         cases.append(
             (f"checker_lint/{sub}",

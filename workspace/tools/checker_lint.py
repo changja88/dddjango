@@ -30,6 +30,10 @@ spec_lint.py·corpus_mirror_sync.py 와 같은 부류(메인테이너/빌드타�
   관측    #602 broker 검사기가 실패 리스너 관측(#525·#602) 슬라이스를 가진다(앵커).
   호출    F4-189 같은 폴더 모듈을 import 하는 검사기는 첫 import 앞에서 제 폴더를 sys.path 앞에 넣는다
              (`-I` · `-P` · `PYTHONSAFEPATH` 는 스크립트 폴더를 빼므로).
+        F4-220 scripts 폴더의 모든 `*.py`(검사기 · 게이트 · 도구)는 자식 프로세스(주로 git)의 표준 입력을 관으로 쓰지
+             않는다 — `input=` · `stdin=…PIPE` · `communicate(<입력>)` 0곳(입력은 임시 파일을 `stdin=` 으로). 관에 쓰다 막힌
+             Python 과 출력 관에 쓰다 막힌 자식이 서로 기다리는 멈춤(macOS · CPython gh-162016)을 구조로 막는다. argv 가
+             변수인 부름이 많아 git 부름만 가려낼 수 없고 기제가 git 에 한하지 않으므로 모든 부름에 건다.
   후보    #54[ⓓ] 검사기 안 «주소 목록» 후보 — 경로꼴 문자열 상수가 트리 고정 이름 밖이면
              ⓓ 출력(「이 목록이 규칙인가 주소인가」 · exit 불산입).
   이관    #67 은 대상이 «타깃 코드»(DTO 의 raise)라 check-usecase-dto-placement 로 정정
@@ -242,6 +246,37 @@ def _check_self_path(py: Path, mod: ast.Module, siblings: "frozenset[str]", f: F
               "같은 폴더 모듈 import 앞에 제 폴더를 sys.path 에 넣는 줄이 없다 — `-I` · `-P` · `PYTHONSAFEPATH` 에서 죽는다")
 
 
+_SPAWN_CALLS: "frozenset[str]" = frozenset({"run", "Popen", "check_output", "check_call", "call",
+                                            "create_subprocess_exec", "create_subprocess_shell"})
+
+
+def _is_pipe(node: ast.expr) -> bool:
+    return (isinstance(node, ast.Attribute) and node.attr == "PIPE") or (isinstance(node, ast.Name) and node.id == "PIPE")
+
+
+def _is_none(node: ast.expr) -> bool:
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def _check_pipe_feed(py: Path, mod: ast.Module, f: Findings) -> None:
+    """F4-220 — 자식 프로세스 표준 입력을 관으로 쓰는 자리(`input=` · `stdin=…PIPE` · `communicate(<입력>)`)."""
+    for node in ast.walk(mod):
+        if not isinstance(node, ast.Call):
+            continue
+        func: ast.expr = node.func
+        name: "str | None" = func.attr if isinstance(func, ast.Attribute) else func.id if isinstance(func, ast.Name) else None
+        if name in _SPAWN_CALLS:
+            for kw in node.keywords:
+                if (kw.arg == "input" and not _is_none(kw.value)) or (kw.arg == "stdin" and _is_pipe(kw.value)):
+                    f.add("F4-220", f"{py.name}:{node.lineno}",
+                          f"자식 프로세스 표준 입력을 관(`{kw.arg}=`)으로 쓴다 — 관 쓰기와 자식 출력 쓰기가 서로 기다려 멈출 수 "
+                          "있다(macOS · CPython gh-162016) · 입력은 임시 파일에 써서 `stdin=<파일>` 로 준다")
+        elif name == "communicate" and (any(not _is_none(a) for a in node.args)
+                                         or any(kw.arg == "input" and not _is_none(kw.value) for kw in node.keywords)):
+            f.add("F4-220", f"{py.name}:{node.lineno}",
+                  "`communicate(<입력>)` 으로 자식 표준 입력을 관에 쓴다 — 입력은 임시 파일에 써서 `stdin=<파일>` 로 준다")
+
+
 def _check_anchors(scripts: Path, f: Findings) -> None:
     def text_of(fname: str) -> str | None:
         p = scripts / fname
@@ -343,6 +378,13 @@ def main(argv: list[str]) -> int:
             continue
         _check_one(py, text, mod, findings, cand)
         _check_self_path(py, mod, siblings, findings)
+    scripts_all: "list[Path]" = sorted(p for p in scripts.rglob("*.py") if "__pycache__" not in p.parts)
+    for py in scripts_all:
+        mod = _parse(py)
+        if mod is None:
+            findings.add("F4-220", py.name, "파싱 실패 — 관 입력 자리를 잴 수 없다")
+            continue
+        _check_pipe_feed(py, mod, findings)
     if scripts == DEFAULT_SCRIPTS:
         _check_anchors(scripts, findings)
 
@@ -350,7 +392,7 @@ def main(argv: list[str]) -> int:
         print(c)
     if len(cand) > 40:
         print(f"(ⓓ#54 후보 {len(cand) - 40}건 생략 — 전체는 재실행으로)")
-    print(f"검사기 {len(checkers)}개 검사")
+    print(f"검사기 {len(checkers)}개 검사 · 스크립트 {len(scripts_all)}개 관 입력 검사(F4-220)")
     if findings:
         for x in findings:
             print(f"  {x}")

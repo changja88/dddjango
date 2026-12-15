@@ -61,6 +61,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -6383,9 +6384,15 @@ class _History:
         self._this_reach: "set[str] | None" = None
 
     def git(self, *args: str, stdin: "bytes | None" = None) -> bytes:
+        """git 한 부름 — 표준 입력은 관이 아니라 임시 파일로 준다(관 쓰기 · git 출력 쓰기가 서로 기다리는 멈춤 — F4-220)."""
         env: "dict[str, str]" = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}
-        return subprocess.run(["git", *_GIT_PINS, "-C", str(self.project), *args], input=stdin, capture_output=True,
-                              check=True, env=env).stdout
+        argv: "list[str]" = ["git", *_GIT_PINS, "-C", str(self.project), *args]
+        if stdin is None:
+            return subprocess.run(argv, capture_output=True, check=True, env=env).stdout
+        with tempfile.TemporaryFile() as feed:
+            feed.write(stdin)
+            feed.seek(0)
+            return subprocess.run(argv, stdin=feed, capture_output=True, check=True, env=env).stdout
 
     def _log(self, *args: str, stdin: "bytes | None" = None) -> "dict[str, tuple[list[str], set[str]]]":
         """커밋 → (부모, 바꾼 경로) — 머지는 경로 없음(`--no-diff-merges`) · `--no-renames`(옮김은 옛 · 새 경로 둘 다)."""

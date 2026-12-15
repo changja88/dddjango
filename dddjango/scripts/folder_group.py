@@ -17,7 +17,8 @@
 `draft --spec` 은 명세 file-plan 의 `remove` 를 빼고 `add` 도메인 층 파일을 pre-gate 스텁 글(`design_pregate.add_stub_texts` —
 symbols 의 반환 주석 · boundary-imports 의 import)로 넣어 자리를 잰다(pre-gate 사본과 같은 글 · 작업 트리에 그 파일이 있으면 실제 글).
 
-코드를 실행하지 않는다(`ast.parse` 만). git 은 읽기만 한다(`apply` 의 `git mv` 밖).
+코드를 실행하지 않는다(`ast.parse` 만). git 은 읽기만 한다(`apply` 의 `git mv` 밖). git 표준 입력은 임시 파일로 주고, 읽기 git
+한 부름이 `GIT_TIMEOUT_SECONDS`(300초)를 넘기면 끊어 계측 실패(`FolderGroupStall` — exit 1 · 같은 명령을 한 번 다시)로 낸다.
 종료: 0 정상(판정 결과는 출력 줄) · 1 사용 · 분석 실패 · 2 `verify` red.
 """
 import argparse
@@ -31,6 +32,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tokenize
 from datetime import datetime, timezone
 from pathlib import Path
@@ -164,6 +166,10 @@ _BC_NAME: "re.Pattern[str]" = re.compile(r"[a-z_][a-z0-9_]*")    # `--bc` 한 �
 
 class FolderGroupError(Exception):
     """사용 · 분석 실패 — exit 1."""
+
+
+class FolderGroupStall(FolderGroupError):
+    """읽기 git 부름이 시간 한도를 넘겨 끊음 — 코드 탓이 아닌 계측 실패(멈춤 의심 · 같은 명령을 한 번 다시 돌린다)."""
 
 
 class Slot(NamedTuple):
@@ -1512,11 +1518,47 @@ GIT_PINS: "tuple[str, ...]" = (
     "-c", "log.showSignature=false", "-c", "core.fsmonitor=false")
 
 
-def _git(root: Path, *args: str, check: bool = True, data: "Optional[bytes]" = None) -> bytes:
-    proc = subprocess.run(["git", "-C", str(root), *GIT_PINS, *args], capture_output=True, input=data)
+GIT_TIMEOUT_SECONDS: int = 300   # 읽기 git 한 부름의 상한 — 보통 몇 초(4000 blob 읽기 0.05초 · F4-220)
+
+
+def _git(root: Path, *args: str, check: bool = True, data: "Optional[bytes]" = None, writes: bool = False) -> bytes:
+    """git 한 부름. 표준 입력(`data`)은 관이 아니라 임시 파일로 준다 — 관에 쓰다 막혀 git 출력을 못 읽고 git 은 출력 쓰기에서
+    막혀 서로 기다리는 일(macOS · CPython gh-162016)이 어느 판에서도 없다. 읽기 부름은 `GIT_TIMEOUT_SECONDS` 를 넘기면 끊고
+    `FolderGroupStall` 을 올린다 — 작업 트리 · index 를 쓰는 부름(`writes` · `git mv`)은 끊지 않는다(끊으면 반만 옮긴 트리 ·
+    `index.lock` 이 남는다)."""
+    argv: "list[str]" = ["git", "-C", str(root), *GIT_PINS, *args]
+    limit: "Optional[int]" = None if writes else GIT_TIMEOUT_SECONDS
+    env: "dict[str, str]" = {**os.environ, "GIT_OPTIONAL_LOCKS": "0"}  # 읽기가 선택 잠금(`git status` 의 index.lock)을 안 잡는다
+    try:
+        if data is None:
+            proc: "subprocess.CompletedProcess[bytes]" = subprocess.run(argv, capture_output=True, timeout=limit, env=env)
+        else:
+            try:
+                feed = tempfile.TemporaryFile()
+            except OSError as exc:
+                raise FolderGroupError(f"git {' '.join(args)} 입력 임시 파일을 만들지 못함 — {exc}") from exc
+            with feed:
+                try:
+                    feed.write(data)
+                    feed.seek(0)
+                except OSError as exc:
+                    raise FolderGroupError(f"git {' '.join(args)} 입력을 임시 파일에 쓰지 못함 — {exc}") from exc
+                proc = subprocess.run(argv, stdin=feed, capture_output=True, timeout=limit, env=env)
+    except subprocess.TimeoutExpired as exc:
+        raise FolderGroupStall(_stall_text(root, args, exc)) from None
     if check and proc.returncode != 0:
         raise FolderGroupError(f"git {' '.join(args)} 실패 — {proc.stderr.decode('utf-8', 'replace').strip()}")
     return proc.stdout
+
+
+def _stall_text(root: Path, args: "tuple[str, ...]", exc: subprocess.TimeoutExpired) -> str:
+    """시간 한도로 끊은 git 부름의 글 — 무엇이 멈췄나 · 코드 탓이 아님 · 다시 돌린다 · 다시 멈추면 누구에게 · 짐작되는 까닭 ·
+    끊기 전까지 받은 git stderr 끝(약 200자)."""
+    tail: str = (exc.stderr or b"").decode("utf-8", "replace").strip()[-200:]
+    return (f"git {' '.join(args)} 가 {exc.timeout:g}초 안에 끝나지 않아 끊었다(저장소 {root}) — 보통 몇 초 걸리는 읽기다. "
+            "코드 탓이 아니라 계측 실패다: 같은 명령을 한 번 다시 돌린다 · 다시 멈추면 고치지 말고 조정자에게 알린다"
+            "(조정자는 발주자에게). 짐작되는 까닭: 디스크 · 객체 저장소 읽기 대기 · 원격 객체 내려받기(partial clone) 대기 · "
+            "컴퓨터 과부하. git stderr 끝: " + (tail or "(없음)"))
 
 
 def git_prefix(root: Path) -> str:
@@ -2128,7 +2170,7 @@ def perform(root: Path, pairs: "List[Tuple[str, str]]", use_git: bool, drops: "I
     for old, new in pairs:
         (root / new).parent.mkdir(parents=True, exist_ok=True)
         if use_git and old in tracked:
-            _git(root, "mv", "--", old, new)
+            _git(root, "mv", "--", old, new, writes=True)
         else:
             os.replace(root / old, root / new)
     changed: "list[str]" = []
