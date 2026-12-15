@@ -1003,7 +1003,7 @@
       ]
     },
     "dddjango/agents/design-architect.md/s005/b24": {
-      "h": "2f25d434bab08f28",
+      "h": "8b28b9318c29de62",
       "n": 2,
       "works": [
         "R-1725",
@@ -2050,7 +2050,7 @@
       ]
     },
     "dddjango/agents/design-review-ddd.md/s004/b6": {
-      "h": "61d4dfa26ee1eb3a",
+      "h": "c6d0f0b3d8d0f4f9",
       "n": 1,
       "works": [
         "R-3393",
@@ -6663,7 +6663,7 @@
       ]
     },
     "dddjango/skills/architecture-ddd/references/final.md/s019/b7": {
-      "h": "aeb30dd893bfaaf6",
+      "h": "c84cfae495049a53",
       "n": 2,
       "works": [
         "R-0503",
@@ -15102,7 +15102,7 @@
     },
     {
       "path": "ontology/rules/agent-design-architect.ttl",
-      "sha256": "af8f4aed4752cc29e3362e78d20e2be00ea962e3b375f6d4deb594daedc6ddbf"
+      "sha256": "f0282bf3c50c958b2adfc6b70453d9d3c996a874303bae1ebda2c1d32238e73c"
     },
     {
       "path": "ontology/rules/agent-design-review-api.ttl",
@@ -15114,7 +15114,7 @@
     },
     {
       "path": "ontology/rules/agent-design-review-ddd.ttl",
-      "sha256": "ad9eb3b3caa4ad650b246ea5b8f4f9a7cba034db51e359528b764f594f32589c"
+      "sha256": "b3c1d1376c8bc8f41b1696527936f6d69f8eed4cc0dde9fca66e46fcf513f960"
     },
     {
       "path": "ontology/rules/agent-discipline-reviewer.ttl",
@@ -15138,7 +15138,7 @@
     },
     {
       "path": "ontology/rules/architecture-ddd-final.ttl",
-      "sha256": "711fe5b2d4b80af02426ba991b7a8a82eec86ba70ca244286d2038da0667a257"
+      "sha256": "195c62bfb042c17ac269dccc230ba6895d94c688d09b33428bb2408d995bd9c3"
     },
     {
       "path": "ontology/rules/architecture-ddd-skill.ttl",
@@ -31933,8 +31933,8 @@
         "check-db-table.py"
       ],
       "document": "dddjango/skills/architecture-ddd/references/final.md",
-      "expression": "https://numchida.com/ns/djr#R-0504@2026-08-22",
-      "label": "타 BC 애그리거트는 ID 값 참조 — 무결성은 ACL/OHS 조회와 상류 이벤트로",
+      "expression": "https://numchida.com/ns/djr#R-0504@2026-12-16",
+      "label": "타 BC 애그리거트는 ID 값 참조 — 무결성은 ACL/OHS 조회와 상류 이벤트로 · 상류의 «쓰는 동안 지우기 거절» 은 하류가 published 지시로 넣는 쓰는 곳 표시(불투명 하류 식별자)",
       "norm_kind": "Obligation",
       "order_rank": 1969,
       "overrides": [],
@@ -53420,8 +53420,8 @@
       "block_order": 25,
       "checkers": [],
       "document": "dddjango/agents/design-architect.md",
-      "expression": "https://numchida.com/ns/djr#R-1725@2026-11-14",
-      "label": "BC 가로지르는 단계마다 물음 넷의 답 명세 기재 · 화면에 보이기만 하는 다른 BC 값은 채널 없이 cross_context/ 로(판정에 드는 값만 ACL)",
+      "expression": "https://numchida.com/ns/djr#R-1725@2026-12-16",
+      "label": "BC 가로지르는 단계마다 물음 넷의 답 명세 기재 · 화면에 보이기만 하는 다른 BC 값은 채널 없이 cross_context/ 로(판정에 드는 값만 ACL) · 쓰는 곳 판정 ACL 이 반대 방향과 맞물려 #450 이면 새 ACL 없이 판정 쪽 애그리거트 «쓰는 곳 표시» 를 주인이 지시로 넣고 뺌(UoW 전 더하기 · 커밋 뒤 빼기도 지시 · 브로커 아님 · 지시마다 표시 · 대상 하나 · 같은 애그리거트 직렬 · 주인 cron 바로잡기 — 빼기는 주인 참조에 없고 오래된 표시만 · 처음 채우기 전 거절 · 모든 쓰기 길 명세 · 보이기는 주인 창구 · 판정을 cross_context 로 올리지 않음 · 다른 값 순환은 합치기 · BC 꺼내기 · G1)",
       "norm_kind": "Obligation",
       "order_rank": 422,
       "overrides": [],
@@ -53488,8 +53488,8 @@
       "block_order": 25,
       "checkers": [],
       "document": "dddjango/agents/design-architect.md",
-      "expression": "https://numchida.com/ns/djr#R-1729@2026-08-22",
-      "label": "#626 받는 쪽 cron_job 의 OHS 질의 경로 명세",
+      "expression": "https://numchida.com/ns/djr#R-1729@2026-12-16",
+      "label": "#626 받는 쪽 cron_job 의 OHS 질의 경로 명세(판정 쪽 «쓰는 곳 표시» 의 #450 경우는 주인 쪽 cron_job 이 민다)",
       "norm_kind": "Obligation",
       "order_rank": 426,
       "overrides": [],
@@ -82500,8 +82500,8 @@
         "check-context-isolation.py"
       ],
       "document": "dddjango/agents/design-review-ddd.md",
-      "expression": "https://numchida.com/ns/djr#R-3394@2026-11-14",
-      "label": "컨텍스트 간 접근의 ACL/open_host_service 한정 명세 확인(타 컨텍스트 domain_layer/driven_layer 직접 import 금지) · 여러 BC 값 화면은 cross_context/ 에서 각 BC 창구만 부르고 판정은 그 BC 창구(#664·#667)",
+      "expression": "https://numchida.com/ns/djr#R-3394@2026-12-16",
+      "label": "컨텍스트 간 접근의 ACL/open_host_service 한정 명세 확인(타 컨텍스트 domain_layer/driven_layer 직접 import 금지) · 여러 BC 값 화면은 cross_context/ 에서 각 BC 창구만 부르고 판정은 그 BC 창구(#664·#667) · #450 을 낳는 판정 ACL 을 답(쓰는 곳 표시 · 합치기 · BC 꺼내기) 가운데 하나로 풀었는가",
       "norm_kind": "Obligation",
       "order_rank": 687,
       "overrides": [],

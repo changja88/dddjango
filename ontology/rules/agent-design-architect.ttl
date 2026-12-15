@@ -1553,8 +1553,8 @@ djr:R-1724 a djr:Prohibition ;
     djr:revision 1 .
 
 djr:R-1725 a djr:Obligation ;
-    skos:prefLabel "BC 가로지르는 단계마다 물음 넷의 답 명세 기재 · 화면에 보이기만 하는 다른 BC 값은 채널 없이 cross_context/ 로(판정에 드는 값만 ACL)"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-1725@2026-11-14> .
+    skos:prefLabel "BC 가로지르는 단계마다 물음 넷의 답 명세 기재 · 화면에 보이기만 하는 다른 BC 값은 채널 없이 cross_context/ 로(판정에 드는 값만 ACL) · 쓰는 곳 판정 ACL 이 반대 방향과 맞물려 #450 이면 새 ACL 없이 판정 쪽 애그리거트 «쓰는 곳 표시» 를 주인이 지시로 넣고 뺌(UoW 전 더하기 · 커밋 뒤 빼기도 지시 · 브로커 아님 · 지시마다 표시 · 대상 하나 · 같은 애그리거트 직렬 · 주인 cron 바로잡기 — 빼기는 주인 참조에 없고 오래된 표시만 · 처음 채우기 전 거절 · 모든 쓰기 길 명세 · 보이기는 주인 창구 · 판정을 cross_context 로 올리지 않음 · 다른 값 순환은 합치기 · BC 꺼내기 · G1)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-1725@2026-12-16> .
 
 <https://numchida.com/ns/djr#R-1725@2026-08-22> a djr:Expression ;
     prov:specializationOf djr:R-1725 ;
@@ -1564,6 +1564,12 @@ djr:R-1725 a djr:Obligation ;
     prov:specializationOf djr:R-1725 ;
     prov:wasRevisionOf <https://numchida.com/ns/djr#R-1725@2026-08-22> ;
     djr:revision 2 ;
+    djr:revisionKind djr:revision-amendment .
+
+<https://numchida.com/ns/djr#R-1725@2026-12-16> a djr:Expression ;
+    prov:specializationOf djr:R-1725 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-1725@2026-11-14> ;
+    djr:revision 3 ;
     djr:revisionKind djr:revision-amendment .
 
 djr:R-1726 a djr:Obligation ;
@@ -1591,12 +1597,18 @@ djr:R-1728 a djr:Prohibition ;
     djr:revision 1 .
 
 djr:R-1729 a djr:Obligation ;
-    skos:prefLabel "#626 받는 쪽 cron_job 의 OHS 질의 경로 명세"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-1729@2026-08-22> .
+    skos:prefLabel "#626 받는 쪽 cron_job 의 OHS 질의 경로 명세(판정 쪽 «쓰는 곳 표시» 의 #450 경우는 주인 쪽 cron_job 이 민다)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-1729@2026-12-16> .
 
 <https://numchida.com/ns/djr#R-1729@2026-08-22> a djr:Expression ;
     prov:specializationOf djr:R-1729 ;
     djr:revision 1 .
+
+<https://numchida.com/ns/djr#R-1729@2026-12-16> a djr:Expression ;
+    prov:specializationOf djr:R-1729 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-1729@2026-08-22> ;
+    djr:revision 2 ;
+    djr:revisionKind djr:revision-amendment .
 
 djr:R-1730 a djr:Prohibition ;
     skos:prefLabel "#530 내구성·백프레셔·재시도 사유의 external 브로커 개설 금지"@ko ;
@@ -2753,7 +2765,7 @@ djr:R-3778 a djr:Obligation ;
     djr:kind djr:kind-norm ;
     djr:order 25 ;
     djr:statesNorm djr:R-1725, djr:R-1726, djr:R-1727, djr:R-1728, djr:R-1729, djr:R-1730 ;
-    djr:text "- **BC 가로지르는 채널 — 물음 넷(검사기 없음 · G1 설계 판정 · ⓓ)**: BC를 가로지르는 단계마다 다음 넷을 «답과 함께» 명세에 박는다 — 공통 물음은 「유실·지연을 *누가* 못 견디나」다(Q3). ① **#563** 물음 둘로 채널을 가른다: 「실패하면 내가 할 일이 있나」(예: 지시 / 아니오: 사실) · 「응답을 기다리게 해도 되나」(예: 요청 / 아니오: 워커). ② **#526** internal 브로커 통로에 「반드시 도달」을 기대는 설계는 위반이다 — 보장은 «롤백되면 발행 안 됨» 한쪽뿐(at-most-once)이며, 유실을 «보내는 쪽»이 못 견디면 그것은 애초에 사실이 아니라 지시다(#520). ③ **#626** 유실을 «받는 쪽»이 못 견디면 그 자료를 브로커 통로에 기대는 설계 자체가 위반이다 — 받는 쪽 `cron_job/`이 시각에 깨어나 주인의 `open_host_service/`에 «묻는» 경로를 명세한다(경로 실현 여부는 path 검사가 잰다). ④ **#530** 내구성·백프레셔·재시도를 이유로 external 브로커를 열지 않는다 — 셋 다 «워커»의 일이라 `cron_job/`이 이미 받는다(보존·재생은 관할 밖). 이 넷은 기계 술어가 없는 human 판정이라 네 명세가 유일한 기록이다 — 관련 후보를 검사기가 내면(#529 「듣는 쪽이 따로 배포되나」·#532) 그 답도 명세의 이 절이 근거가 된다. 다른 BC 값이 화면에 보이기만 하면(이 BC 의 판정에 들지 않으면) 채널을 만들지 않고 그 화면을 `cross_context/` 로 올린다(`discipline-houserules` `references/final.md` §6) — 채널(ACL)은 판정에 드는 값에만 만든다.\n\n"@ko .
+    djr:text "- **BC 가로지르는 채널 — 물음 넷(검사기 없음 · G1 설계 판정 · ⓓ)**: BC를 가로지르는 단계마다 다음 넷을 «답과 함께» 명세에 박는다 — 공통 물음은 「유실·지연을 *누가* 못 견디나」다(Q3). ① **#563** 물음 둘로 채널을 가른다: 「실패하면 내가 할 일이 있나」(예: 지시 / 아니오: 사실) · 「응답을 기다리게 해도 되나」(예: 요청 / 아니오: 워커). ② **#526** internal 브로커 통로에 「반드시 도달」을 기대는 설계는 위반이다 — 보장은 «롤백되면 발행 안 됨» 한쪽뿐(at-most-once)이며, 유실을 «보내는 쪽»이 못 견디면 그것은 애초에 사실이 아니라 지시다(#520). ③ **#626** 유실을 «받는 쪽»이 못 견디면 그 자료를 브로커 통로에 기대는 설계 자체가 위반이다 — 받는 쪽 `cron_job/`이 시각에 깨어나 주인의 `open_host_service/`에 «묻는» 경로를 명세한다(경로 실현 여부는 path 검사가 잰다). ④ **#530** 내구성·백프레셔·재시도를 이유로 external 브로커를 열지 않는다 — 셋 다 «워커»의 일이라 `cron_job/`이 이미 받는다(보존·재생은 관할 밖). 이 넷은 기계 술어가 없는 human 판정이라 네 명세가 유일한 기록이다 — 관련 후보를 검사기가 내면(#529 「듣는 쪽이 따로 배포되나」·#532) 그 답도 명세의 이 절이 근거가 된다. 다른 BC 값이 화면에 보이기만 하면(이 BC 의 판정에 들지 않으면) 채널을 만들지 않고 그 화면을 `cross_context/` 로 올린다(`discipline-houserules` `references/final.md` §6) — 채널(ACL)은 판정에 드는 값에만 만든다. 판정이 «이쪽을 쓰는 곳이 있는가» 에 드는데 그 값을 읽는 ACL 이 이미 있는 반대 방향 ACL 과 맞물려 #450 순환이 되면(예: «쓰는 곳이 있으면 지우기 거절» 인데 쓰는 BC 가 이미 이쪽을 부른다) 새 ACL 을 열지 않는다 — 판정하는 BC 가 자기 애그리거트에 «쓰는 곳 표시» 를 갖고, 쓰는 BC(표시의 주인)가 이미 있는 채널로 지시해 넣고 뺀다: 붙이는 쓰기는 자기 UoW 를 열기 전에 표시 더하기를 부르고(실패하면 쓰기를 멈춘다), 떼는 쓰기는 커밋 뒤 UoW 블록 바깥에서 표시 빼기를 부른다 — 빼기도 지시다(실패해도 커밋한 쓰기는 되돌리지 않고 기록을 남기며, 다시 보내기는 주인 쪽 워커와 바로잡기가 한다 · 브로커로 보내지 않는다) · 표시는 지시마다 따로 둔다(표시 id 를 주인 쪽 참조에 두고 빼기는 그 표시만) · 지시 하나는 판정 대상 애그리거트 하나만 바꾼다 · 판정과 표시 더하기는 같은 애그리거트에서 줄을 선다(판 번호 · 행 잠금 — 따로 세고 지우면 경쟁이 남는다) · 처음 채우기와 바로잡기는 주인 쪽 `cron_job/` 이 민다(이 경우 ③ 의 «받는 쪽이 묻는» 경로 대신 — 묻는 길이 순환을 닫는다) — 바로잡기의 더하기는 언제나 되고, 빼기는 주인 쪽 참조에 그 표시 id 가 없고 만든 지 주인 쪽 붙이는 쓰기의 시간 한도보다 오래된 표시만 지운다(판 번호만으로는 더한 뒤 주인 커밋 전의 표시를 못 가린다 · 주인 쪽 붙이는 쓰기는 그 한도를 넘으면 커밋 전에 멈춘다) · 출처(표시를 넣는 주인 BC — 판정 쪽 말로 된 키)마다 처음 채우기를 마치기 전(«미확인»)에는 판정이 거절한다 · 주인 쪽 모든 쓰기 길(창구 · admin — 규칙 걸린 쓰기는 자기 창구로 · 데이터 마이그레이션 · 관리 명령 · 일괄 가져오기 · bulk update · fixture)이 표시를 다루는지 명세에 적는다(과소 집계 뒤의 지우기는 되돌릴 수 없다). 판정 쪽은 주인 BC 를 import 하지 않고 표시 주인의 식별자를 불투명 값으로만 든다. «쓰는 곳 보이기» 는 값 주인의 창구 · 자기 API 몫이고(Django admin 한 화면에 두 BC 값을 함께 보이면 앞 문장대로 `cross_context/backoffice/`), 판정을 `cross_context/` 로 올리지 않는다. 쓰는 곳이 아닌 다른 값의 순환에는 이 처방을 쓰지 않는다 — 양쪽이 서로 일을 시키면 합치고, 못 합치면 그 흐름의 BC 를 꺼내며, 그 밖은 G1 트레이드오프로 올린다.\n\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/design-architect.md/s005/b25> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/design-architect.md/s005> ;
