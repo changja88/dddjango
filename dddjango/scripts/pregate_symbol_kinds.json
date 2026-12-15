@@ -8,7 +8,7 @@
     "check-choices-literal-consumption.py": "9756f1e6eb4e22ae",
     "check-common-container.py": "41af8d3bc56779d9",
     "check-composition-root.py": "217ef6f528b3fc9a",
-    "check-context-isolation.py": "938dd5a0f724764b",
+    "check-context-isolation.py": "cf02d4bbb7769d95",
     "check-db-table.py": "380b2a193fbdeaed",
     "check-domain-model.py": "bbd52bb9c02234fd",
     "check-error-centralization.py": "5a9a9d140c6763dc",
@@ -17,18 +17,18 @@
     "check-layer-skeleton.py": "b4d6b252f6a9fb77",
     "check-mechanism-ownership.py": "efa9ca318c91b9f0",
     "check-missable-entrance.py": "75f9d883745d9acd",
-    "check-naming.py": "693102c47eadf4d9",
+    "check-naming.py": "d9d199a430aa7875",
     "check-ninja-boundary-middleware.py": "4e940fee01b0585a",
     "check-openapi-error-declaration.py": "10cb4fc47666b20d",
-    "check-port-adapter-pairing.py": "08e2bed1d9ce0d0f",
+    "check-port-adapter-pairing.py": "c06288147106a940",
     "check-public-surface-annotation.py": "58d1a5525edf2fdf",
     "check-response-schema-bypass.py": "eaf3c9326f5ca84a",
     "check-synthetic-infra-exc.py": "549ae1615994ba62",
-    "check-test-config.py": "b567e7c4233e3c88",
+    "check-test-config.py": "7d8566abdfe7a2cd",
     "check-transaction-boundary.py": "61624c3444a0343f",
     "check-transient-overmapping.py": "8a5123deb4fbe493",
     "check-usecase-dto-placement.py": "4b926dc4776a7c80",
-    "checker_target.py": "66e6e78dbff059ba"
+    "checker_target.py": "307881b57b6490c0"
   },
   "kinds": [
     {

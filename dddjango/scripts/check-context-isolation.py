@@ -36,7 +36,8 @@ Kernel 없음)·#83(BC 삭제 내성)은 아래 각론 진단이 집행한다.
          #364 포트 파일명에 공급자 BC 금지 · #450 상호 ACL 금지 · #473 기저 예외를 잡는다
          (상대 창구 코드가 돌 수 있는 try 만 — 모르면 돈다고 본다 · 2026-10-26 · 받은 글 `model_validate_json`
          검증은 받는 쪽이 선언만 있는 wire · 값 자료만 받는 모델 짓기 함수 · 같은 BC 가 import 하지 않는 사설
-         함수의 `type[T]` 일 때만 안 돈다고 본다 — `_WindowTry` · 2026-11-14 F4-167)
+         함수의 `type[T]` 일 때만 안 돈다고 본다 — `_WindowTry` · 2026-11-14 F4-167 · 값 자료에 같은 BC
+         포트 자료 · 자료 별칭 안에 pydantic `FieldInfo` — 2026-12-15 F4-221)
          (#151·#364 의 «타 BC 이름» = 같은 `application/` 컨테이너의 BC — 자매 플러그인
          `web/application/<단위>` 같은 다른 컨테이너의 폴더 이름은 세지 않는다)
   기타   #14 `with unit_of_work:` 안에서 크로스-BC 포트 호출 금지 · #110 auto_import=False
@@ -79,6 +80,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import Callable
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1126,6 +1128,9 @@ _FIELD_TYPE: str = "type"
 _FIELD_SPEC: str = "spec"
 _FIELD_DICT: str = "dict"
 _PYDANTIC_MODEL_BASES: frozenset[str] = frozenset({"BaseModel", "RootModel"})
+# 자료 별칭 값 안(`_data_annotation(alias=True)`)에서만 받는 pydantic 이름 — 모델 바탕과 칸 정의 값의 타입 `FieldInfo`
+# (2026-12-15 F4-221 · 칸 값 `Field(…)` 는 `_default_ok` 가 보고, 그 별칭을 단 매개변수는 `_carries_class` 가 «값 자료» 에서 뺀다).
+_PYDANTIC_ALIAS_DATA: frozenset[str] = _PYDANTIC_MODEL_BASES | {"FieldInfo"}
 _WIRE_ENUM_BASES: frozenset[str] = frozenset({"Enum", "StrEnum", "IntEnum"})
 _NOT_DATA_SUFFIXES: tuple[str, ...] = ("Port", "Repository", "Protocol", "Command", "Query", "UnitOfWork", "Service",
                                        "Adapter", "Gateway", "Client")
@@ -1336,46 +1341,187 @@ def _partner_altered(partner: Path) -> bool:
 _DOMAIN_DATA: dict[tuple[Path, str], bool] = {}  # (도메인 모듈 파일, 이름) → 자료 클래스(_check_acl 이 부를 때마다 비운다)
 
 
-def _domain_data_class(path: Path, module: str, name: str) -> bool:
-    """`domain_layer` 에서 온 이름이 자료 클래스인가 — 그 모듈 파일의 최상위 클래스이고, 같은 모듈 바탕을 끝까지 따라가
-    metaclass 가 없고 다른 모듈 바탕은 enum 바탕(`Enum` · `StrEnum` · `IntEnum` · `Flag` · `IntFlag`)과 `str` · `int` ·
-    `object` 뿐일 때만. ABC · Protocol · Generic · 그 밖의 다른 모듈 바탕은 직접이든 간접이든 자료가 아니다(못 찾아도 아니다)."""
+def _module_source(path: Path, module: str) -> Path | None:
+    """`path` 가 든 저장소(`application/` 의 부모)에서 점 이름 모듈의 파일 — `<모듈>.py`, 없으면 `<모듈>/__init__.py`.
+    `path` 가 `application/` 아래가 아니면 None."""
     parts: tuple[str, ...] = path.resolve().parts
     if "application" not in parts:
-        return False
+        return None
     i: int = len(parts) - 1 - parts[::-1].index("application")
     base: Path = Path(*parts[:i]).joinpath(*module.split("."))
-    module_file: Path = base.with_suffix(".py") if base.with_suffix(".py").is_file() else base / "__init__.py"
+    return base.with_suffix(".py") if base.with_suffix(".py").is_file() else base / "__init__.py"
+
+
+def _plain_class(mod: ast.Module, name: str, member_ok: Callable[[ast.ClassDef], bool] | None = None) -> bool:
+    """모듈 최상위 클래스 `name` 이 자료 꼴인가 — 같은 모듈 바탕을 끝까지 따라가 metaclass 가 없고 다른 모듈 바탕은 enum 바탕
+    (`Enum` · `StrEnum` · `IntEnum` · `Flag` · `IntFlag`)과 `str` · `int` · `object` 뿐일 때만. ABC · Protocol · Generic · 그 밖의
+    다른 모듈 바탕은 직접이든 간접이든 자료가 아니다(못 찾아도 아니다). `member_ok` 를 주면 지나는 클래스마다 그것도 참이어야 한다."""
+    classes: dict[str, ast.ClassDef] = {st.name: st for st in mod.body if isinstance(st, ast.ClassDef)}
+    enum_bases: set[str] = {a.asname or a.name for st in mod.body if isinstance(st, ast.ImportFrom)
+                            and st.level == 0 and st.module == "enum" for a in st.names
+                            if a.name in ("Enum", "StrEnum", "IntEnum", "Flag", "IntFlag")}
+
+    def plain(cname: str, seen: set[str]) -> bool:
+        if cname in seen or cname not in classes:
+            return False
+        seen.add(cname)
+        cls: ast.ClassDef = classes[cname]
+        if any(k.arg == "metaclass" for k in cls.keywords):
+            return False
+        if member_ok is not None and not member_ok(cls):
+            return False
+        for b in cls.bases:
+            if isinstance(b, ast.Name) and b.id in classes:
+                if not plain(b.id, seen):
+                    return False
+            elif not (isinstance(b, ast.Name) and (b.id in enum_bases or b.id in ("str", "int", "object"))):
+                return False  # ABC · Protocol · Generic · 다른 모듈 바탕(보수)
+        return True
+
+    return plain(name, set())
+
+
+def _domain_data_class(path: Path, module: str, name: str) -> bool:
+    """`domain_layer` 에서 온 이름이 자료 클래스인가 — 그 모듈 파일의 최상위 클래스이고 구조 검사(`_plain_class`)를 지날 때만."""
+    module_file: Path | None = _module_source(path, module)
+    if module_file is None:
+        return False
     key: tuple[Path, str] = (module_file, name)
     if key not in _DOMAIN_DATA:
         ok: bool = False
         try:
-            mod: ast.Module = ast.parse(module_file.read_text(encoding="utf-8"))
-            classes: dict[str, ast.ClassDef] = {st.name: st for st in mod.body if isinstance(st, ast.ClassDef)}
-            enum_bases: set[str] = {a.asname or a.name for st in mod.body if isinstance(st, ast.ImportFrom)
-                                    and st.level == 0 and st.module == "enum" for a in st.names
-                                    if a.name in ("Enum", "StrEnum", "IntEnum", "Flag", "IntFlag")}
-
-            def plain(cname: str, seen: set[str]) -> bool:
-                if cname in seen or cname not in classes:
-                    return False
-                seen.add(cname)
-                cls: ast.ClassDef = classes[cname]
-                if any(k.arg == "metaclass" for k in cls.keywords):
-                    return False
-                for b in cls.bases:
-                    if isinstance(b, ast.Name) and b.id in classes:
-                        if not plain(b.id, seen):
-                            return False
-                    elif not (isinstance(b, ast.Name) and (b.id in enum_bases or b.id in ("str", "int", "object"))):
-                        return False  # ABC · Protocol · Generic · 다른 모듈 바탕(보수)
-                return True
-
-            ok = plain(name, set())
+            ok = _plain_class(ast.parse(module_file.read_text(encoding="utf-8")), name)
         except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
             ok = False
         _DOMAIN_DATA[key] = ok
     return _DOMAIN_DATA[key]
+
+
+# ── 같은 BC 포트 자료(2026-12-15 F4-221) — `application_layer/port/<…>` 의 `_in` · `_out` 자료를 «값 자료» 로 받는 판정 ─────────
+_PORT_DATA: dict[tuple[Path, str], bool] = {}  # (포트 모듈 파일, 이름) → 포트 자료 클래스(_check_acl 이 부를 때마다 비운다)
+# 칸을 실행 때 읽어 코드를 돌리는 메서드 자리 — 포트 자료에는 없어야 한다(그 밖 dunder · `__post_init__` 는 받는다).
+_PORT_DATA_LOOKUP_DUNDERS: frozenset[str] = frozenset({"__getattr__", "__getattribute__"})
+_PORT_DATA_PROPERTIES: frozenset[str] = frozenset({"property", "cached_property"})
+
+
+def _bc_name(path: Path) -> str | None:
+    """`…/application/<bc>/…` 파일의 BC 이름."""
+    parts: tuple[str, ...] = path.resolve().parts
+    if "application" not in parts:
+        return None
+    i: int = len(parts) - 1 - parts[::-1].index("application")
+    return parts[i + 1] if i + 1 < len(parts) else None
+
+
+def _port_module(module: str, bc: str | None) -> bool:
+    """점 이름이 BC `bc` 의 `application_layer/port/<…>` 모듈인가(같은 BC 만 — 유스케이스 · 명령 · 결과 자리는 아니다)."""
+    parts: list[str] = module.split(".")
+    return bc is not None and len(parts) >= 5 and parts[:4] == ["application", bc, "application_layer", "port"]
+
+
+class _PortModuleNames:
+    """포트 모듈 하나의 이름 재료 — 최상위 클래스 · 최상위에서 묶인 이름 · `from X import n` 이 들인 이름 → (X, n)."""
+
+    def __init__(self, mod: ast.Module, module: str) -> None:
+        parts: list[str] = module.split(".")
+        self.module: str = module
+        self.bc: str | None = parts[1] if len(parts) > 1 else None
+        self.classes: set[str] = {st.name for st in mod.body if isinstance(st, ast.ClassDef)}
+        self.bound: set[str] = set()
+        self.origins: dict[str, tuple[str, str]] = {}
+        for st in checker_target.module_level(mod.body):
+            if isinstance(st, ast.ImportFrom):
+                for a in st.names:
+                    self.bound.add(a.asname or a.name)
+                    if st.level == 0 and st.module:
+                        self.origins[a.asname or a.name] = (st.module, a.name)
+            elif isinstance(st, ast.Import):
+                self.bound.update(a.asname or a.name.split(".")[0] for a in st.names)
+            elif isinstance(st, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                self.bound.add(st.name)
+            elif isinstance(st, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                for t in st.targets if isinstance(st, ast.Assign) else [st.target]:
+                    self.bound.update(n.id for n in ast.walk(t) if isinstance(n, ast.Name))
+
+    def typing_name(self, name: str) -> str | None:
+        """`typing`(`typing_extensions`)에서 들인 이름이면 원 이름."""
+        origin: tuple[str, str] | None = self.origins.get(name)
+        return origin[1] if origin is not None and origin[0] in ("typing", "typing_extensions") else None
+
+
+def _port_data_class(path: Path, module: str, name: str, busy: set[tuple[Path, str]] | None = None) -> bool:
+    """같은 BC `application_layer/port/<…>` 모듈에서 온 이름이 포트 자료 클래스인가 — 도메인 자료의 구조 검사(`_plain_class`)와
+    `_NOT_DATA_SUFFIXES` 에 더해, 지나는 클래스(같은 모듈 바탕 포함)마다 메서드 0 이고 칸 주석이 모두 자료 꼴일 때만
+    (`_port_members_ok` — 포트는 새로 믿는 자리라 부를 수 있는 칸 · 메서드 · property 로 가는 런타임 길을 닫는다). 칸 주석 속
+    같은 모듈 클래스 · 같은 BC 포트 자료는 이 판정을 되풀이로 통과할 때만 받고, 돌아오는 고리는 거짓이다(`busy` = 재는 중)."""
+    module_file: Path | None = _module_source(path, module)
+    if module_file is None or name.endswith(_NOT_DATA_SUFFIXES):
+        return False
+    key: tuple[Path, str] = (module_file, name)
+    if key in _PORT_DATA:
+        return _PORT_DATA[key]
+    busy = set() if busy is None else busy
+    if key in busy:
+        return False
+    busy.add(key)
+    ok: bool = False
+    try:
+        mod: ast.Module = ast.parse(module_file.read_text(encoding="utf-8"))
+        names: _PortModuleNames = _PortModuleNames(mod, module)
+        ok = _plain_class(mod, name, lambda cls: _port_members_ok(cls, names, path, busy))
+    except (OSError, SyntaxError, UnicodeDecodeError, ValueError, RecursionError):
+        ok = False
+    busy.discard(key)
+    _PORT_DATA[key] = ok
+    return ok
+
+
+def _port_members_ok(cls: ast.ClassDef, names: _PortModuleNames, path: Path, busy: set[tuple[Path, str]]) -> bool:
+    """포트 자료 클래스 몸통 — dunder 밖 함수 정의 · `@property` · `__getattr__` · `__getattribute__` 가 없고 칸 주석이 모두
+    자료 꼴(`_port_field_ok`)인가. 몸통의 맨 대입(enum 멤버 등)은 묻지 않는다."""
+    for st in cls.body:
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            dunder: bool = len(st.name) > 4 and st.name.startswith("__") and st.name.endswith("__")
+            decorators: set[str] = set()
+            for d in st.decorator_list:
+                target: ast.expr = d.func if isinstance(d, ast.Call) else d
+                decorators.add(target.id if isinstance(target, ast.Name)
+                               else target.attr if isinstance(target, ast.Attribute) else "")
+            if not dunder or st.name in _PORT_DATA_LOOKUP_DUNDERS or decorators & _PORT_DATA_PROPERTIES:
+                return False
+        elif isinstance(st, ast.AnnAssign) and not _port_field_ok(st.annotation, names, path, busy):
+            return False
+    return True
+
+
+def _port_field_ok(ann: ast.expr, names: _PortModuleNames, path: Path, busy: set[tuple[Path, str]]) -> bool:
+    """포트 자료 칸 주석이 자료 꼴인가 — `None` · `...` 글자, 다시 묶이지 않은 내장 값 · 그릇(`type` 뺌), 표준 값 이름
+    (`_STD_DATA`), `typing` 의 꾸밈(`_DATA_TYPING`), `|`, 내장 그릇 첨자, 같은 모듈의 클래스 · 같은 BC 포트 자료(되풀이 판정),
+    domain_layer 값 객체 칸(`checker_target.value_object_module` · R-0589)에서 들인 이름만으로 된 꼴. `Callable` · `object` ·
+    `Any` · `type[…]` · 글자 주석 · 속성 · 그 밖 이름은 자료가 아니다."""
+    if isinstance(ann, ast.Constant):
+        return ann.value is None or ann.value is Ellipsis
+    if isinstance(ann, ast.Name):
+        if ann.id in names.classes:
+            return _port_data_class(path, names.module, ann.id, busy)
+        origin: tuple[str, str] | None = names.origins.get(ann.id)
+        if origin is None:
+            return ann.id in _DATA_BUILTINS and ann.id != "type" and ann.id not in names.bound
+        module, original = origin
+        return (original in _STD_DATA.get(module, frozenset()) or checker_target.value_object_module(module)
+                or (_port_module(module, names.bc) and _port_data_class(path, module, original, busy)))
+    if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
+        return _port_field_ok(ann.left, names, path, busy) and _port_field_ok(ann.right, names, path, busy)
+    if isinstance(ann, ast.Tuple):
+        return all(_port_field_ok(e, names, path, busy) for e in ann.elts)
+    if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name):
+        head: str = ann.value.id
+        typing_name: str | None = names.typing_name(head)
+        if typing_name == "Literal":
+            return True
+        if typing_name in _DATA_TYPING or (head in _BUILTIN_CONTAINERS and head not in names.bound):
+            return _port_field_ok(ann.slice, names, path, busy)
+    return False
 
 
 def _partner_root(path: Path) -> Path | None:
@@ -1670,8 +1816,11 @@ class _WindowTry:
         wire · 표준 그릇뿐(`Annotated` · 부르기 · 람다 · 속성 · 글자 주석 0 — 같은 파일 enum 은 칸 타입이 아니다). 상대 wire
         모듈은 최상위가 import · 클래스 · 글자 · 부르기 없는 대입뿐이고, import 는 표준 몇 · pydantic · 계약 · 같은 조건을 지나는
         짝 폴더 모듈뿐이다.
-      B 같은 파일 모델 짓기 함수의 부르기 `F(인자…)` — 인자는 글자이거나 둘러싼 함수의 «값 자료» 매개변수(자료 타입 주석 ·
-        기본값 0 · 다시 안 묶음 · 주석에 `type` · pydantic 이름이 별칭 안까지 없음)뿐. F 는 `_model_factory` 꼴이고, `create_model`
+      B 같은 파일 모델 짓기 함수의 부르기 `F(인자…)` — 인자는 글자이거나 둘러싼 함수의 «값 자료» 매개변수(자료 타입 주석 —
+        도메인 자료 클래스 · 같은 BC `application_layer/port/` 의 포트 자료(`_port_data_class` — 메서드 0 · 칸 주석이 모두 자료 꼴 ·
+        2026-12-15 F4-221) 포함 · 기본값 0 · 다시 안 묶음 · 주석에 `type` · pydantic 이름이 별칭 안까지 없음)뿐. 자료 별칭 값 안에는
+        pydantic 모델 바탕과 `FieldInfo` 도 올 수 있다(`(<칸 타입>, EllipsisType | FieldInfo)` 칸 정의 별칭 — 그 별칭을 단
+        매개변수는 «값 자료» 가 아니다). F 는 `_model_factory` 꼴이고, `create_model`
         의 칸 정의(칸 키워드 값 · `**` · 예약 칸)는 짓기 함수 몸통에 글자로 적은 타입 식과 파일 안에서 고쳐지지 않는 모듈 상수 표의
         첨자 꺼냄으로만 짓는다(`_factory_fields_ok` · `_plain_reads` · `_unaltered` — `__config__` 상수도 그 자리 말고는 첨자 ·
         `in` 으로만 읽고 고쳐지지 않아야 한다). 짓기 함수 매개변수는
@@ -1795,6 +1944,7 @@ class _WindowTry:
                     if n.level == 0 and _window_import(n.module or "", a.name):
                         window.add(name)
         wire_modules: _PartnerWires = _PartnerWires(partner)
+        own_bc: str | None = _bc_name(path)
         for stmt in mod.body:
             if isinstance(stmt, ast.ImportFrom) and stmt.level == 0 and stmt.module:
                 for a in stmt.names:
@@ -1816,6 +1966,9 @@ class _WindowTry:
                     if (parts[0] == "application" and "domain_layer" in parts and not stmt.module.endswith("_repository")
                             and not not_data and _domain_data_class(path, stmt.module, a.name)):
                         self.data_names.add(name)
+                    elif (not not_data and _port_module(stmt.module, own_bc)
+                          and _port_data_class(path, stmt.module, a.name)):
+                        self.data_names.add(name)  # 같은 BC 포트 자료(F4-221)
             elif isinstance(stmt, ast.ImportFrom) and stmt.level > 0:
                 module_file, subs = wire_modules.resolve(path, stmt)
                 for a in stmt.names:
@@ -1931,10 +2084,11 @@ class _WindowTry:
         return False
 
     def _data_annotation(self, ann: ast.AST | None, alias: bool = False) -> bool:
-        """«자료 타입» 주석인가 — 내장 값 · 그릇 · Literal · Optional · Union · Final · Annotated · ClassVar · 같은 BC 도메인
-        자료 클래스 · 계약 · 표준 값 이름 · wire · 자료 별칭뿐. 문자열 · Any · object · Callable · Iterator · Generator ·
-        Protocol · Sequence · Mapping 은 목록 밖이라 자료가 아니다. `alias`(별칭 값 안)에서는 `type[…]` · pydantic 모델도
-        받는다 — 그런 별칭은 «값 자료» 가 아니다(`_carries_class`)."""
+        """«자료 타입» 주석인가 — 내장 값 · 그릇 · Literal · Optional · Union · Final · Annotated · ClassVar · 도메인 자료
+        클래스(BC 를 묻지 않는다) · 같은 BC 포트 자료 클래스(F4-221) · 계약 · 표준 값 이름 · wire · 자료 별칭뿐. 문자열 · Any ·
+        object · Callable · Iterator · Generator · Protocol · Sequence · Mapping 은 목록 밖이라 자료가 아니다. `alias`(별칭 값
+        안)에서는 `type[…]` · pydantic 모델 · `FieldInfo`(`_PYDANTIC_ALIAS_DATA` — F4-221)도 받는다 — 그런 별칭은 «값 자료» 가
+        아니다(`_carries_class`)."""
         if ann is None or (isinstance(ann, ast.Constant) and isinstance(ann.value, str)):
             return False
         if isinstance(ann, ast.Constant):
@@ -1944,7 +2098,7 @@ class _WindowTry:
                 return ann.id != "type" or alias
             if ann.id in self.wires:
                 return True
-            return alias and self.pydantic.get(ann.id) in _PYDANTIC_MODEL_BASES
+            return alias and self.pydantic.get(ann.id) in _PYDANTIC_ALIAS_DATA
         if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
             return self._data_annotation(ann.left, alias) and self._data_annotation(ann.right, alias)
         if isinstance(ann, ast.Tuple):
@@ -2451,7 +2605,7 @@ class _WindowTry:
 
 
 def _check_acl(acl: Path, bc: Path, bc_rel: Path, out: Findings) -> set[str]:
-    for cache in (_PARTNER_ALTERED, _DOMAIN_DATA):
+    for cache in (_PARTNER_ALTERED, _DOMAIN_DATA, _PORT_DATA):
         cache.clear()  # 받은 글 검증 판정 재료는 부를 때의 디스크로만 잰다
     bc_imports: _BcImports = _BcImports(bc)  # 꼴 C 가 처음 물을 때 이 BC 프로덕션 파일을 한 번 읽는다
     rel0 = bc_rel / acl.relative_to(bc)

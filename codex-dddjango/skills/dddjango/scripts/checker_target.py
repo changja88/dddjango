@@ -34,6 +34,9 @@ check-port-adapter-pairing)는 자기 `django_<bc>/` 모듈을 거쳐 금지 자
 끝 커밋을 읽고(`gate_git_root` · `gate_base` · `committed_snapshot` · `gate_tip`), 앵커 대비 변경(`anchor_changes`)과 앱 폴더를
 «건드림» 으로 만든 파일(`app_domain_additions` · `app_touched`)을 한 정의로 낸다. check-app-container · idempotency-scope-creep 의
 판정과 게이트의 승인 머지 출처 판정이 같이 쓴다.
+
+domain_layer 값 객체 칸 경로 판정(`value_object_module` · R-0589 — 2.46.1)도 여기 산다 — 포트 자료 #228 · 포트 실패 #64
+(check-port-adapter-pairing)와 받은 글 검증 #473 의 포트 자료 칸(check-context-isolation)이 같이 쓴다.
 """
 from __future__ import annotations
 
@@ -1204,6 +1207,26 @@ def reexport_uses(mod: ast.Module, bc: Path, file_parts: "tuple[str, ...]",
                 cur = cur + (attr,)
             break
     return sorted(set(out))
+
+
+# ── domain_layer 값 객체 칸(R-0589) — 포트 자료 #228 · 포트 실패 #64(check-port-adapter-pairing) · 받은 글 검증 #473 의 포트
+# 자료 칸(check-context-isolation)이 같이 쓴다(2.46.1 F4-221 · F4-225) ─────────────────────────────────────────────────
+
+# domain_layer 바로 아래에서 애그리거트 자리가 아닌 고정 폴더(표준 트리 72 · 74행).
+_DOMAIN_FIXED_DIRS: "frozenset[str]" = frozenset({"shared_value_object", "domain_service"})
+
+
+def value_object_module(dotted: str) -> bool:
+    """점 이름이 domain_layer 의 값 객체 칸 모듈인가: `…domain_layer.<aggregate>.value_object.<모듈…>` ·
+    `…domain_layer.shared_value_object.<모듈…>`. 칸 꾸러미째(`…value_object` — `__init__` 이 다시 내보낸 이름 포함) ·
+    domain_layer 꾸러미째 · 칸 밖 마디(애그리거트 뿌리 · entity · event · exception · 저장소 · domain_service)는 아니다."""
+    parts: "list[str]" = dotted.split(".")
+    if "domain_layer" not in parts:
+        return False
+    rest: "list[str]" = parts[parts.index("domain_layer") + 1:]
+    if rest[:1] == ["shared_value_object"]:
+        return len(rest) >= 2
+    return len(rest) >= 3 and rest[0] not in _DOMAIN_FIXED_DIRS and rest[1] == "value_object"
 
 
 JOINT_LIST_MEANING: str = ("애그리거트 여럿을 한 트랜잭션에서 바꾸도록 허용한 코드 자리(`# joint-commit:` 주석) — 플러그인 밖에서 "

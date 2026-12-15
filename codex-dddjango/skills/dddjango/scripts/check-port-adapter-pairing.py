@@ -5,7 +5,8 @@
   port/  #457 선언은 application_layer/port/ 아래뿐 · #212 선언만(구현 0줄) · #215 능력
          하나=폴더 하나(직계 파일 금지) · #216 안은 계약·자료·실패 셋 · #218 파일명=폴더명 ·
          #219 추상 인터페이스 하나 · #220 <Capability>Port · #225 exception.py 필수 ·
-         #64 포트 예외는 도메인 예외 비상속 · #214 애그리거트 리포지토리 선언은 여기 금지 ·
+         #64 포트 예외는 도메인 예외 비상속(domain_layer 에서 들인 이름은 주석 자리에서만 쓰고 import 는
+         값 객체 칸만 — #228 과 같은 import 판정 · 2026-12-15 F4-225) · #214 애그리거트 리포지토리 선언은 여기 금지 ·
          #227[ast+] 자료는 원시값으로 안 될 때만(후보) · #228 <data>_in/_out 에 유스케이스 DTO
          금지 · domain_layer 에서는 값 객체 칸(`<aggregate>.value_object.<모듈…>` · `shared_value_object.<모듈…>`)의
          것만(R-0589 — 애그리거트 · 엔티티 · 이벤트 · 저장소 · 예외 · 도메인 서비스 · 칸 꾸러미째 · 꾸러미 다시 내보내기 ✗ ·
@@ -271,10 +272,7 @@ def _check_capability_folder(root: Path, bc: Path, cap: Path, bc_vocab_set: set,
         if py.stem.endswith("_port"):
             _check_port_contract(root, cap, py, mod, f, cand)
         if py.stem == "exception":
-            for node in ast.walk(mod):
-                if isinstance(node, ast.ImportFrom) and "domain_layer" in (node.module or ""):
-                    f.add("#64", _rel(root, py, node.lineno),
-                          "포트 예외가 도메인을 import 한다 — 도메인 예외를 상속하지 않는다")
+            _check_port_failure(root, py, mod, f)
         if py.stem.endswith(("_out", "_in")):
             _check_port_data(root, py, mod, f, cand)
 
@@ -463,12 +461,8 @@ def _imported_names(mod: ast.Module, chain: "tuple[str, ...]", origins: "set[str
     return names
 
 
-# #228 — domain_layer 바로 아래에서 애그리거트 자리가 아닌 고정 폴더(표준 트리 72 · 74행).
-DOMAIN_FIXED_DIRS: "frozenset[str]" = frozenset({"shared_value_object", "domain_service"})
-
-
 def _import_targets(root: Path, py: Path, node: "ast.Import | ast.ImportFrom") -> "list[str]":
-    """#228 — import 한 문장이 들여오는 모듈의 점 이름들. `import a.b` 는 `a.b` · `from X import n` 은 `n` 이 X 아래
+    """#228 · #64 — import 한 문장이 들여오는 모듈의 점 이름들. `import a.b` 는 `a.b` · `from X import n` 은 `n` 이 X 아래
     모듈 · 꾸러미(`n.py` 파일 · `n/` 폴더 — 대소문자를 가리지 않는 파일 시스템에서도 글자 그대로)면 `X.n`, 아니면 `X`.
     상대 import 는 그 파일의 꾸러미 자리에서 뿌리 기준 점 이름으로 푼다(뿌리를 벗어나면 적힌 모듈 이름 그대로)."""
     if isinstance(node, ast.Import):
@@ -487,23 +481,78 @@ def _import_targets(root: Path, py: Path, node: "ast.Import | ast.ImportFrom") -
     return targets
 
 
-def _value_object_module(dotted: str) -> bool:
-    """#228 — 점 이름이 domain_layer 의 값 객체 칸 모듈인가: `…domain_layer.<aggregate>.value_object.<모듈…>` ·
-    `…domain_layer.shared_value_object.<모듈…>`. 칸 꾸러미째(`…value_object` — `__init__` 이 다시 내보낸 이름 포함) ·
-    domain_layer 꾸러미째 · 칸 밖 마디(애그리거트 뿌리 · entity · event · exception · 저장소 · domain_service)는 아니다."""
-    parts: "list[str]" = dotted.split(".")
-    if "domain_layer" not in parts:
-        return False
-    rest: "list[str]" = parts[parts.index("domain_layer") + 1:]
-    if rest[:1] == ["shared_value_object"]:
-        return len(rest) >= 2
-    return len(rest) >= 3 and rest[0] not in DOMAIN_FIXED_DIRS and rest[1] == "value_object"
+# #64 의 두 갈래 진단 글(`_check_port_failure`).
+_PORT_FAILURE_USE: str = ("포트 실패가 domain_layer 에서 들인 이름을 칸 주석 밖에서 쓴다 — 도메인 것을 상속하지 않고 칸 타입으로만 "
+                          "싣는다")
+_PORT_FAILURE_IMPORT: str = ("포트 실패가 domain_layer 의 값 객체 칸 밖을 import 한다 — 칸 타입은 포트 자료처럼 `value_object/` · "
+                             "`shared_value_object/` 의 것만 싣는다")
+
+
+def _annotation_nodes(mod: ast.Module) -> "set[int]":
+    """주석 자리 마디(id) — 모든 변수 주석(클래스 칸 · 함수 지역 · 모듈 변수 · `self.x: T = …`) · 매개변수 · 반환 주석(하우스룰
+    «모든 이름은 첫 대입에 타입» 이 거는 자리 모두)과 그 안 마디."""
+    out: "set[int]" = set()
+    for n in ast.walk(mod):
+        anns: "list[ast.expr | None]" = []
+        if isinstance(n, ast.AnnAssign):
+            anns.append(n.annotation)
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            a: ast.arguments = n.args
+            anns += [x.annotation for x in [*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg] if x is not None]
+            anns.append(n.returns)
+        for ann in anns:
+            if ann is not None:
+                out |= {id(x) for x in ast.walk(ann)}
+    return out
+
+
+def _check_port_failure(root: Path, py: Path, mod: ast.Module, f: Findings) -> None:
+    """#64 — 포트 실패(`exception.py`)는 도메인 것을 상속하지 않고, domain_layer 의 값 객체 칸 것은 칸 타입으로만 싣는다
+    (2026-12-15 F4-225 · 포트 자료 #228 · R-0589 와 같은 import 판정). 두 갈래로 낸다(한 잘못에 두 줄 — 자리 · 까닭이 다르다):
+      ① domain_layer 어디서든(칸 무관) 들인 이름 — 이름 · `import … as m` 의 m · 그 속성 사슬 `m.X` · 전체 경로 속성 · 상대 import
+         (`_import_targets` 로 푼 경로에 뒤 마디를 잇는다) — 을 주석 자리(`_annotation_nodes`) 밖에서 쓰면 그 줄. 상속(바탕) ·
+         모듈 수준 별칭(`_Base = X`) · `type(…)` · 바탕 펼치기 · 호출을 한 번에 닫는다. 이름을 따라갈 수 없는 별 import 도 여기다.
+      ② 그 밖 import 가 domain_layer 의 값 객체 칸 밖(애그리거트 뿌리 · entity · event · exception · 저장소 · 도메인 서비스 ·
+         칸 꾸러미째)이면 그 import 줄.
+    주석은 바탕 · 호출이 아니라 상속 길을 열지 않는다 — 글자 주석 · `from __future__ import annotations` · `TYPE_CHECKING` 아래
+    import · `ClassVar[…]` 도 통과다. 받아들인 한계: domain_layer 밖 모듈이 다시 내보낸 도메인 것(두 홉)은 못 본다."""
+    origins: "dict[str, set[str]]" = {}  # 묶인 이름 → 들인 점 이름(`import a.b` 의 `a` 는 `a` — 속성 사슬이 뒤를 잇는다)
+    found: "set[tuple[int, int, str]]" = set()
+    for node in ast.walk(mod):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        targets: "list[str]" = _import_targets(root, py, node)
+        if any("domain_layer" in target and not checker_target.value_object_module(target) for target in targets):
+            found.add((node.lineno, 0, _PORT_FAILURE_IMPORT))
+        for alias, target in zip(node.names, targets):
+            if isinstance(node, ast.Import):
+                top: str = alias.name.split(".")[0]
+                origins.setdefault(alias.asname or top, set()).add(alias.name if alias.asname else top)
+            elif alias.name == "*":
+                if "domain_layer" in target:
+                    found.add((node.lineno, 1, _PORT_FAILURE_USE))
+            else:
+                origins.setdefault(alias.asname or alias.name, set()).add(target)
+    in_annotation: "set[int]" = _annotation_nodes(mod)
+    parents: "dict[int, ast.AST]" = {id(c): n for n in ast.walk(mod) for c in ast.iter_child_nodes(n)}
+    for n in ast.walk(mod):
+        if not (isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in origins) or id(n) in in_annotation:
+            continue
+        tail: "list[str]" = []
+        cur: ast.AST = n
+        while isinstance(parents.get(id(cur)), ast.Attribute) and parents[id(cur)].value is cur:
+            cur = parents[id(cur)]
+            tail.append(cur.attr)
+        if any("domain_layer" in ".".join([origin, *tail]) for origin in origins[n.id]):
+            found.add((n.lineno, 1, _PORT_FAILURE_USE))
+    for line, _kind, msg in sorted(found):
+        f.add("#64", _rel(root, py, line), msg)
 
 
 def _check_port_data(root: Path, py: Path, mod: ast.Module, f: Findings, cand: Candidates) -> None:
     for node in ast.walk(mod):
         if isinstance(node, (ast.Import, ast.ImportFrom)) and any(
-                "domain_layer" in target and not _value_object_module(target)
+                "domain_layer" in target and not checker_target.value_object_module(target)
                 for target in _import_targets(root, py, node)):
             f.add("#228", _rel(root, py, node.lineno),
                   "<data> 파일이 domain_layer 의 값 객체 칸 밖(애그리거트 · 엔티티 · 이벤트 · 저장소 · 예외 · 도메인 "

@@ -39,7 +39,9 @@
   #388 `test/unit/` 은 `factories/` 를 import 하지 않는다(가짜 구현은 `fake/`).
   #389 `test/integration/` 은 진짜 DB 를 켠다 — DB 신호가 하나도 없는 test 파일은 위반.
   #390 `test/e2e/` 는 입구를 거친다 — TestClient/Client·cron_job 신호가 없으면 위반
-       (자기 BC `driving_layer.cron_job` import 는 입구라 구현 칸 import 로 세지 않는다).
+       (자기 BC `driving_layer.cron_job` import 는 입구라 구현 칸 import 로 세지 않는다). 자기 BC
+       `test/e2e/` · `driving_layer/cron_job/` 모듈이나 저장소 뿌리 기동 모듈(`application/` · `framework/` 밖 ·
+       `manage` 아님)을 `sys.executable -m <모듈>` 로 띄운 별도 프로세스도 입구다(2026-12-15 F4-224).
   #391 `factories/` 는 `integration/` «안»이 아니라 그 형제다.
   #392 `factories/` 에는 factory_boy 팩토리와 `make_` 로 시작하는 만드는 함수만 온다(맨 위 정의마다 — 비공개
        `_` 도우미(함수 · 클래스) · import · 상수는 곁에 둔다 · 가짜 구현 · pytest 고정물 · 시험 · 그 밖 공개 클래스 ·
@@ -391,6 +393,88 @@ def _client_fixture_entrance(mod: ast.Module) -> bool:
     return True
 
 
+# #390 — `sys.executable` 뒤 «다음 글자 하나를 값으로 받는» 인터프리터 옵션(그 값을 함께 건너뛴다).
+INTERPRETER_VALUE_OPTIONS: "frozenset[str]" = frozenset({"-X", "-W"})
+
+
+def _process_module_names(mod: ast.Module) -> "list[ast.expr]":
+    """`sys.executable [옵션…] -m <모듈>` 꼴 호출의 모듈 자리 식 — 인자 목록은 위치 인자, 또는 첫 인자의 list · tuple 글자다.
+    `sys`(`import sys as …` 포함)의 `executable` 이나 `from sys import executable` 이름 뒤 `-` 로 시작하는 옵션 글자를 건너뛰고
+    (`-X` · `-W` 는 다음 글자와 함께) `-m` 이 오면 그다음 식."""
+    sys_names: "set[str]" = {a.asname or a.name for n in ast.walk(mod) if isinstance(n, ast.Import)
+                             for a in n.names if a.name == "sys"}
+    exe_names: "set[str]" = {a.asname or a.name for n in ast.walk(mod) if isinstance(n, ast.ImportFrom)
+                             and n.level == 0 and n.module == "sys" for a in n.names if a.name == "executable"}
+
+    def executable(e: ast.expr) -> bool:
+        return ((isinstance(e, ast.Attribute) and e.attr == "executable" and isinstance(e.value, ast.Name)
+                 and e.value.id in sys_names) or (isinstance(e, ast.Name) and e.id in exe_names))
+
+    def text(e: ast.expr) -> "str | None":
+        return e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None
+
+    out: "list[ast.expr]" = []
+    for call in ast.walk(mod):
+        if not isinstance(call, ast.Call):
+            continue
+        seqs: "list[list[ast.expr]]" = [call.args]
+        if call.args and isinstance(call.args[0], (ast.List, ast.Tuple)):
+            seqs.append(call.args[0].elts)
+        for seq in seqs:
+            if not seq or not executable(seq[0]):
+                continue
+            i: int = 1
+            while i < len(seq) and (text(seq[i]) or "").startswith("-") and text(seq[i]) != "-m":
+                i += 2 if text(seq[i]) in INTERPRETER_VALUE_OPTIONS else 1
+            if i + 1 < len(seq) and text(seq[i]) == "-m":
+                out.append(seq[i + 1])
+    return out
+
+
+def _module_constant(mod: ast.Module, name: str) -> "str | None":
+    """파일 최상위에서 str 글자 하나로만 묶인 이름의 값(`X = "…"` · `X: str = "…"`) — 파일 안 다른 묶기가 있으면 None."""
+    binds: int = sum(1 for n in ast.walk(mod) if (isinstance(n, ast.Name) and n.id == name and not isinstance(n.ctx, ast.Load))
+                     or (isinstance(n, ast.arg) and n.arg == name)
+                     or (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name == name)
+                     or (isinstance(n, (ast.Import, ast.ImportFrom))
+                         and any((a.asname or a.name.split(".")[0]) == name for a in n.names)))
+    if binds != 1:
+        return None
+    for st in mod.body:
+        target: "ast.expr | None" = (st.targets[0] if isinstance(st, ast.Assign) and len(st.targets) == 1
+                                     else st.target if isinstance(st, ast.AnnAssign) else None)
+        if (isinstance(target, ast.Name) and target.id == name and isinstance(st.value, ast.Constant)
+                and isinstance(st.value.value, str)):
+            return st.value.value
+    return None
+
+
+def _launchable_module(dotted: str, bc: Path, root: Path) -> bool:
+    """`python -m` 으로 띄워도 되는 자리의 실행 가능한 모듈인가 — 자기 BC `test/e2e/` · `driving_layer/cron_job/` 아래 모듈과
+    저장소 뿌리 기동 모듈(`application/` · `framework/` 밖 · `manage` 아님)이고 `<경로>.py` · `<경로>/__main__.py` 가 있어야 한다
+    (`__init__.py` 만 있는 꾸러미는 `-m` 으로 못 띄운다)."""
+    parts: "list[str]" = dotted.split(".")
+    if not all(p.isidentifier() for p in parts):
+        return False
+    own: bool = len(parts) > 4 and parts[0] == "application" and parts[1] == bc.name and (
+        parts[2:4] == ["test", "e2e"] or parts[2:4] == CRON_JOB_ENTRANCE)
+    boot: bool = parts[0] not in ("application", "framework", "manage")
+    path: Path = root.joinpath(*parts)
+    return (own or boot) and (path.with_suffix(".py").is_file() or (path / "__main__.py").is_file())
+
+
+def _process_entrance(mod: ast.Module, bc: Path, root: Path) -> bool:
+    """#390 입구 — 띄워도 되는 자리의 모듈(`_launchable_module`)을 `sys.executable -m` 으로 별도 프로세스로 띄운다
+    (`asyncio.create_subprocess_exec(sys.executable, "-m", …)` · `subprocess.run([sys.executable, "-m", …])` — 2026-12-15 F4-224).
+    모듈 이름은 글자이거나 파일 최상위 str 상수 이름이어야 한다 — 실행 때 짓는 이름은 못 읽어 입구가 아니다."""
+    for expr in _process_module_names(mod):
+        dotted: "str | None" = (expr.value if isinstance(expr, ast.Constant) and isinstance(expr.value, str)
+                                else _module_constant(mod, expr.id) if isinstance(expr, ast.Name) else None)
+        if dotted is not None and _launchable_module(dotted, bc, root):
+            return True
+    return False
+
+
 def _imports_root_tests(imports: "list[str]", root_pkgs: "frozenset[str]") -> bool:
     """#658 ㄴ — 절대 import 가운데 최상위 이름이 루트 시험 폴더(실재하는 것만)인 것이 있는가."""
     return any(p.split(".")[0] in root_pkgs for p in imports)
@@ -444,8 +528,8 @@ def _check_bc_test(bc: Path, bc_rel: Path, out: Findings, root_pkgs: "frozenset[
             if not _db_signals(mod):
                 out.add("#389", rel, "`test/integration/` 은 진짜 DB 를 켠다 — DB 신호(django_db·TestCase·.objects)가 없다면 unit/ 자리다")
         elif top == "e2e" and f.name.startswith("test_"):
-            if not (_entrance_signals(mod) or _client_fixture_entrance(mod)):
-                out.add("#390", rel, "`test/e2e/` 는 입구에서 출구까지 본다 — 입구(TestClient·API·cron_job·client fixture 사용)를 안 거치면 위반이다")
+            if not (_entrance_signals(mod) or _client_fixture_entrance(mod) or _process_entrance(mod, bc, bc.parents[1])):
+                out.add("#390", rel, "`test/e2e/` 는 입구에서 출구까지 본다 — 입구(TestClient·API·cron_job·client fixture 사용·자기 BC `test/e2e/` · `driving_layer/cron_job/` 모듈이나 저장소 뿌리 기동 모듈을 `sys.executable -m` 으로 띄운 별도 프로세스)를 안 거치면 위반이다")
         if top == "e2e":
             for p in imports:
                 parts_own = p.split(".")

@@ -4188,14 +4188,16 @@ class RootBcSelectionRegression(unittest.TestCase):
 
 
 class FrameworkHomonymRegression(unittest.TestCase):
-    """F4-124 · F4-42 — framework 쪽 업무 어휘 검사는 BC 이름에도 나오는 기술 뜻 낱말(동음)을 업무 어휘로 세지 않는다.
+    """F4-124 · F4-42 · F4-215 — framework 쪽 업무 어휘 검사는 BC 이름에도 나오는 기술 뜻 낱말(동음)을 업무 어휘로 세지 않는다.
 
     영역이 많으면 BC 어휘 합집합이 `key` · `seconds` · `json` 같은 일반 낱말을 덮어, 업무 낱말 0 인 framework 계약 · 순수 계산 ·
     브로커가 붉어졌다. 동음 낱말은 합집합(all_vocab)에서만 빠져 framework · broker 쪽 채널이 모두 같은 판정을 받는다.
+    F4-215(2.46.1) — BC 고정 문구 키 값(`…_task`)의 `task` 가 framework 병렬 작업 능력 계약의 인자 `task` · `tasks` 를 #47 로
+    붉혔다(2.46.0 은 `['task']`) — `task` · `tasks` 를 등재했다.
     """
 
-    HOMONYMS: "tuple[str, ...]" = ("key", "keys", "pool", "unavailable", "seconds", "wait", "run", "within", "work",
-                                   "register", "json", "mapping", "sequence")
+    HOMONYMS: "tuple[str, ...]" = ("key", "keys", "pool", "unavailable", "seconds", "wait", "run", "within", "task",
+                                   "tasks", "work", "register", "json", "mapping", "sequence")
     CHANNEL_FILES: "tuple[str, ...]" = (
         "framework/batch/batch_port.py", "framework/batch/batch_in.py", "framework/batch/batch_out.py",
         "framework/batch/runner.py", "framework/test/batch_material.py", "framework/pure/slots.py",
@@ -4247,12 +4249,38 @@ class FrameworkHomonymRegression(unittest.TestCase):
         ])
 
     def test_bc_vocabulary_keeps_homonyms(self) -> None:
-        # BC 마다 도는 검사의 재료(bc_vocab)는 그대로 — 동음 낱말은 합집합에서만 빠진다.
+        # BC 마다 도는 검사의 재료(bc_vocab)는 그대로 — 동음 낱말은 합집합에서만 빠진다(고정 문구 키 값의 `task` 도 BC 어휘다).
         import business_vocab
         self.write("application/ledger/__init__.py")
-        self.write("application/ledger/domain_layer/ledger/ledger.py", "class IdempotencyKey:\n    pass\n\n\ndef remaining_seconds() -> int:\n    return 0\n")
-        self.assertEqual(business_vocab.bc_vocab(self.root / "application/ledger"), {"ledger", "idempotency", "key", "remaining", "seconds"})
-        self.assertEqual(business_vocab.all_vocab(self.root), {"ledger", "idempotency", "remaining"})
+        self.write("application/ledger/domain_layer/ledger/ledger.py",
+                   "from enum import StrEnum\n\n\nclass IdempotencyKey:\n    pass\n\n\nclass PhraseKey(StrEnum):\n"
+                   "    DAILY = \"daily_task\"\n\n\ndef remaining_seconds() -> int:\n    return 0\n")
+        self.assertEqual(business_vocab.bc_vocab(self.root / "application/ledger"),
+                         {"ledger", "idempotency", "key", "phrase", "daily", "task", "remaining", "seconds"})
+        self.assertEqual(business_vocab.all_vocab(self.root), {"ledger", "idempotency", "phrase", "daily", "remaining"})
+
+    def test_phrase_key_task_value_leaves_parallel_work_contract_clean(self) -> None:
+        # F4-215 현장 꼴 — BC 고정 문구 키 값 `…_task` 가 합집합에 `task` 를 넣어도 framework 병렬 작업 능력 계약의 인자 `task` ·
+        # `tasks` 는 업무 어휘가 아니다(2.46.0 = #47 `['task']`).
+        self.write("application/notice/__init__.py")
+        self.write("application/notice/domain_layer/notice/notice.py",
+                   "from enum import StrEnum\n\n\nclass Notice:\n    pass\n\n\nclass PhraseKey(StrEnum):\n"
+                   "    DAILY = \"daily_task\"\n")
+        self.write("framework/parallel_work/parallel_work_port.py", textwrap.dedent("""\
+            from abc import ABC, abstractmethod
+            from collections.abc import Awaitable, Callable
+
+
+            class ParallelWorkPort(ABC):
+                @abstractmethod
+                async def run_all(self, tasks: tuple[Callable[[], Awaitable[None]], ...]) -> None:
+                    ...
+
+                @abstractmethod
+                async def run_one(self, task: Callable[[], Awaitable[None]]) -> None:
+                    ...
+        """))
+        self.assertEqual(self.lines("check-business-vocabulary.py", ("#47",)), [])
 
 
 class PublicSurfaceRootRegression(unittest.TestCase):
@@ -8773,6 +8801,187 @@ class AclLocalAnnotationTryRegression(unittest.TestCase):
                                  got)
 
 
+# F4-221 #473 «값 자료» 행렬 — 사례 꼴은 `F4_167_CASES` 와 같다. 앞 6 = 옛 판 붉음(V2 만 옛 판도 0) · 새 판 0(V1 포트 자료 현장 꼴 ·
+# V2 도메인 값 객체 · V3 포트 + FieldInfo 별칭 · V4 도메인 + FieldInfo 별칭 · V5 enum 칸 묶음 · 한 겹 안쪽 포트 자료가 모두 자료 꼴)
+# · 그다음 16 = 그대로 붉은 대조(설계 ① ~ ⑪ — 같은 번호의 사례가 둘 · 셋이면 a · b · c).
+_F4_221_PORT_MOD: str = "application.billing.application_layer.port.part_generation.report_part_out"
+_F4_221_PORT: str = "application/billing/application_layer/port/part_generation/report_part_out.py"
+_F4_221_INNER: str = "application/billing/application_layer/port/part_generation/inner_out.py"
+_F4_221_DOMAIN_MOD: str = "application.billing.domain_layer.order.value_object.report_part"
+_F4_221_DOMAIN: str = "application/billing/domain_layer/order/value_object/report_part.py"
+_F4_221_WINDOW: str = f"from {AclWindowTryRegression.OHS}.order_lookup_service import get_order_query\n"
+
+
+def _f4_221_factory(key: str = "part.key", mod: str = _F4_221_PORT_MOD) -> str:
+    """짓기 함수가 포트 자료 매개변수의 칸으로 모델 칸 이름을 짓는 슬롯(`create_model` · 받은 글 검증 try)."""
+    return textwrap.dedent(f"""\
+        from types import EllipsisType
+        from typing import TypeAlias
+        from pydantic import create_model
+        from {mod} import ReportPartOut
+
+        _Field: TypeAlias = tuple[type[str], EllipsisType]
+
+
+        def _fields(parts: tuple[ReportPartOut, ...]) -> dict[str, _Field]:
+            return {{{key}: (str, ...) for part in parts}}
+
+
+        def _output_type(parts: tuple[ReportPartOut, ...]) -> type[BaseModel]:
+            return create_model("ReportOutput", __base__=None, __module__=__name__, **_fields(parts))
+
+
+        def read(text: str, parts: tuple[ReportPartOut, ...]):
+            try:
+                return _output_type(parts).model_validate_json(text)
+            except ValidationError:
+                return None
+    """)
+
+
+def _f4_221_field_alias(default: str = "...", mod: str = _F4_221_PORT_MOD, extra: str = "FieldInfo") -> str:
+    """칸 정의 별칭 `tuple[<칸 타입>, EllipsisType | FieldInfo]` 을 거쳐 칸 묶음을 짓는 슬롯(현장 두 번째 원인)."""
+    field_info: str = "from pydantic.fields import FieldInfo\n" if extra == "FieldInfo" else ""
+    return ("from types import EllipsisType\nfrom typing import TypeAlias\nfrom pydantic import Field, create_model\n"
+            f"{field_info}from {mod} import ReportPartOut\n\n"
+            f"_ModelField: TypeAlias = tuple[type[str], EllipsisType | {extra}]\n\n\n"
+            "def _model(name: str, fields: dict[str, _ModelField]) -> type[BaseModel]:\n"
+            "    return create_model(name, __base__=None, __module__=__name__, **fields)\n\n\n"
+            "def _report_type(parts: tuple[ReportPartOut, ...]) -> type[BaseModel]:\n"
+            f"    report_fields: dict[str, _ModelField] = {{part.key: (str, {default}) for part in parts}}\n"
+            "    return _model(\"ReportOutput\", report_fields)\n\n\n"
+            "def read(text: str, parts: tuple[ReportPartOut, ...]):\n"
+            "    try:\n        return _report_type(parts).model_validate_json(text)\n"
+            "    except ValidationError:\n        return None\n")
+
+
+def _f4_221_data(body: str, head: str = "") -> str:
+    """포트 자료 · 도메인 값 객체 모듈 — `@dataclass` 클래스 `ReportPartOut` 하나(머리 import · 몸통을 받는다)."""
+    return f"from dataclasses import dataclass\n{head}\n\n@dataclass(frozen=True, slots=True, kw_only=True)\nclass ReportPartOut:\n{body}"
+
+
+_F4_221_PLAIN: str = _f4_221_data("    key: str\n")
+_F4_221_FIELD_SHAPE: str = _f4_221_data(
+    '    """파트 하나 몫 답 꼴 재료."""\n\n    key: str\n    variables: tuple[PartOutputVariable, ...]\n'
+    "    timed_variable_names: frozenset[str]\n",
+    "from application.billing.domain_layer.shared_value_object.part_output_variable import PartOutputVariable\n")
+_F4_221_FIELD_SHAPE_FILES: dict[str, str] = {
+    _F4_221_PORT: _F4_221_FIELD_SHAPE,
+    "application/billing/domain_layer/shared_value_object/part_output_variable.py": (
+        "from dataclasses import dataclass\nfrom enum import StrEnum\n\n\nclass Kind(StrEnum):\n    TEXT = \"text\"\n\n\n"
+        "@dataclass(frozen=True)\nclass PartOutputVariable:\n    name: str\n    kind: Kind\n")}
+_F4_221_ENUM_FIELDS: str = (
+    "from dataclasses import dataclass\nfrom enum import StrEnum\n\n"
+    "from application.billing.domain_layer.ai_job.value_object.job_id import JobId\n"
+    "from application.billing.domain_layer.shared_value_object.output_value_kind import OutputValueKind\n\n\n"
+    "class Lane(StrEnum):\n    SHORT = \"short\"\n\n\n@dataclass(frozen=True, slots=True, kw_only=True)\nclass ReportPartOut:\n"
+    "    key: str\n    kind: OutputValueKind\n    lane: Lane\n    job_id: JobId | None\n    names: dict[str, list[int]]\n\n"
+    "    def __post_init__(self) -> None:\n        if not self.key:\n            raise ValueError(self.key)\n")
+_F4_221_ENUM_FILES: dict[str, str] = {
+    _F4_221_PORT: _F4_221_ENUM_FIELDS,
+    "application/billing/domain_layer/ai_job/value_object/job_id.py": (
+        "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass JobId:\n    value: int\n"),
+    "application/billing/domain_layer/shared_value_object/output_value_kind.py": (
+        "from enum import StrEnum\n\n\nclass OutputValueKind(StrEnum):\n    TEXT = \"text\"\n")}
+_F4_221_NESTED: str = _f4_221_data("    key: str\n    inner: InnerOut\n",
+                                   f"\nfrom {_F4_221_PORT_MOD.rsplit('.', 1)[0]}.inner_out import InnerOut\n")
+F4_221_CASES: tuple[tuple[str, int, int, dict], ...] = (
+    ("V1 같은 BC 포트 자료(현장 꼴 — 칸 셋 · 메서드 0 · 도메인 값 객체 칸 · `tuple[X, ...]`)", 0, 0,
+     {"slot": _f4_221_factory(), "outside": _F4_221_FIELD_SHAPE_FILES}),
+    ("V2 도메인 값 객체(옛 판도 0)", 0, 0,
+     {"slot": _f4_221_factory(mod=_F4_221_DOMAIN_MOD), "outside": {_F4_221_DOMAIN: _F4_221_PLAIN}}),
+    ("V3 포트 자료 + FieldInfo 별칭", 0, 0, {"slot": _f4_221_field_alias(), "outside": _F4_221_FIELD_SHAPE_FILES}),
+    ("V4 도메인 값 객체 + FieldInfo 별칭", 0, 0,
+     {"slot": _f4_221_field_alias(mod=_F4_221_DOMAIN_MOD), "outside": {_F4_221_DOMAIN: _F4_221_PLAIN}}),
+    ("V5 enum 칸(값 객체 칸 · 같은 모듈) · `JobId | None` · `dict[str, list[int]]` · `__post_init__`", 0, 0,
+     {"slot": _f4_221_factory(), "outside": _F4_221_ENUM_FILES}),
+    ("0 대조 — 한 겹 안쪽 포트 자료의 칸이 모두 자료 꼴", 0, 0,
+     {"slot": _f4_221_factory("part.inner.label"), "outside": {
+         _F4_221_PORT: _F4_221_NESTED,
+         _F4_221_INNER: "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass InnerOut:\n    label: str\n"}}),
+    ("① 매개변수가 Protocol 포트", 1, 1, {"slot": _f4_221_factory(), "outside": {
+        _F4_221_PORT: "from typing import Protocol\n\n\nclass ReportPartOut(Protocol):\n    key: str\n"}}),
+    ("② 다른 BC 의 application_layer/port/ 자료", 1, 1, {
+        "slot": _f4_221_factory(mod="application.orders.application_layer.port.part_generation.report_part_out"),
+        "outside": {"application/orders/application_layer/port/part_generation/report_part_out.py": _F4_221_PLAIN}}),
+    ("③ 같은 BC application_layer 의 유스케이스 결과 자료", 1, 1, {
+        "slot": _f4_221_factory(mod="application.billing.application_layer.report.make_report.make_report_result"),
+        "outside": {"application/billing/application_layer/report/make_report/make_report_result.py": _F4_221_PLAIN}}),
+    ("④a Callable 칸 · 짓기 함수가 `part.render()` 를 부름", 1, 1, {"slot": _f4_221_factory("part.render()"), "outside": {
+        _F4_221_PORT: _f4_221_data("    key: str\n    render: Callable[[], str]\n", "from collections.abc import Callable\n")}}),
+    ("④b object 칸 · 짓기 함수가 `part.source.get()` 을 부름", 1, 1, {"slot": _f4_221_factory("part.source.get()"), "outside": {
+        _F4_221_PORT: _f4_221_data("    key: str\n    source: object\n")}}),
+    ("⑤a dunder 밖 메서드가 창구를 부름", 1, 1, {"slot": _f4_221_factory("part.label()"), "outside": {
+        _F4_221_PORT: _f4_221_data("    key: str\n\n    def label(self) -> str:\n        return str(get_order_query(self.key))\n",
+                                   _F4_221_WINDOW)}}),
+    ("⑤b @property 가 창구를 부름", 1, 1, {"slot": _f4_221_factory(), "outside": {
+        _F4_221_PORT: _f4_221_data("    raw: str\n\n    @property\n    def key(self) -> str:\n"
+                                   "        return str(get_order_query(self.raw))\n", _F4_221_WINDOW)}}),
+    ("⑤c __getattr__ 가 창구를 부름", 1, 1, {"slot": _f4_221_factory("part.anything"), "outside": {
+        _F4_221_PORT: _f4_221_data("    raw: str\n\n    def __getattr__(self, name: str) -> str:\n"
+                                   "        return str(get_order_query(name))\n", _F4_221_WINDOW)}}),
+    ("⑥a 바탕이 다른 모듈 클래스", 1, 1, {"slot": _f4_221_factory(), "outside": {
+        _F4_221_PORT: ("from dataclasses import dataclass\n"
+                       "from application.billing.domain_layer.order.value_object.base_part import BasePart\n\n\n"
+                       "@dataclass(frozen=True)\nclass ReportPartOut(BasePart):\n    key: str\n"),
+        "application/billing/domain_layer/order/value_object/base_part.py": "class BasePart:\n    pass\n"}}),
+    ("⑥b 바탕이 Exception", 1, 1, {"slot": _f4_221_factory(), "outside": {
+        _F4_221_PORT: "class ReportPartOut(Exception):\n    key: str = \"a\"\n"}}),
+    ("⑦a FieldInfo 별칭 + `Field(default_factory=<창구 함수>)`", 1, 1, {
+        "slot": _f4_221_field_alias("Field(default_factory=get_order_query)"), "outside": _F4_221_FIELD_SHAPE_FILES}),
+    ("⑦b FieldInfo 별칭 + `Field(description=<창구 호출>)`", 1, 1, {
+        "slot": _f4_221_field_alias("Field(description=get_order_query())"), "outside": _F4_221_FIELD_SHAPE_FILES}),
+    ("⑧ 별칭에 FieldInfo 말고 다른 pydantic 이름(TypeAdapter)", 1, 1, {
+        "slot": _f4_221_field_alias(extra="TypeAdapter"), "outside": _F4_221_FIELD_SHAPE_FILES}),
+    ("⑨ 한 겹 안쪽 포트 자료(Callable 칸)를 짓기 함수가 부름", 1, 1, {"slot": _f4_221_factory("part.inner.render()"), "outside": {
+        _F4_221_PORT: _F4_221_NESTED,
+        _F4_221_INNER: ("from collections.abc import Callable\nfrom dataclasses import dataclass\n\n\n"
+                        "@dataclass(frozen=True)\nclass InnerOut:\n    render: Callable[[], str]\n")}}),
+    ("⑩ 같은 모듈 안쪽 클래스(Callable 칸)를 짓기 함수가 부름", 1, 1, {"slot": _f4_221_factory("part.inner.render()"), "outside": {
+        _F4_221_PORT: ("from collections.abc import Callable\nfrom dataclasses import dataclass\n\n\n"
+                       "@dataclass(frozen=True)\nclass _Inner:\n    render: Callable[[], str]\n\n\n"
+                       "@dataclass(frozen=True)\nclass ReportPartOut:\n    key: str\n    inner: _Inner\n")}}),
+    ("⑪ 포트 자료 둘이 서로를 칸으로(고리)", 1, 1, {"slot": _f4_221_factory(), "outside": {
+        _F4_221_PORT: _f4_221_data("    key: str\n    other: BOut | None\n",
+                                   f"\nfrom {_F4_221_PORT_MOD.rsplit('.', 1)[0]}.b_out import BOut\n"),
+        "application/billing/application_layer/port/part_generation/b_out.py": (
+            f"from __future__ import annotations\n\nfrom dataclasses import dataclass\n\nfrom {_F4_221_PORT_MOD} import ReportPartOut\n\n\n"
+            "@dataclass(frozen=True)\nclass BOut:\n    back: ReportPartOut | None\n")}}),
+)
+
+
+class AclPortDataValidationRegression(unittest.TestCase):
+    """F4-221(2.46.1) — #473 받은 글 검증 꼴 B 의 «값 자료» 는 같은 BC `application_layer/port/` 의 포트 자료와, 자료 별칭 안의
+    pydantic `FieldInfo` 를 받는다.
+
+    2.46.0 은 짓기 함수 매개변수가 포트 자료면(`domain_layer` 만 구조 검사로 받았다) · 칸 정의 별칭이 `FieldInfo` 를 담으면(별칭 안
+    pydantic 이름은 모델 바탕뿐이었다) 짓기 함수가 서지 못해 검증 try 를 «상대 창구가 돌 수 있음» 으로 붉혔다. 포트 자료는 새로 믿는
+    자리라 메서드 0 · 칸 주석이 모두 자료 꼴일 때만(같은 모듈 클래스 · 같은 BC 포트 자료는 되풀이 판정 · 고리는 거짓) 받는다. 행렬
+    22(`F4_221_CASES` 머리 주석) · 기대는 (슬롯 try 줄 · #473 줄 전체) — 사례 짓기는 `AclValidationTryRegression` 과 같다.
+    """
+
+    HEAD: str = AclValidationTryRegression.HEAD
+    lines = AclValidationTryRegression.lines
+
+    def check(self, cases: "tuple[tuple[str, int, int, dict], ...]") -> None:
+        for name, slot_lines, all_lines, case in cases:
+            with self.subTest(name):
+                for text in (self.HEAD + textwrap.dedent(case["slot"]), *case.get("outside", {}).values()):
+                    ast.parse(textwrap.dedent(text))  # 못 읽는 사례는 검사기가 건너뛰어 거짓 0 이 된다
+                got: list[str] = self.lines(case)
+                self.assertEqual((sum("order_lookup_adapter.py:" in line for line in got), len(got)), (slot_lines, all_lines),
+                                 got)
+
+    def test_matrix_size(self) -> None:
+        self.assertEqual(len(F4_221_CASES), 22)
+
+    def test_port_data_and_field_info_alias_are_value_data(self) -> None:
+        self.check(F4_221_CASES[:6])
+
+    def test_runtime_paths_and_other_places_stay_red(self) -> None:
+        self.check(F4_221_CASES[6:])
+
+
 class PydanticAdapterNameRegression(unittest.TestCase):
     """F4-170 — #134 는 모듈 수준 `from pydantic import` 로만 한 번 묶인 이름(검증 도구 `TypeAdapter`)을 «어댑터 직접 생성» 으로
     세지 않는다. 바깥 인프라 어댑터(`requests` · allauth · 루트 모듈 · 같은 파일 클래스) · 다시 묶인 이름(지역 import ·
@@ -10500,6 +10709,303 @@ class IsolatedCheckerRegression(_RosterToyCase):
                     self.assertEqual((code, out, err), planted[script])
 
 
+class NamingHomePrefixRegression(_CheckerToyCase):
+    """F4-218(2.46.1) — #33 은 접두가 자기 집(자기 BC 이름 · 같은 BC 애그리거트 이름) «전체» 인 파일을 옆 폴더 접두로 세지 않는다.
+
+    조상 조각을 BC 폴더 아래로만 잡아, BC · 애그리거트 이름이 트리 폴더 낱말(`event` · `contract` · `settings` …)로 시작하면 표준
+    자리 `<boundary>_unit_of_work.py`(트리 59 · 97) · `<aggregate>_repository.py`(93)가 #33 이었다(2.46.0). 애그리거트 = `domain_layer/`
+    직계 폴더 가운데 `<이름>/<이름>.py` 또는 승격 폴더 `<이름>/<이름>/` 가 있는 것(캐시만 남은 승격 폴더는 아니다). 집 이름이 트리
+    폴더 낱말 한 토큰이면 표준 자리 stem 만 뺀다. 첫 낱말만 맞는 파일 · 남의 BC 이름 · 남의 애그리거트 · 묶음 폴더 이름 접두는
+    그대로 #33 이다.
+    """
+
+    AGGREGATES: "tuple[str, ...]" = (
+        "application/event_vellum/domain_layer/event_vellum/event_vellum.py",
+        "application/chat/domain_layer/event_schedule/event_schedule.py",
+        "application/chat/domain_layer/event_schedule/value_object/event_window/event_window_start.py",
+        "application/legal/domain_layer/contract/contract.py",
+        "application/settings/domain_layer/preference/preference.py",
+        "application/memo/domain_layer/memo/memo.py",
+        "application/memo/domain_layer/event_note/event_note/event_note.py",
+    )
+    # 옛 판 #33 → 새 판 0 — 자기 집 이름 전체가 접두다.
+    HOME: "tuple[str, ...]" = (
+        "application/event_vellum/application_layer/port/unit_of_work/event_vellum_unit_of_work.py",
+        "application/event_vellum/driven_layer/adapter/persistence/repository/event_vellum_repository.py",
+        "application/event_vellum/driven_layer/adapter/persistence/unit_of_work/event_vellum_unit_of_work.py",
+        "application/event_vellum/published_event/event_vellum_opened.py",
+        "application/chat/driven_layer/adapter/persistence/repository/event_schedule_repository.py",
+        "application/legal/driven_layer/adapter/persistence/repository/contract_repository.py",
+        "application/legal/application_layer/port/unit_of_work/contract_unit_of_work.py",
+        "application/settings/application_layer/port/unit_of_work/settings_unit_of_work.py",
+        "application/memo/driven_layer/adapter/persistence/repository/event_note_repository.py",
+    )
+    # 옛 판 · 새 판 모두 #33.
+    STRANGER: "tuple[str, ...]" = (
+        "application/event_vellum/application_layer/port/event_publisher.py",  # 집 이름의 첫 낱말만
+        "application/chat/application_layer/port/unit_of_work/event_vellum_unit_of_work.py",  # 남의 BC 이름 전체
+        "application/chat/application_layer/port/window/event_window_out.py",  # 묶음 폴더 이름
+        "application/legal/application_layer/port/notice/contract_foo.py",  # 한 토큰 트리 낱말 집의 표준 자리 밖
+        "application/settings/application_layer/port/notice/settings_changed_out.py",  # 같은 꼴(BC 이름)
+        "application/memo/driven_layer/adapter/persistence/repository/event_schedule_repository.py",  # 남의 애그리거트
+        "application/memo/driven_layer/adapter/persistence/repository/event_old_repository.py",  # 캐시만 남은 승격 폴더
+    )
+
+    def red_files(self) -> "set[str]":
+        for rel in self.AGGREGATES + self.HOME + self.STRANGER:
+            self.write(rel, "class Placeholder:\n    pass\n")
+        self.write("application/memo/domain_layer/event_old/event_old/__pycache__/event_old.cpython-312.pyc", "cache")
+        return {line.split("] ", 1)[1].split(": ", 1)[0] for line in self.lines("check-naming.py", "33")}
+
+    def test_own_home_prefix_is_not_a_neighbour_folder(self) -> None:
+        self.assertEqual(self.red_files() & set(self.HOME), set())
+
+    def test_first_word_stranger_and_group_prefixes_stay_red(self) -> None:
+        self.assertEqual(self.red_files(), set(self.STRANGER))
+
+
+class E2eProcessEntranceRegression(_CheckerToyCase):
+    """F4-224(2.46.1) — #390 은 e2e 시험이 띄워도 되는 자리의 모듈을 `sys.executable -m` 으로 별도 프로세스로 띄우면 입구로 센다.
+
+    띄워도 되는 자리 = 자기 BC `test/e2e/` · `driving_layer/cron_job/` 아래 모듈과 저장소 뿌리 기동 모듈(`application/` ·
+    `framework/` 밖 · `manage` 아님)이고, `<경로>.py` · `<경로>/__main__.py` 가 있어야 한다. 인자 목록은 위치 인자 또는 첫 인자의
+    list · tuple 글자 · `-u` 같은 옵션 글자는 건너뛰고 `-X` · `-W` 는 다음 글자와 함께 건너뛴다 · 모듈 이름은 글자이거나 파일 최상위
+    str 상수 이름이다. 2.46.0 은 이 꼴을 모두 #390 으로 냈다. 자기 BC 유스케이스 · 도메인 모듈 · 남의 BC e2e 모듈 · `-m manage` ·
+    framework 모듈 · `__init__.py` 만 있는 꾸러미 · 없는 모듈 · 실행 때 짓는 이름 · 다시 묶인 상수 · `"python"` 글자 · `-m` 없는
+    스크립트 경로 · 부르지 않는 상수는 그대로 #390 이다.
+    """
+
+    E2E: str = "application/chat/test/e2e"
+    MODULES: "dict[str, str]" = {
+        "application/chat/domain_layer/chat/chat.py": "class Chat:\n    pass\n",
+        "application/chat/application_layer/notify/notify_use_case.py": "class NotifyUseCase:\n    pass\n",
+        "application/chat/driving_layer/cron_job/nightly_cron_job.py": "print('nightly')\n",
+        "application/chat/test/e2e/run_server.py": "print('ok')\n",
+        "application/memo/domain_layer/memo/memo.py": "class Memo:\n    pass\n",
+        "application/memo/test/e2e/run_server.py": "print('ok')\n",
+        "worker.py": "print('worker')\n",
+        "console/__main__.py": "print('console')\n",
+        "console_init/__init__.py": "",
+        "manage.py": "print('manage')\n",
+        "framework/batch/runner.py": "print('runner')\n",
+    }
+    SERVER: str = "application.chat.test.e2e.run_server"
+    # 옛 판 #390 → 새 판 0.
+    ENTRANCES: "dict[str, str]" = {
+        "test_async_process.py": f"""\
+            import asyncio
+            import sys
+
+            _SERVER_MODULE: str = "{SERVER}"
+
+
+            def test_server_exits_cleanly() -> None:
+                async def run() -> int:
+                    process = await asyncio.create_subprocess_exec(sys.executable, "-m", _SERVER_MODULE)
+                    return await process.wait()
+                assert asyncio.run(run()) == 0
+            """,
+        "test_sync_process.py": f"""\
+            import subprocess
+            import sys
+
+            _SERVER_MODULE = "{SERVER}"
+
+
+            def test_server_exits_cleanly() -> None:
+                assert subprocess.run([sys.executable, "-m", _SERVER_MODULE], check=False).returncode == 0
+            """,
+        "test_unbuffered_option.py": f"""\
+            import subprocess
+            import sys
+
+
+            def test_server_exits_cleanly() -> None:
+                assert subprocess.run([sys.executable, "-u", "-B", "-m", "{SERVER}"], check=False).returncode == 0
+            """,
+        "test_dev_option.py": f"""\
+            import subprocess
+            import sys
+
+
+            def test_server_exits_cleanly() -> None:
+                assert subprocess.run((sys.executable, "-X", "dev", "-m", "{SERVER}"), check=False).returncode == 0
+            """,
+        "test_cron_job_process.py": """\
+            import subprocess
+            from sys import executable
+
+
+            def test_nightly_job_exits_cleanly() -> None:
+                done = subprocess.run([executable, "-m", "application.chat.driving_layer.cron_job.nightly_cron_job"])
+                assert done.returncode == 0
+            """,
+        "test_root_boot_process.py": """\
+            import subprocess
+            import sys
+
+
+            def test_worker_exits_cleanly() -> None:
+                assert subprocess.run([sys.executable, "-m", "worker"]).returncode == 0
+            """,
+        "test_main_package_process.py": """\
+            import subprocess
+            import sys
+
+
+            def test_console_exits_cleanly() -> None:
+                assert subprocess.run([sys.executable, "-m", "console"]).returncode == 0
+            """,
+    }
+    # 옛 판 · 새 판 모두 #390 — (모듈 자리 식, 덧붙일 최상위 글).
+    BYPASSES: "dict[str, tuple[str, str]]" = {
+        "test_use_case_process.py": ('"application.chat.application_layer.notify.notify_use_case"', ""),
+        "test_domain_process.py": ('"application.chat.domain_layer.chat.chat"', ""),
+        "test_other_bc_process.py": ('"application.memo.test.e2e.run_server"', ""),
+        "test_manage_process.py": ('"manage"', ""),
+        "test_framework_process.py": ('"framework.batch.runner"', ""),
+        "test_init_only_process.py": ('"console_init"', ""),
+        "test_missing_module_process.py": ('"ghost"', ""),
+        "test_runtime_name_process.py": ('f"application.chat.test.e2e.{_NAME}"', '_NAME: str = "run_server"\n'),
+        "test_rebound_constant_process.py": ("_SERVER_MODULE", f'_SERVER_MODULE = "{SERVER}"\n_SERVER_MODULE = "ghost"\n'),
+    }
+
+    def entrance_red(self, tests: "dict[str, str]") -> "set[str]":
+        for rel, text in self.MODULES.items():
+            self.write(rel, text)
+        for name, text in tests.items():
+            self.write(f"{self.E2E}/{name}", text)
+        return {line.split("] ", 1)[1].split(": ", 1)[0].rsplit("/", 1)[1]
+                for line in self.lines("check-test-config.py", "390") if "입구에서 출구까지 본다" in line}
+
+    def test_launched_process_of_allowed_module_is_an_entrance(self) -> None:
+        self.assertEqual(self.entrance_red(self.ENTRANCES), set())
+
+    def test_other_launches_and_bare_constants_stay_red(self) -> None:
+        tests: "dict[str, str]" = {
+            name: (f"import subprocess\nimport sys\n\n{head}\n\ndef test_launch() -> None:\n"
+                   f"    assert subprocess.run([sys.executable, \"-m\", {expr}]).returncode == 0\n")
+            for name, (expr, head) in self.BYPASSES.items()}
+        tests["test_python_literal_process.py"] = (
+            f"import subprocess\n\n\ndef test_launch() -> None:\n"
+            f"    assert subprocess.run([\"python\", \"-m\", \"{self.SERVER}\"]).returncode == 0\n")
+        tests["test_script_path_process.py"] = (
+            "import subprocess\nimport sys\n\n\ndef test_launch() -> None:\n"
+            "    assert subprocess.run([sys.executable, \"application/chat/test/e2e/run_server.py\"]).returncode == 0\n")
+        tests["test_constant_only.py"] = (
+            f"_SERVER_MODULE: str = \"{self.SERVER}\"\n\n\ndef test_module_name() -> None:\n"
+            "    assert _SERVER_MODULE.endswith(\"run_server\")\n")
+        self.assertEqual(self.entrance_red(tests), set(tests))
+
+
+class PortFailureValueObjectRegression(_CheckerToyCase):
+    """F4-225(2.46.1) — #64 는 포트 실패(`exception.py`)가 값 객체 칸 import 를 칸 주석으로만 쓰면 내지 않는다.
+
+    두 갈래: ① domain_layer 어디서든 들인 이름(이름 · `import … as m` · 속성 사슬 · 전체 경로 · 상대 import · 별 import)을 주석 자리
+    (모든 변수 주석 · 매개변수 · 반환) 밖에서 쓰면 그 줄 — 상속 · 모듈 수준 별칭 · 기본값을 한 번에 닫는다. ② 그 밖 import 가 값
+    객체 칸 밖이면 그 import 줄(포트 자료 #228 과 같은 판정). 2.46.0 은 `domain_layer` 를 든 `from … import` 를 모두 #64 로 냈다.
+    능력 폴더마다 `exception.py` 하나 — 기대는 (줄, 갈래) 목록이다(`use` = ①, `import` = ②).
+    """
+
+    BC: str = "application/ai_rejoinder"
+    M: str = "application.ai_rejoinder.domain_layer"
+    JOB_ID: str = f"from {M}.ai_job.value_object.job_id import JobId\n"
+    SETTING: str = f"from {M}.shared_value_object.invalid_worker_setting import InvalidWorkerSetting\n"
+    DOMAIN: "dict[str, str]" = {
+        "domain_layer/ai_job/ai_job.py": "class AiJob:\n    pass\n",
+        "domain_layer/ai_job/value_object/__init__.py": "from .job_id import JobId\n",
+        "domain_layer/ai_job/value_object/job_id.py": (
+            "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass JobId:\n    value: int\n"),
+        "domain_layer/ai_job/value_object/job_reexport.py": "from ..exception.job_failed import JobFailed\n",
+        "domain_layer/ai_job/value_object/failure_kind.py": (
+            "from enum import StrEnum\n\n\nclass FailureKind(StrEnum):\n    UNKNOWN = \"unknown\"\n"),
+        "domain_layer/ai_job/exception/job_failed.py": "class JobFailed(Exception):\n    pass\n",
+        "domain_layer/shared_value_object/invalid_worker_setting.py": "class InvalidWorkerSetting(Exception):\n    pass\n",
+    }
+    # 옛 판 #64 → 새 판 0 — 값 객체 칸 import 를 칸 주석으로만 쓴다(현장 꼴 · 상대 import · 칸 하위 모듈 · 주석 자리 모두).
+    ANNOTATION_ONLY: "dict[str, str]" = {
+        "field_shape": JOB_ID + (
+            "\n\nclass JobDocumentInvalid(Exception):\n    job_id: JobId | None\n    problems: tuple[str, ...]\n\n"
+            "    def __init__(self, *, job_id: JobId | None, problems: tuple[str, ...]) -> None:\n"
+            "        super().__init__(\"; \".join(problems))\n        self.job_id = job_id\n        self.problems = problems\n"),
+        "relative_import": ("from ....domain_layer.ai_job.value_object.job_id import JobId\n\n\n"
+                            "class JobDocumentInvalid(Exception):\n    job_id: JobId | None = None\n"),
+        "submodule_import": (f"from {M}.ai_job.value_object import job_id\n\n\n"
+                             "class JobDocumentInvalid(Exception):\n    job: job_id.JobId | None = None\n"),
+        "local_annotation": JOB_ID + (
+            "\n\nclass JobDocumentInvalid(Exception):\n    job_id: JobId | None = None\n\n"
+            "    def __str__(self) -> str:\n        known: JobId | None = self.job_id\n        return str(known)\n"),
+        "module_annotation": JOB_ID + (
+            "_NO_JOB: JobId | None = None\n\n\nclass JobDocumentInvalid(Exception):\n    job_id: JobId | None = _NO_JOB\n"),
+        "self_attribute_annotation": JOB_ID + (
+            "\n\nclass JobDocumentInvalid(Exception):\n    def __init__(self, job_id: JobId | None) -> None:\n"
+            "        super().__init__()\n        self.job_id: JobId | None = job_id\n"),
+        "quoted_annotation": JOB_ID + "\n\nclass JobDocumentInvalid(Exception):\n    job_id: \"JobId | None\" = None\n",
+        "future_annotations": "from __future__ import annotations\n\nfrom typing import Optional\n\n" + JOB_ID + (
+            "\n\nclass JobDocumentInvalid(Exception):\n    job_id: Optional[JobId] = None\n\n"
+            "    def __init__(self, job_id: Optional[JobId] = None) -> None:\n        super().__init__()\n"
+            "        self.job_id = job_id\n"),
+        "type_checking_import": (f"from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    {JOB_ID}\n\n"
+                                 "class JobDocumentInvalid(Exception):\n    def __init__(self, job_id: \"JobId | None\") -> None:\n"
+                                 "        super().__init__()\n"),
+        "class_var": ("from typing import ClassVar\n\n" + JOB_ID +
+                      "\n\nclass JobDocumentInvalid(Exception):\n    seen: ClassVar[tuple[JobId, ...]] = ()\n"),
+    }
+    # 옛 판 · 새 판 모두 붉음(마지막 둘은 옛 판 0 → 새 판 1 — `import` 꼴은 옛 판이 보지 않았다).
+    STILL_RED: "dict[str, tuple[str, list[tuple[int, str]]]]" = {
+        "domain_exception_inherit": (f"from {M}.ai_job.exception.job_failed import JobFailed\n\n\n"
+                                     "class JobDocumentInvalid(JobFailed):\n    pass\n", [(1, "import"), (4, "use")]),
+        "slot_exception_inherit": (SETTING + "\n\nclass JobDocumentInvalid(InvalidWorkerSetting):\n    pass\n", [(4, "use")]),
+        "reexported_exception_inherit": (f"from {M}.ai_job.value_object.job_reexport import JobFailed\n\n\n"
+                                         "class JobDocumentInvalid(JobFailed):\n    pass\n", [(4, "use")]),
+        "value_object_base": (JOB_ID + "\n\nclass JobDocumentInvalid(JobId, Exception):\n    pass\n", [(4, "use")]),
+        "relative_inherit": ("from ....domain_layer.shared_value_object.invalid_worker_setting import InvalidWorkerSetting\n\n\n"
+                             "class JobDocumentInvalid(InvalidWorkerSetting):\n    pass\n", [(4, "use")]),
+        "submodule_attribute_inherit": (f"from {M}.shared_value_object import invalid_worker_setting\n\n\n"
+                                        "class JobDocumentInvalid(invalid_worker_setting.InvalidWorkerSetting):\n    pass\n",
+                                        [(4, "use")]),
+        "module_alias_base": (SETTING + "\n_Base = InvalidWorkerSetting\n\n\nclass JobDocumentInvalid(_Base):\n    pass\n",
+                              [(3, "use")]),
+        "value_default": (f"from {M}.ai_job.value_object.failure_kind import FailureKind\n\n\n"
+                          "class JobDocumentInvalid(Exception):\n    kind: FailureKind = FailureKind.UNKNOWN\n", [(5, "use")]),
+        "star_import": (f"from {M}.shared_value_object.invalid_worker_setting import *\n\n\n"
+                        "class JobDocumentInvalid(InvalidWorkerSetting):\n    pass\n", [(1, "use")]),
+        "slot_package_import": (f"from {M}.ai_job.value_object import JobId\n\n\n"
+                                "class JobDocumentInvalid(Exception):\n    job_id: JobId | None = None\n", [(1, "import")]),
+        "aggregate_root_import": (f"from {M}.ai_job.ai_job import AiJob\n\n\n"
+                                  "class JobDocumentInvalid(Exception):\n    job: AiJob | None = None\n", [(1, "import")]),
+        "import_as_inherit": (f"import {M}.shared_value_object.invalid_worker_setting as setting\n\n\n"
+                              "class JobDocumentInvalid(setting.InvalidWorkerSetting):\n    pass\n", [(4, "use")]),
+        "full_path_inherit": (f"import {M}.shared_value_object.invalid_worker_setting\n\n\n"
+                              f"class JobDocumentInvalid({M}.shared_value_object.invalid_worker_setting.InvalidWorkerSetting):\n"
+                              "    pass\n", [(4, "use")]),
+    }
+    USE: str = "포트 실패가 domain_layer 에서 들인 이름을 칸 주석 밖에서 쓴다"
+    IMPORT: str = "포트 실패가 domain_layer 의 값 객체 칸 밖을 import 한다"
+
+    def failures(self, cases: "dict[str, str]") -> "dict[str, list[tuple[int, str]]]":
+        for rel, text in self.DOMAIN.items():
+            self.write(f"{self.BC}/{rel}", text)
+        for cap, text in cases.items():
+            folder: str = f"{self.BC}/application_layer/port/{cap}"
+            self.write(f"{folder}/{cap}_port.py", "from abc import ABC\n\n\nclass Port(ABC):\n    pass\n")
+            self.write(f"{folder}/exception.py", text)
+        got: "dict[str, list[tuple[int, str]]]" = {cap: [] for cap in cases}
+        for line in self.lines("check-port-adapter-pairing.py", "64"):
+            where, msg = line.split("] ", 1)[1].split(": ", 1)
+            cap: str = where.split("/")[4]
+            kind: str = "use" if msg.startswith(self.USE) else "import" if msg.startswith(self.IMPORT) else msg
+            got[cap].append((int(where.rsplit(":", 1)[1]), kind))
+        return got
+
+    def test_value_object_import_used_only_in_annotations_passes(self) -> None:
+        self.assertEqual(self.failures(self.ANNOTATION_ONLY), {cap: [] for cap in self.ANNOTATION_ONLY})
+
+    def test_inheritance_and_imports_outside_the_slot_stay_red(self) -> None:
+        self.assertEqual(self.failures({cap: text for cap, (text, _) in self.STILL_RED.items()}),
+                         {cap: want for cap, (_, want) in self.STILL_RED.items()})
+
+
 # 변이 — (이름, 검사기 파일, ((옛 글, 새 글), …), 붉어야 할 시험 클래스). 옛 글은 그 파일에 정확히 한 번 있어야 한다.
 # 고침을 옛 코드로 되돌린 것 하나씩과, 설계 검토 · 구현 검토가 짚은 조건을 하나씩 무른 것.
 _CI_FILE: str = "check-context-isolation.py"
@@ -10520,6 +11026,22 @@ _PQ_LIST: str = '"List", "Tuple", "Set", "FrozenSet", "Optional", "Union"}'
 _PQ_VALUES: str = 'PLAIN_RETURN_VALUES = {"str", "int", "float", "bool", "bytes", "Decimal", "UUID", "date", "datetime", "time"}'
 _PQ_VALUE_TEST: str = "        if chain[-1] in PLAIN_RETURN_VALUES or _enum_class(root, py, mod, chain, 0):"
 _IT_TAIL: str = "ends_with_check = _is_check_word_call(m.body[-2]) and not _unchecked_exit(m.body, last)"
+_NH_FILE: str = "check-naming.py"
+_NH_HOME: tuple[str, ...] = ("NamingHomePrefixRegression.test_own_home_prefix_is_not_a_neighbour_folder",)
+_NH_RED: tuple[str, ...] = ("NamingHomePrefixRegression.test_first_word_stranger_and_group_prefixes_stay_red",)
+_TC_FILE: str = "check-test-config.py"
+_PE_GREEN: tuple[str, ...] = ("E2eProcessEntranceRegression.test_launched_process_of_allowed_module_is_an_entrance",)
+_PE_RED: tuple[str, ...] = ("E2eProcessEntranceRegression.test_other_launches_and_bare_constants_stay_red",)
+_PF_GREEN: tuple[str, ...] = ("PortFailureValueObjectRegression.test_value_object_import_used_only_in_annotations_passes",)
+_PF_RED: tuple[str, ...] = ("PortFailureValueObjectRegression.test_inheritance_and_imports_outside_the_slot_stay_red",)
+_PF_OLD: str = ("            for node in ast.walk(mod):\n"
+                "                if isinstance(node, ast.ImportFrom) and \"domain_layer\" in (node.module or \"\"):\n"
+                "                    f.add(\"#64\", _rel(root, py, node.lineno),\n"
+                "                          \"포트 예외가 도메인을 import 한다 — 도메인 예외를 상속하지 않는다\")\n")
+_PD_GREEN: tuple[str, ...] = ("AclPortDataValidationRegression.test_port_data_and_field_info_alias_are_value_data",)
+_PD_RED: tuple[str, ...] = ("AclPortDataValidationRegression.test_runtime_paths_and_other_places_stay_red",)
+_PD_PORT: str = 'parts[:4] == ["application", bc, "application_layer", "port"]'
+_PD_ALIAS: str = "            return alias and self.pydantic.get(ann.id) in _PYDANTIC_ALIAS_DATA"
 _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]], ...] = (
     ("F4-182 캐시만 남음 조건 뺌", "business_vocab.py", (
         ("    return not checker_target.cache_only_instance(p)\n", "    return True\n"),),
@@ -10741,11 +11263,11 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ('        if isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names):\n            return True\n', ""),),
      _ACL_TRY),
     ("F4-167 같은 모듈 바탕 따라가기 뺌", _CI_FILE, (
-        ("                        if not plain(b.id, seen):\n                            return False", "                        pass"),),
+        ("                if not plain(b.id, seen):\n                    return False", "                pass"),),
      _ACL_TRY),
     ("F4-167 다른 모듈 바탕도 받음", _CI_FILE, (
-        ('                    elif not (isinstance(b, ast.Name) and (b.id in enum_bases or b.id in ("str", "int", "object"))):\n'
-         "                        return False", "                    elif False:\n                        return False"),), _ACL_TRY),
+        ('            elif not (isinstance(b, ast.Name) and (b.id in enum_bases or b.id in ("str", "int", "object"))):\n'
+         "                return False", "            elif False:\n                return False"),), _ACL_TRY),
     ("F4-202 함수 안 변수 주석 건너뛰기 끔", _CI_FILE, (
         ("n.annotation if local and isinstance(n, ast.AnnAssign) else None", "None"),), _ACL_ANN),
     ("F4-202 주석 건너뛰기를 자리 무관으로 넓힘(클래스 몸통 · 모듈 자리도)", _CI_FILE, (
@@ -11093,6 +11615,109 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
     ("F4-95 #485 물음 글 옛 글로", _PA_FILE, (
         ('"이 이름이 의도를 말하나 — 조회면 명사구도 되고, 그 밖은 명령이라 동사구다")', '"이 이름이 무엇을 시키는지 말하나")'),),
      (*_PQ_CLASS, "CandidateWordRegression")),
+    # 2.46.1 — F4-215 · F4-218 · F4-221 · F4-224 · F4-225: 고침을 되돌린 것과 설계가 «변이를 죽인다» 고 적은 넓힘.
+    ("F4-215 task · tasks 등재 걷음", "business_vocab.py", (
+        ('"pool", "unavailable", "seconds", "wait", "run", "within", "task", "tasks",',
+         '"pool", "unavailable", "seconds", "wait", "run", "within",'),), ("FrameworkHomonymRegression",)),
+    ("F4-215 task 를 STOPWORDS 로", "business_vocab.py", (('    "event",\n})', '    "event", "task", "tasks",\n})'),),
+     ("FrameworkHomonymRegression.test_bc_vocabulary_keeps_homonyms",)),
+    ("F4-218 집 접두 빼기 걷음", _NH_FILE, (("\n                and not _home_prefix(stem, homes)):", "):"),), _NH_HOME),
+    ("F4-218 집을 모든 BC 에서 모음", _NH_FILE, (
+        ('    homes: "set[str]" = _home_names(bc)\n',
+         '    homes: "set[str]" = set().union(*(_home_names(b) for b in bc.parent.iterdir() if b.is_dir()))\n'),), _NH_RED),
+    ("F4-218 집 이름의 첫 낱말만 맞아도 집", _NH_FILE, (
+        ('            if stem == home or stem.startswith(home + "_"):',
+         '            if stem == home or stem.startswith(home.split("_")[0] + "_"):'),), _NH_RED),
+    ("F4-218 한 토큰 트리 낱말 집도 접두 전체로", _NH_FILE, (
+        ("        elif stem in {home + suffix for suffix in HOME_SLOT_SUFFIXES}:", '        elif stem.startswith(home + "_"):'),),
+     _NH_RED),
+    ("F4-218 캐시만 남은 승격 폴더도 애그리거트", _NH_FILE, (
+        ("or (promoted.is_dir() and not checker_target.cache_only_instance(promoted))", "or promoted.is_dir()"),), _NH_RED),
+    ("F4-218 승격 폴더 애그리거트 뺌", _NH_FILE, (
+        ("or (promoted.is_dir() and not checker_target.cache_only_instance(promoted))", "or False"),), _NH_HOME),
+    ("F4-218 domain_layer 아래 아무 폴더나 집", _NH_FILE, (
+        ("        for d in sorted(domain.iterdir()):\n            promoted: Path = d / d.name\n            if d.is_dir() and (",
+         '        for d in sorted(domain.rglob("*")):\n            promoted: Path = d / d.name\n            if d.is_dir() or ('),),
+     _NH_RED),
+    ("F4-224 프로세스 입구 걷음", _TC_FILE, (
+        ("_client_fixture_entrance(mod) or _process_entrance(mod, bc, bc.parents[1])", "_client_fixture_entrance(mod)"),),
+     _PE_GREEN),
+    ("F4-224 저장소 안 아무 모듈이나", _TC_FILE, (("    return (own or boot) and (", "    return ("),), _PE_RED),
+    ("F4-224 남의 BC e2e 모듈도", _TC_FILE, (
+        ('parts[0] == "application" and parts[1] == bc.name and (', 'parts[0] == "application" and ('),), _PE_RED),
+    ("F4-224 자기 BC 구현 칸 모듈도", _TC_FILE, (
+        ('        parts[2:4] == ["test", "e2e"] or parts[2:4] == CRON_JOB_ENTRANCE)', "        True)"),), _PE_RED),
+    ("F4-224 manage 도 뿌리 기동 모듈", _TC_FILE, (
+        ('boot: bool = parts[0] not in ("application", "framework", "manage")',
+         'boot: bool = parts[0] not in ("application", "framework")'),), _PE_RED),
+    ("F4-224 framework 도 뿌리 기동 모듈", _TC_FILE, (
+        ('boot: bool = parts[0] not in ("application", "framework", "manage")',
+         'boot: bool = parts[0] not in ("application", "manage")'),), _PE_RED),
+    ("F4-224 __init__ 만 있는 꾸러미도", _TC_FILE, (('(path / "__main__.py").is_file()', "path.is_dir()"),), _PE_RED),
+    ("F4-224 sys.executable 아니어도", _TC_FILE, (
+        ("            if not seq or not executable(seq[0]):", "            if not seq:"),), _PE_RED),
+    ("F4-224 옵션 글자 안 건너뜀", _TC_FILE, (
+        ('            while i < len(seq) and (text(seq[i]) or "").startswith("-") and text(seq[i]) != "-m":',
+         "            while False:"),), _PE_GREEN),
+    ("F4-224 짝 옵션 값 안 건너뜀", _TC_FILE, (
+        ("                i += 2 if text(seq[i]) in INTERPRETER_VALUE_OPTIONS else 1", "                i += 1"),), _PE_GREEN),
+    ("F4-224 다시 묶인 상수도", _TC_FILE, (("    if binds != 1:\n        return None\n", ""),), _PE_RED),
+    ("F4-225 포트 실패 판정을 옛 판으로", _PA_FILE, (("            _check_port_failure(root, py, mod, f)\n", _PF_OLD),),
+     ("PortFailureValueObjectRegression",)),
+    ("F4-225 ① 주석 밖 쓰임 갈래 뺌", _PA_FILE, (("            found.add((n.lineno, 1, _PORT_FAILURE_USE))", "            pass"),),
+     _PF_RED),
+    ("F4-225 ② 값 객체 칸 밖 import 갈래 뺌", _PA_FILE, (
+        ("            found.add((node.lineno, 0, _PORT_FAILURE_IMPORT))", "            pass"),), _PF_RED),
+    ("F4-225 주석 자리를 클래스 칸 · 매개변수 · 반환만", _PA_FILE, (
+        ("        if isinstance(n, ast.AnnAssign):\n            anns.append(n.annotation)\n"
+         "        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):",
+         "        if isinstance(n, ast.ClassDef):\n"
+         "            anns += [st.annotation for st in n.body if isinstance(st, ast.AnnAssign)]\n"
+         "        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):"),), _PF_GREEN),
+    ("F4-225 매개변수 · 반환 주석을 쓰임으로", _PA_FILE, (
+        ("            anns += [x.annotation for x in [*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg] if x is not None]\n"
+         "            anns.append(n.returns)\n", "            pass\n"),), _PF_GREEN),
+    ("F4-225 속성 사슬 안 이음", _PA_FILE, (("            tail.append(cur.attr)", "            pass"),), _PF_RED),
+    ("F4-225 import 꼴 이름 안 봄", _PA_FILE, (
+        ("                origins.setdefault(alias.asname or top, set()).add(alias.name if alias.asname else top)",
+         "                pass"),), _PF_RED),
+    ("F4-225 별 import 안 봄", _PA_FILE, (("                    found.add((node.lineno, 1, _PORT_FAILURE_USE))", "                    pass"),),
+     _PF_RED),
+    ("F4-225 바탕 이름만 봄", _PA_FILE, (
+        ("or id(n) in in_annotation:\n            continue",
+         "or id(n) in in_annotation or not isinstance(parents.get(id(n)), ast.ClassDef):\n            continue"),), _PF_RED),
+    ("F4-221 포트 자료 갈래 걷음", _CI_FILE, (
+        ("                    elif (not not_data and _port_module(stmt.module, own_bc)",
+         "                    elif (False and _port_module(stmt.module, own_bc)"),), _PD_GREEN),
+    ("F4-221 별칭 안 FieldInfo 걷음", _CI_FILE, (
+        (_PD_ALIAS, "            return alias and self.pydantic.get(ann.id) in _PYDANTIC_MODEL_BASES"),), _PD_GREEN),
+    ("F4-221 별칭 안 아무 pydantic 이름이나", _CI_FILE, ((_PD_ALIAS, "            return alias and ann.id in self.pydantic"),),
+     _PD_RED),
+    ("F4-221 다른 BC 포트 자료도", _CI_FILE, ((_PD_PORT, 'parts[2:4] == ["application_layer", "port"]'),), _PD_RED),
+    ("F4-221 application_layer 다른 자리도", _CI_FILE, ((_PD_PORT, 'parts[:3] == ["application", bc, "application_layer"]'),),
+     _PD_RED),
+    ("F4-221 포트 자료 칸 주석 안 봄", _CI_FILE, (
+        ("        elif isinstance(st, ast.AnnAssign) and not _port_field_ok(st.annotation, names, path, busy):",
+         "        elif False:"),), _PD_RED),
+    ("F4-221 칸 맨 이름 아무 내장이나", _CI_FILE, (
+        ('            return ann.id in _DATA_BUILTINS and ann.id != "type" and ann.id not in names.bound',
+         "            return ann.id not in names.bound"),), _PD_RED),
+    ("F4-221 포트 자료 메서드 안 봄", _CI_FILE, (
+        ("            if not dunder or st.name in _PORT_DATA_LOOKUP_DUNDERS or decorators & _PORT_DATA_PROPERTIES:",
+         "            if False:"),), _PD_RED),
+    ("F4-221 __getattr__ 받음", _CI_FILE, (("st.name in _PORT_DATA_LOOKUP_DUNDERS or ", ""),), _PD_RED),
+    ("F4-221 포트 자료 구조 검사 뺌", _CI_FILE, (
+        ("        ok = _plain_class(mod, name, lambda cls: _port_members_ok(cls, names, path, busy))",
+         "        ok = all(_port_members_ok(c, names, path, busy) for c in mod.body"
+         " if isinstance(c, ast.ClassDef) and c.name == name)"),), _PD_RED),
+    ("F4-221 안쪽 포트 자료를 이름만으로", _CI_FILE, (
+        ("                or (_port_module(module, names.bc) and _port_data_class(path, module, original, busy)))",
+         "                or _port_module(module, names.bc))"),), _PD_RED),
+    ("F4-221 같은 모듈 클래스를 이름만으로", _CI_FILE, (
+        ("            return _port_data_class(path, names.module, ann.id, busy)", "            return True"),), _PD_RED),
+    ("F4-221 고리를 참으로", _CI_FILE, (
+        ("    if key in busy:\n        return False\n    busy.add(key)", "    if key in busy:\n        return True\n    busy.add(key)"),),
+     _PD_RED),
 )
 
 

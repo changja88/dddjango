@@ -14,6 +14,7 @@
 
 비교는 이름 참조를 전체 경로(`⟨pkg.mod.Name⟩`)로 풀어서 한다 — import 로 묶인 이름 · 모듈 속성 사슬 · 패키지 재수출 한 단계.
 옛 판에만 대응표를 적용하고, 대응표는 더 늘지 않을 때까지 되풀이해 만든다(구조 쌍 → 정의 대응 → 후속 모듈 → 디렉터리 대응).
+구조 쌍은 구조 열쇠 유일 일치이고, 같은 열쇠가 여럿이면 같은 파일 이름 + 경로 공통 앞머리가 서로 유일한 최선일 때만(F4-217 · 223).
 정의 대응은 본문 유일 일치이고, 이름 뺀 본문이 같은 정의가 여럿이면 같은 파일 안 이름 단서 짝(새 이름이 옛 이름을 품는 쌍이
 양쪽 하나뿐 · 그 본문 무리의 새 정의가 모두 짝으로 설명될 때만)을 더한다.
 이동 쌍은 분류 중립이다(옮긴 파일은 옛 분류를 유지한다). 창 안 머지는 `approved-merges.txt` 에 등재된 것만 유입으로 빼고
@@ -968,10 +969,44 @@ def _map_dirs(maps: Maps, deleted: "list[str]", added: "list[str]", live_now: "s
                     grown = True
 
 
+def _common_dirs(a: str, b: str) -> int:
+    """두 경로의 공통 앞머리 — 앞에서부터 같은 디렉터리 마디 수(파일 이름은 세지 않는다)."""
+    n: int = 0
+    for x, y in zip(a.split("/")[:-1], b.split("/")[:-1]):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+def _path_tie_pairs(ps: "list[str]", qs: "list[str]") -> "list[tuple[str, str]]":
+    """경로 동률 풀기(F4-217 · F4-223) — 구조 열쇠가 같은 옛 `ps` · 새 `qs` 무리((1, 1) 밖)에서 옛 p 마다 같은 파일 이름인 새 q
+    가운데 경로 공통 앞머리(`_common_dirs`)가 가장 긴 것이 하나뿐이고, 거꾸로 그 q 에서 본 같은 이름 옛 가운데서도 p 가 하나뿐인
+    가장 긴 쪽일 때만(서로 유일한 최선) 짝이다. 그 밖(동률 · 이름 다름)은 이 회차에 짝 없음 — 짝이 빠져 다음 회차에 남은 무리가
+    (1, 1) 이 되면 구조 쌍 규칙(유일한 같은 열쇠 = 옮김 + 이름 바꿈)이 짓는다."""
+
+    def best(src: str, pool: "list[str]") -> "str | None":
+        name: str = src.rpartition("/")[2]
+        depth: "dict[str, int]" = {c: _common_dirs(src, c) for c in pool if c.rpartition("/")[2] == name}
+        if not depth:
+            return None
+        top: int = max(depth.values())
+        winners: "list[str]" = sorted(c for c, d in depth.items() if d == top)
+        return winners[0] if len(winners) == 1 else None
+
+    out: "list[tuple[str, str]]" = []
+    for p in sorted(ps):
+        q: "str | None" = best(p, qs)
+        if q is not None and best(q, ps) == p:
+            out.append((p, q))
+    return out
+
+
 def build_maps(changed: "dict[str, tuple[bytes | None, bytes | None]]", is_test, live_now: "set[str]",
                old_ex: _Exports, new_ex: _Exports, keep_apart: "frozenset[str]" = frozenset()
                ) -> "tuple[Maps, dict[str, dict | None], dict[str, dict | None]]":
-    """바뀐 경로의 옛/새 판에서 대응표를 만든다 — 더 늘지 않을 때까지 되풀이(유일 일치만 · 동률이면 같은 파일 이름 단서 짝이
+    """바뀐 경로의 옛/새 판에서 대응표를 만든다 — 더 늘지 않을 때까지 되풀이(유일 일치만 · 구조 열쇠가 같은 파일이 여럿이면
+    같은 파일 이름 + 경로 공통 앞머리가 서로 유일한 최선일 때만(`_path_tie_pairs`) · 정의가 동률이면 같은 파일 이름 단서 짝이
     양쪽 하나뿐이고 그 본문 무리 전부를 설명할 때만 — 아니면 대응 없음). `keep_apart` 의 지운 경로(이 창 옮김 행의 옛 파일)는
     통째 이동 짝을 짓지 않는다(옮김 행이 먼저 — 옛 파일이 비어 지워져도)."""
     maps = Maps()
@@ -1005,8 +1040,12 @@ def build_maps(changed: "dict[str, tuple[bytes | None, bytes | None]]", is_test,
             if s:
                 sk_old[s].append(p)
         for s, ps in sk_old.items():
-            if len(ps) == 1 and len(sk_new.get(s, [])) == 1:
-                maps.pair(ps[0], sk_new[s][0])
+            qs: "list[str]" = sk_new.get(s, [])
+            if len(ps) == 1 and len(qs) == 1:
+                maps.pair(ps[0], qs[0])
+            elif qs:                                     # 같은 열쇠 여럿 — 서로 유일한 최선만(짝끼리 안 겹침 · `taken` 은 다음 회차에)
+                for old, new in _path_tie_pairs(ps, qs):
+                    maps.pair(old, new)
         _match_defs(maps, old_canon, new_canon, is_test)
         successors: "dict[str, collections.Counter[str]]" = collections.defaultdict(collections.Counter)
         for key, target in {**maps.dm, **maps.rn}.items():

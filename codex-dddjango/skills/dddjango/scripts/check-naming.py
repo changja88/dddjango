@@ -6,7 +6,9 @@
               service(단독 토큰)} · 예외는 #148 의 `api`.
   #30  [path] 자리표시자 이름 파일의 접미 — `<value_object>.py` 류 «서술문·자리표시자»
               자리에 종류 접미를 «다시» 달면(`_value_object.py`·`_entity.py`) 위반.
-  #33  [path] 파일 stem 첫 토큰이 트리 폴더 이름인데 조상에 그 폴더가 없으면 위반.
+  #33  [path] 파일 stem 첫 토큰이 트리 폴더 이름인데 조상에 그 폴더가 없으면 위반 — 접두가 자기 BC 이름 ·
+              같은 BC 애그리거트 이름 «전체» 면 자기 집이라 빼고, 그 이름이 트리 폴더 낱말 한 토큰이면
+              표준 자리 `<이름>_repository.py` · `<이름>_unit_of_work.py` 만 뺀다(2026-12-15 F4-218).
   #34  [path] 같은 접두 = 같은 스코프 — `<use_case>_command/_query/_result` 는 유스케이스
               폴더와 stem 이 일치, `schema_in/out` 은 `schema/` 직계.
   #36  [ast+] 정도 낱말 칸 금지 — 확정: {common,shared,base,core,util(s),helper(s),misc,
@@ -231,7 +233,40 @@ def _kind_folder(root: Path, py: Path) -> str:
 
 # ── #30 · #33 · #34 — 접두·접미 스코프 ──────────────────────────────────────
 
+# #33 — 한 토큰 집 이름이 트리 폴더 낱말이면 접두가 집인지 옆 폴더인지 못 가른다 — 표준 자리 stem 만 집으로 본다(트리 59 · 93 · 97).
+HOME_SLOT_SUFFIXES: "tuple[str, ...]" = ("_repository", "_unit_of_work")
+
+
+def _home_names(bc: Path) -> "set[str]":
+    """#33 의 «자기 집» 이름 — BC 폴더 이름과 같은 BC 애그리거트 이름(2026-12-15 F4-218).
+
+    애그리거트 = `domain_layer/` 직계 폴더 가운데 `<이름>/<이름>.py` 파일 또는 승격 폴더 `<이름>/<이름>/` 가 있는 것(승격
+    폴더가 캐시만 남았으면 뺀다). 다른 BC 이름 · 다른 BC 애그리거트 이름은 집이 아니다."""
+    homes: "set[str]" = {bc.name}
+    domain: Path = bc / "domain_layer"
+    if domain.is_dir():
+        for d in sorted(domain.iterdir()):
+            promoted: Path = d / d.name
+            if d.is_dir() and ((d / f"{d.name}.py").is_file()
+                               or (promoted.is_dir() and not checker_target.cache_only_instance(promoted))):
+                homes.add(d.name)
+    return homes
+
+
+def _home_prefix(stem: str, homes: "set[str]") -> bool:
+    """stem 의 접두가 자기 집 이름 «전체» 인가 — 여러 토큰 집은 그 이름 그대로 · `<집>_…`, 한 토큰 집은 표준 자리 stem
+    (`<집>_repository` · `<집>_unit_of_work`)만. 집 이름의 첫 낱말만 맞는 파일은 집을 가리키지 않는다."""
+    for home in homes:
+        if "_" in home:
+            if stem == home or stem.startswith(home + "_"):
+                return True
+        elif stem in {home + suffix for suffix in HOME_SLOT_SUFFIXES}:
+            return True
+    return False
+
+
 def _check_prefix_suffix(root: Path, bc: Path, f: Findings) -> None:
+    homes: "set[str]" = _home_names(bc)
     for py in _py_files(bc):
         stem, parts = py.stem, py.relative_to(bc).parts
         if stem == "__init__" or py.name in _TREE_FILE_NAMES:
@@ -252,13 +287,15 @@ def _check_prefix_suffix(root: Path, bc: Path, f: Findings) -> None:
         # 단 #335 가 소유하는 `django_<bc>/models/<entity>_model.py` 자리는 대상이 아니다 —
         # entity 이름의 첫 토큰이 트리 폴더명과 겹치는 것은 #335 준수의 합법 귀결이다
         # (예: EventStreamModel → event_stream_model.py · 스펙 대장 #33 부칙 2026-08-25).
+        # 접두가 자기 BC 이름 · 같은 BC 애그리거트 이름 전체면 자기 집을 가리킨다(`_home_prefix` · 부칙 2026-12-15 F4-218).
         first = stem.split("_", 1)[0]
         model_slot = (
             stem.endswith("_model")
             and py.parent.name == "models"
             and py.parent.parent.name.startswith("django_")
         )
-        if first in _TREE_DIR_NAMES and first not in parts[:-1] and stem != first and not model_slot:
+        if (first in _TREE_DIR_NAMES and first not in parts[:-1] and stem != first and not model_slot
+                and not _home_prefix(stem, homes)):
             if not any(seg.startswith(first) for seg in parts[:-1]):
                 f.add("#33", _rel(root, py),
                       f"접두 `{first}_` 가 조상 폴더에 없다 — 접두는 자기가 «속한» 곳을 가리키고 "

@@ -8,7 +8,7 @@
 차례 · 까닭 · 슬라이스 허용 · 창 단위 미검출 · 명세 sha 결속 · G2 원점)을 보고, 모든 사례에서 «바이트가 바뀐 시험 쪽 파일 수 = 감사 키 낸 파일 + red 파일»
 (자동 초록 0)을 따로 센다. G1 스냅숏(refactor_audit.changes_snapshot)은 사례가 정한 값을 돌려주는 대역으로 바꿔 끼운다(명세
 판형은 refactor_audit 픽스처 몫) — `--stub-support` 면 behavior_support 도 k0 서명 그대로의 대역을 쓴다.
-`--only-group`(묶음 창 사례) · `--only-new`(2.43.0 · 2.44.0 · 2.46.0 새 갈래 사례 — `slice#SW2+SW8` 꼴이면 그 묶음의 그 사례만)는 `--mutation-test` 가
+`--only-group`(묶음 창 사례) · `--only-new`(2.43.0 · 2.44.0 · 2.46.0 · 2.46.1 새 갈래 사례 — `slice#SW2+SW8` 꼴이면 그 묶음의 그 사례만)는 `--mutation-test` 가
 변이 scripts 사본에 대고 돈다.
 exit 0 = 전건 기대 일치 · 1 = 불일치.
 """
@@ -208,7 +208,7 @@ def cases() -> "list[tuple]":
         ("0T 케이스 추가", "test",
          lambda r: _write(r, {"app/test/test_service.py": BASE["app/test/test_service.py"]
                               + "\n\ndef test_more() -> None:\n    assert True\n"}), True, 2, "케이스 추가"),
-    ] + review_j_cases() + name_clue_cases()
+    ] + review_j_cases() + name_clue_cases() + path_tie_cases()
 
 
 # 이름 단서 짝(F4-196) — 이름 뺀 본문이 같은 정의 여럿을 한 창에서 개명(같은 파일 · 새 이름이 옛 이름을 품는 쌍이 양쪽 하나뿐 ·
@@ -297,6 +297,119 @@ def name_clue_cases() -> "list[tuple]":
          True, 2, "치환으로",
          {**_nc_files({"one": ("Foo",), "other": ("FooError",)}, ("Foo", "FooError"))}),
     ]
+
+
+# 구조 쌍 경로 동률 풀기(F4-217 · F4-223 · 2.46.1) — 구조 열쇠(`_skeleton`)가 같은 .py 여럿을 한 창에서 함께 옮김. 같은 열쇠 무리에서
+# 같은 파일 이름 + 경로 공통 앞머리가 서로 유일한 최선일 때만 짝이고, 소거 뒤 (1, 1) 은 구조 쌍 규칙이 짓는다. 기능 모드 0C close 와
+# 리팩토링 모드 0C 처분이 같은 `build_maps` 를 쓰므로 장면마다 둘 다 돈다(`--only-new pair`) — 리팩토링 모드는 같은 꼴을 대상 BC
+# 안(`app/` → `application/core/`)에 둔다. 라벨 끝 괄호는 2.46.0 판의 결과다.
+PT_LEN: str = "from typing import Final\n\nMINIMUM: Final[int] = 30\n\n\ndef minimum_length() -> int:\n    return MINIMUM\n"
+PT_CONST: str = "from typing import Final\n\nMINIMUM: Final[int] = 30\n"
+PT_PLUS: str = PT_LEN.replace("MINIMUM: Final[int] = 30\n", "MINIMUM: Final[int] = 30\nMAXIMUM: Final[int] = 90\n")
+
+
+def _pt_doc(who: str) -> str:
+    """docstring 만 다른 본문(구조 열쇠는 PT_LEN 과 같다)."""
+    return f'"""{who} 최소 길이."""\n' + PT_LEN.replace("    return MINIMUM", f'    """{who} 쪽."""\n    return MINIMUM')
+
+
+def _pt(label: str, green: bool, old: "dict[str, str]", new: "dict[str, str]", follow: "tuple[tuple[str, str], ...]",
+        keep: "dict[str, str] | None" = None, name: str = "minimum_length") -> dict:
+    """장면 — 옛 파일을 모두 지우고 새 파일을 쓴다 · 시험은 `follow` 차례로 (기준 판 경로 → 새 판에서 가리키는 경로) import 하나와
+    케이스 하나씩(`name` 이 소문자면 부른다)."""
+    return {"label": label, "green": green, "old": old, "new": new, "follow": follow, "keep": keep or {}, "name": name}
+
+
+def _pt_scenes() -> "list[dict]":
+    a0, b0, g0 = "app/alpha/vo/length/min_len.py", "app/beta/vo/length/min_len.py", "app/gamma/vo/length/min_len.py"
+    a1, b1, g1 = "app/alpha/vo/min_len.py", "app/beta/vo/min_len.py", "app/gamma/vo/min_len.py"
+    two: "Callable[[str], dict[str, str]]" = lambda body: {a0: body, b0: body}  # noqa: E731
+    card, deck = "app/domain_layer/card/value_object/", "app/domain_layer/deck/value_object/"
+    xa, xc, xg, xz = "x/a/b/a/f.py", "x/a/b/c/f.py", "x/a/b/c/g/f.py", "x/z/f.py"
+    return [
+        # 옛 판 red · 새 판 green
+        _pt("풀기 — BC 둘(`<bc>/vo/length/` → `<bc>/vo/`) → green(2.46.0 red)", True, two(PT_LEN), {a1: PT_LEN, b1: PT_LEN},
+            ((a0, a1), (b0, b1))),
+        _pt("풀기 — BC 셋 → green(2.46.0 red)", True, {**two(PT_LEN), g0: PT_LEN}, {a1: PT_LEN, b1: PT_LEN, g1: PT_LEN},
+            ((a0, a1), (b0, b1), (g0, g1))),
+        _pt("모으기 — BC 둘(`<bc>/vo/` → `<bc>/vo/length/`) → green(2.46.0 red)", True, {a1: PT_LEN, b1: PT_LEN}, two(PT_LEN),
+            ((a1, a0), (b1, b0))),
+        _pt("같은 BC 애그리거트 둘(`domain_layer/<aggregate>/value_object/length/` 풀기) → green(2.46.0 red)", True,
+            {card + "length/min_len.py": PT_LEN, deck + "length/min_len.py": PT_LEN},
+            {card + "min_len.py": PT_LEN, deck + "min_len.py": PT_LEN},
+            ((card + "length/min_len.py", card + "min_len.py"), (deck + "length/min_len.py", deck + "min_len.py"))),
+        _pt("docstring 만 다른 두 파일 풀기 → green(2.46.0 red)", True, {a0: _pt_doc("알파"), b0: _pt_doc("베타")},
+            {a1: _pt_doc("알파"), b1: _pt_doc("베타")}, ((a0, a1), (b0, b1))),
+        _pt("상수만 든 파일 풀기 → green(2.46.0 red)", True, two(PT_CONST), {a1: PT_CONST, b1: PT_CONST}, ((a0, a1), (b0, b1)),
+            name="MINIMUM"),
+        _pt("같은 폴더 이름 다른 두 파일(같은 구조 열쇠)을 함께 하위 폴더로 묶음 → green(2.46.0 red)", True,
+            {a1: _pt_doc("하한"), "app/alpha/vo/max_len.py": _pt_doc("상한")},
+            {a0: _pt_doc("하한"), "app/alpha/vo/length/max_len.py": _pt_doc("상한")},
+            ((a1, a0), ("app/alpha/vo/max_len.py", "app/alpha/vo/length/max_len.py"))),
+        _pt("소거 뒤 (1, 1) — 한 BC 는 하위 폴더로 묶고 다른 BC 는 이름만 바꿈 → green(2.46.0 red)", True, {a1: PT_LEN, b1: PT_LEN},
+            {a0: PT_LEN, "app/beta/vo/minimum_length.py": PT_LEN}, ((a1, a0), (b1, "app/beta/vo/minimum_length.py"))),
+        _pt("한쪽만 최선 — 서로 최선 c → c/g · 소거 a → z 에 시험을 맞춤 → green(2.46.0 red)", True, {xa: PT_LEN, xc: PT_LEN},
+            {xg: PT_LEN, xz: PT_LEN}, ((xa, xz), (xc, xg))),
+        # 붉음 유지
+        _pt("한쪽만 최선 — 시험이 한쪽 최선 a → c/g · c → z 를 따름 → red(2.46.0 red)", False, {xa: PT_LEN, xc: PT_LEN},
+            {xg: PT_LEN, xz: PT_LEN}, ((xa, xg), (xc, xz))),
+        _pt("맞바꿈 — 바이트 같은 파일을 BC 사이로 바꾸고 시험을 상대 모듈로 붙임 → red(2.46.0 red)", False, {a1: PT_LEN, b1: PT_LEN},
+            two(PT_LEN), ((a1, b0), (b1, a0))),
+        _pt("같은 이름 · 같은 앞머리 동률(a · b → c · d) → red(2.46.0 red)", False,
+            {"app/alpha/vo/a/min_len.py": PT_LEN, "app/alpha/vo/b/min_len.py": PT_LEN},
+            {"app/alpha/vo/c/min_len.py": PT_LEN, "app/alpha/vo/d/min_len.py": PT_LEN},
+            (("app/alpha/vo/a/min_len.py", "app/alpha/vo/c/min_len.py"), ("app/alpha/vo/b/min_len.py", "app/alpha/vo/d/min_len.py"))),
+        _pt("짝은 맞되 시험이 다른 모듈(그대로 둔 같은 본문)을 가리킴 → red(2.46.0 red)", False, two(PT_LEN), {a1: PT_LEN, b1: PT_LEN},
+            ((a0, a1), (b0, g1)), keep={g1: PT_LEN}),
+        # green 유지
+        _pt("한 줄 다른 두 파일 풀기(구조 열쇠가 달라 각자 (1, 1)) → green(2.46.0 green)", True, {a0: PT_LEN, b0: PT_PLUS},
+            {a1: PT_LEN, b1: PT_PLUS}, ((a0, a1), (b0, b1))),
+        _pt("BC 마다 나눈 창(한 BC 만 풀기) → green(2.46.0 green)", True, {a0: PT_LEN}, {a1: PT_LEN}, ((a0, a1), (b0, b0)),
+            keep={b0: PT_LEN}),
+    ]
+
+
+def _pt_pkgs(paths: "list[str]") -> "set[str]":
+    return {"/".join(p.split("/")[:i]) + "/__init__.py" for p in paths for i in range(1, p.count("/") + 1)}
+
+
+def _pt_test(paths: "list[str]", name: str) -> str:
+    call: str = "()" if name[0].islower() else ""
+    return ("".join(f"from {p[:-3].replace('/', '.')} import {name} as v{i}\n" for i, p in enumerate(paths))
+            + "".join(f"\n\ndef test_{i}() -> None:\n    assert v{i}{call} == 30\n" for i in range(len(paths))))
+
+
+def _pt_files(scene: dict, refactor: bool) -> "tuple[dict[str, str | None], dict[str, str | None], str]":
+    """(기준 판에 더할 파일, 편집, 시험 경로) — 꾸러미 `__init__.py` 는 판마다 지어 사라진 폴더 것은 지운다."""
+    at: "Callable[[str], str]" = (lambda p: "application/core/" + p.removeprefix("app/")) if refactor else (lambda p: p)
+    test: str = "application/core/test/test_length.py" if refactor else "app/test/test_length.py"
+    olds, news, keep = ({at(p): b for p, b in scene[k].items()} for k in ("old", "new", "keep"))
+    then, now = _pt_pkgs([*olds, *keep]), _pt_pkgs([*news, *keep])
+    pre: "dict[str, str | None]" = {**olds, **keep, **{p: "" for p in then},
+                                    test: _pt_test([at(a) for a, _b in scene["follow"]], scene["name"])}
+    edit: "dict[str, str | None]" = {**{p: None for p in olds}, **{p: None for p in then - now}, **{p: "" for p in now - then},
+                                     **news, test: _pt_test([at(b) for _a, b in scene["follow"]], scene["name"])}
+    return pre, edit, test
+
+
+def path_tie_cases() -> "list[tuple]":
+    """기능 모드 0C close."""
+    out: "list[tuple]" = []
+    for scene in _pt_scenes():
+        pre, edit, _test = _pt_files(scene, False)
+        out.append((f"0C 구조 쌍 경로 동률: {scene['label']}", "code", lambda r, e=edit: _write(r, e), True,
+                    0 if scene["green"] else 2, "close green" if scene["green"] else "치환으로", pre))
+    return out
+
+
+def path_tie_rcases() -> "list[dict]":
+    """리팩토링 모드 0C 처분 — 시험 import 치환이 대응표로 설명되면 묶음 감사(자동 초록 아님) · 아니면 red."""
+    out: "list[dict]" = []
+    for scene in _pt_scenes():
+        pre, edit, test = _pt_files(scene, True)
+        out.append({"label": f"구조 쌍 경로 동률(리팩토링 0C): {scene['label']}", "kind": "code", "files": pre, "edit": _edit(edit),
+                    "expect": {test: ("묶음 감사", ["<module>"]) if scene["green"] else ("red", None)}})
+    return out
 
 
 def _move(repo: Path, old: str, new: str, *subs: "tuple[str, str]") -> None:
@@ -1762,6 +1875,7 @@ def rename_rcases() -> "list[dict]":
     out += rename_review_rcases()
     out += field_rename_rcases()
     out += move_rcases()
+    out += path_tie_rcases()
     return out
 
 
@@ -5683,14 +5797,15 @@ def _only_group(stub_support: bool) -> int:
     return 0
 
 
-NEW_GROUPS: "tuple[str, ...]" = ("move", "ctx", "clue", "map", "g2", "norm", "slice", "bind", "origin")
+NEW_GROUPS: "tuple[str, ...]" = ("move", "ctx", "clue", "map", "g2", "norm", "slice", "bind", "origin", "pair")
 
 
 def _only_new(stub_support: bool, groups: "tuple[str, ...]" = NEW_GROUPS) -> int:
     """새 갈래 사례만 — 2.43.0: move(옮김 행 0T 꼴 확인 · 몫) · ctx(옮김 행 묶임 맥락 — 픽스처 풀이 · 모듈 이름 · 사슬 모듈) · clue(이름
     단서 짝 — 기능 0C · 리팩토링 0C 묶음) · map(정규화 지도) · g2(옮김 verify · G2 접기) / 2.44.0: norm(D 정규화 · 기대 쪽 — 단위
     판정은 대역 준비 없이 · 창 처분 사례만 창 절차로) / 2.46.0(엄격 실행): slice(창 차례 · 까닭 · 슬라이스 허용 · 미검출 · verify) · bind(명세 sha
-    결속) · origin(G2 원점). `slice#SW2+SW8` 꼴이면 그 묶음의 그 사례만. 변이 시험이 scripts 사본에 대고 그 변이의 묶음만 돈다."""
+    결속) · origin(G2 원점) / 2.46.1: pair(구조 쌍 경로 동률 — 기능 0C · 리팩토링 0C). `slice#SW2+SW8` 꼴이면 그 묶음의 그 사례만.
+    변이 시험이 scripts 사본에 대고 그 변이의 묶음만 돈다."""
     fails: "list[str]" = []
     ran: int = 0
     strict: "list[tuple[str, tuple[str, ...]]]" = [(g.partition("#")[0], tuple(x for x in g.partition("#")[2].split("+") if x))
@@ -5702,11 +5817,15 @@ def _only_new(stub_support: bool, groups: "tuple[str, ...]" = NEW_GROUPS) -> int
         cases_ = name_clue_cases()
         ran += len(cases_)
         fails += [msg for case in cases_ for msg in [run_case(*case)] if msg]
+    if "pair" in groups:
+        cases_ = path_tie_cases()
+        ran += len(cases_)
+        fails += [msg for case in cases_ for msg in [run_case(*case)] if msg]
     with tempfile.TemporaryDirectory(prefix="bg-stub-") as stub:
         _setup_refactor(Path(stub), stub_support)
         group: "list[dict]" = [case for case in move_rcases() if ("ctx" if case.get("ctx") else "move") in groups] + (
             [case for case in rename_rcases() if "이름 단서 짝" in case["label"]] if "clue" in groups else []) + (
-            norm_rcases() if "norm" in groups else [])
+            norm_rcases() if "norm" in groups else []) + (path_tie_rcases() if "pair" in groups else [])
         ran += len(group)
         for case in group:
             msg, _counts = run_rcase(case)
@@ -6067,6 +6186,13 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
         ('case_units=_case_units(opened["cases"], cases_now)', "case_units=_case_units(cases_now)"),)),
     ("V 밖 케이스 단위 — 기준 판만", "behavior_guard.py", "slice#SW22C", (
         ('case_units=_case_units(opened["cases"], cases_now)', 'case_units=_case_units(opened["cases"])'),)),
+    # 2.46.1 구조 쌍 경로 동률 풀기(F4-217 · F4-223)
+    ("구조 쌍 경로 동률 풀기 끔(고침 되돌림)", "behavior_guard.py", "pair", (("            elif qs:", "            elif False:"),)),
+    ("경로 동률 역방향 검사 뺌(차례대로 먼저 온 옛이 가져감)", "behavior_guard.py", "pair", (
+        ("        if q is not None and best(q, ps) == p:", "        if q is not None and q not in {b for _a, b in out}:"),)),
+    ("경로 동률 같은 파일 이름 조건 뺌", "behavior_guard.py", "pair", (('for c in pool if c.rpartition("/")[2] == name}', "for c in pool}"),)),
+    ("경로 동률 동률이면 아무거나 짝", "behavior_guard.py", "pair", (
+        ("        return winners[0] if len(winners) == 1 else None", "        return winners[0]"),)),
 )
 
 

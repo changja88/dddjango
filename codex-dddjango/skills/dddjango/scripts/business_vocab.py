@@ -122,8 +122,9 @@ FRAMEWORK_HOMONYMS = frozenset({
     # 식별 · 사전 키 — BC 의 멱등 키 · 키로 찾기 · 물은 항목 키 이름 ↔ framework 의 키 · 사전 키 정렬(RFC 8785 JCS).
     "key", "keys",
     # 병렬 작업 능력의 낱말 — BC 의 «작업 풀 없음» 열거 값 · «…없음» 예외 · 남은 초 · 기다림 · 다 씀 · «이내» 조건 ↔ framework
-    # 병렬 작업 능력의 시한 실행 · 풀 없음 예외 · 대기 초.
-    "pool", "unavailable", "seconds", "wait", "run", "within",
+    # 병렬 작업 능력의 시한 실행 · 풀 없음 예외 · 대기 초. task 는 BC 고정 문구 키 값(`…_task`)이 합집합 출처 ↔ framework 병렬
+    # 작업 능력 계약의 인자 `task` · `tasks`(2026-12-15 F4-215 — 현장 합집합 출처는 task 뿐이고 tasks 는 key · keys 처럼 짝 등재).
+    "pool", "unavailable", "seconds", "wait", "run", "within", "task", "tasks",
     # 업무 뜻과 겹치는 낱말 — BC 의 문헌 식별 값(work) · 가입(register) ↔ framework 병렬 작업 · 작업 등록.
     "work", "register",
     # JSON 값 · 컨테이너 영어 — BC 의 JSON 문서 값 · 범위 수열 ↔ pure/ JSON 값 별칭 · `collections.abc` 의 `Mapping` · `Sequence`
