@@ -1497,8 +1497,9 @@ def _port_members_ok(cls: ast.ClassDef, names: _PortModuleNames, path: Path, bus
 def _port_field_ok(ann: ast.expr, names: _PortModuleNames, path: Path, busy: set[tuple[Path, str]]) -> bool:
     """포트 자료 칸 주석이 자료 꼴인가 — `None` · `...` 글자, 다시 묶이지 않은 내장 값 · 그릇(`type` 뺌), 표준 값 이름
     (`_STD_DATA`), `typing` 의 꾸밈(`_DATA_TYPING`), `|`, 내장 그릇 첨자, 같은 모듈의 클래스 · 같은 BC 포트 자료(되풀이 판정),
-    domain_layer 값 객체 칸(`checker_target.value_object_module` · R-0589)에서 들인 이름만으로 된 꼴. `Callable` · `object` ·
-    `Any` · `type[…]` · 글자 주석 · 속성 · 그 밖 이름은 자료가 아니다."""
+    domain_layer 값 객체 칸(`checker_target.value_object_module` · R-0589)에서 들인 자료 클래스(도메인 갈래와 같은 구조 검사
+    `_domain_data_class` — 그 모듈의 별칭 · 다시 내보낸 이름은 아니다)만으로 된 꼴. `Callable` · `object` · `Any` · `type[…]` ·
+    글자 주석 · 속성 · 그 밖 이름은 자료가 아니다."""
     if isinstance(ann, ast.Constant):
         return ann.value is None or ann.value is Ellipsis
     if isinstance(ann, ast.Name):
@@ -1508,7 +1509,8 @@ def _port_field_ok(ann: ast.expr, names: _PortModuleNames, path: Path, busy: set
         if origin is None:
             return ann.id in _DATA_BUILTINS and ann.id != "type" and ann.id not in names.bound
         module, original = origin
-        return (original in _STD_DATA.get(module, frozenset()) or checker_target.value_object_module(module)
+        return (original in _STD_DATA.get(module, frozenset())
+                or (checker_target.value_object_module(module) and _domain_data_class(path, module, original))
                 or (_port_module(module, names.bc) and _port_data_class(path, module, original, busy)))
     if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
         return _port_field_ok(ann.left, names, path, busy) and _port_field_ok(ann.right, names, path, busy)

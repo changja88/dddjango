@@ -314,10 +314,11 @@ def _pt_doc(who: str) -> str:
 
 
 def _pt(label: str, green: bool, old: "dict[str, str]", new: "dict[str, str]", follow: "tuple[tuple[str, str], ...]",
-        keep: "dict[str, str] | None" = None, name: str = "minimum_length") -> dict:
+        keep: "dict[str, str] | None" = None, name: str = "minimum_length", cite: bool = False) -> dict:
     """장면 — 옛 파일을 모두 지우고 새 파일을 쓴다 · 시험은 `follow` 차례로 (기준 판 경로 → 새 판에서 가리키는 경로) import 하나와
-    케이스 하나씩(`name` 이 소문자면 부른다)."""
-    return {"label": label, "green": green, "old": old, "new": new, "follow": follow, "keep": keep or {}, "name": name}
+    케이스 하나씩(`name` 이 소문자면 부른다 · `cite` 면 단언 메시지에 그 파일 경로 글자를 단다 — 경로 대응(fm)까지 본다)."""
+    return {"label": label, "green": green, "old": old, "new": new, "follow": follow, "keep": keep or {}, "name": name,
+            "cite": cite}
 
 
 def _pt_scenes() -> "list[dict]":
@@ -361,6 +362,15 @@ def _pt_scenes() -> "list[dict]":
             (("app/alpha/vo/a/min_len.py", "app/alpha/vo/c/min_len.py"), ("app/alpha/vo/b/min_len.py", "app/alpha/vo/d/min_len.py"))),
         _pt("짝은 맞되 시험이 다른 모듈(그대로 둔 같은 본문)을 가리킴 → red(2.46.0 red)", False, two(PT_LEN), {a1: PT_LEN, b1: PT_LEN},
             ((a0, a1), (b0, g1)), keep={g1: PT_LEN}),
+        # (1, m>1) · (k>1, 1) 무리 — 가까운 쪽이 정렬 첫 자리가 아니게 둔다(경로를 안 보고 첫 후보와 짓는 변이를 죽인다)
+        _pt("(1, 2) 옛 하나 · 새 둘 — 같은 이름 가까운 새 자리와 짝 · 먼 쪽은 새 파일 → green(2.46.0 red)", True, {b0: PT_LEN},
+            {a1: PT_LEN, b1: PT_LEN}, ((b0, b1),)),
+        _pt("(1, 2) 옛 하나 · 새 둘 — 시험이 먼 새 자리를 따름 → red(2.46.0 red)", False, {b0: PT_LEN}, {a1: PT_LEN, b1: PT_LEN},
+            ((b0, a1),)),
+        _pt("(2, 1) 옛 둘 · 새 하나 — 가까운 옛과 짝 · 먼 옛은 지움 · 시험이 옮긴 경로 글자를 따름 → green(2.46.0 red)", True,
+            two(PT_LEN), {b1: PT_LEN}, ((b0, b1),), cite=True),
+        _pt("(2, 1) 옛 둘 · 새 하나 — 시험이 먼 옛 경로 글자를 새 하나로 따름 → red(2.46.0 green — 정렬 첫 옛과 짝)", False,
+            two(PT_LEN), {b1: PT_LEN}, ((a0, b1),), cite=True),
         # green 유지
         _pt("한 줄 다른 두 파일 풀기(구조 열쇠가 달라 각자 (1, 1)) → green(2.46.0 green)", True, {a0: PT_LEN, b0: PT_PLUS},
             {a1: PT_LEN, b1: PT_PLUS}, ((a0, a1), (b0, b1))),
@@ -373,10 +383,11 @@ def _pt_pkgs(paths: "list[str]") -> "set[str]":
     return {"/".join(p.split("/")[:i]) + "/__init__.py" for p in paths for i in range(1, p.count("/") + 1)}
 
 
-def _pt_test(paths: "list[str]", name: str) -> str:
+def _pt_test(paths: "list[str]", name: str, cite: bool = False) -> str:
     call: str = "()" if name[0].islower() else ""
+    tails: "list[str]" = [f', "{p}"' if cite else "" for p in paths]
     return ("".join(f"from {p[:-3].replace('/', '.')} import {name} as v{i}\n" for i, p in enumerate(paths))
-            + "".join(f"\n\ndef test_{i}() -> None:\n    assert v{i}{call} == 30\n" for i in range(len(paths))))
+            + "".join(f"\n\ndef test_{i}() -> None:\n    assert v{i}{call} == 30{tail}\n" for i, tail in enumerate(tails)))
 
 
 def _pt_files(scene: dict, refactor: bool) -> "tuple[dict[str, str | None], dict[str, str | None], str]":
@@ -386,9 +397,9 @@ def _pt_files(scene: dict, refactor: bool) -> "tuple[dict[str, str | None], dict
     olds, news, keep = ({at(p): b for p, b in scene[k].items()} for k in ("old", "new", "keep"))
     then, now = _pt_pkgs([*olds, *keep]), _pt_pkgs([*news, *keep])
     pre: "dict[str, str | None]" = {**olds, **keep, **{p: "" for p in then},
-                                    test: _pt_test([at(a) for a, _b in scene["follow"]], scene["name"])}
+                                    test: _pt_test([at(a) for a, _b in scene["follow"]], scene["name"], scene["cite"])}
     edit: "dict[str, str | None]" = {**{p: None for p in olds}, **{p: None for p in then - now}, **{p: "" for p in now - then},
-                                     **news, test: _pt_test([at(b) for _a, b in scene["follow"]], scene["name"])}
+                                     **news, test: _pt_test([at(b) for _a, b in scene["follow"]], scene["name"], scene["cite"])}
     return pre, edit, test
 
 
@@ -403,12 +414,13 @@ def path_tie_cases() -> "list[tuple]":
 
 
 def path_tie_rcases() -> "list[dict]":
-    """리팩토링 모드 0C 처분 — 시험 import 치환이 대응표로 설명되면 묶음 감사(자동 초록 아님) · 아니면 red."""
+    """리팩토링 모드 0C 처분 — 시험 import 치환이 대응표로 설명되면 묶음 감사(자동 초록 아님 · 경로 글자를 단 케이스도 단위) · 아니면 red."""
     out: "list[dict]" = []
     for scene in _pt_scenes():
         pre, edit, test = _pt_files(scene, True)
+        units: "list[str]" = ["<module>"] + ([f"test_{i}" for i in range(len(scene["follow"]))] if scene["cite"] else [])
         out.append({"label": f"구조 쌍 경로 동률(리팩토링 0C): {scene['label']}", "kind": "code", "files": pre, "edit": _edit(edit),
-                    "expect": {test: ("묶음 감사", ["<module>"]) if scene["green"] else ("red", None)}})
+                    "expect": {test: ("묶음 감사", units) if scene["green"] else ("red", None)}})
     return out
 
 
@@ -6193,6 +6205,10 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("경로 동률 같은 파일 이름 조건 뺌", "behavior_guard.py", "pair", (('for c in pool if c.rpartition("/")[2] == name}', "for c in pool}"),)),
     ("경로 동률 동률이면 아무거나 짝", "behavior_guard.py", "pair", (
         ("        return winners[0] if len(winners) == 1 else None", "        return winners[0]"),)),
+    ("(1, m>1) · (k>1, 1) 무리를 경로 동률 풀기에서 뺌", "behavior_guard.py", "pair", (
+        ("            elif qs:", "            elif len(ps) > 1 and len(qs) > 1:"),)),
+    ("(1, m>1) · (k>1, 1) 무리는 경로 안 보고 정렬 첫 후보와 짝", "behavior_guard.py", "pair", (
+        ("            elif qs:", "            elif len(ps) == 1 or len(qs) == 1:\n                maps.pair(ps[0], qs[0])\n            elif qs:"),)),
 )
 
 

@@ -490,7 +490,8 @@ _PORT_FAILURE_IMPORT: str = ("포트 실패가 domain_layer 의 값 객체 칸 �
 
 def _annotation_nodes(mod: ast.Module) -> "set[int]":
     """주석 자리 마디(id) — 모든 변수 주석(클래스 칸 · 함수 지역 · 모듈 변수 · `self.x: T = …`) · 매개변수 · 반환 주석(하우스룰
-    «모든 이름은 첫 대입에 타입» 이 거는 자리 모두)과 그 안 마디."""
+    «모든 이름은 첫 대입에 타입» 이 거는 자리 모두)과 그 안 마디. 주석 안 `:=` 의 값은 이름에 담겨 주석 밖으로 나가므로
+    (`_x: (_Base := X) = None` 뒤 `class E(_Base)`) 주석 자리가 아니다."""
     out: "set[int]" = set()
     for n in ast.walk(mod):
         anns: "list[ast.expr | None]" = []
@@ -502,7 +503,8 @@ def _annotation_nodes(mod: ast.Module) -> "set[int]":
             anns.append(n.returns)
         for ann in anns:
             if ann is not None:
-                out |= {id(x) for x in ast.walk(ann)}
+                bound_out: "set[int]" = {id(x) for w in ast.walk(ann) if isinstance(w, ast.NamedExpr) for x in ast.walk(w.value)}
+                out |= {id(x) for x in ast.walk(ann)} - bound_out
     return out
 
 

@@ -649,7 +649,7 @@
         "workspace/eval/fixtures/bounce_counter/expected.json": "2de2acde68dd4a255db02dc5316e1263bbb5fbb93b39b86e3b458007626189b9",
         "workspace/tools/collect_violations.py": "b1376af5cab3714a89f4a0b464e8d7c7d3b78ad42b1bfbd1dc74cfce0eff93de",
         "workspace/tools/construct_drift_report.py": "9303ab27f0812064bc5badb1aebec8fccdf4fa7c088b6db7afae02a02bd408a8",
-        "workspace/tools/field_report_checker_smoke.py": "50c5600c22105689f8184fdb8b142d523444fc9df517ec069997e39c149196b0",
+        "workspace/tools/field_report_checker_smoke.py": "19c03be2f2f9f5f2ce429cbbbeeb8943c3061877a00118decec16bfcee761b79",
         "workspace/tools/findings_count_matrix.py": "827d4e1681bb640cdee725ec9e7037716d04d2cba4b04ca98d0ac8cfaa795c21",
         "workspace/tools/firing_probe.py": "09994ac306dbb06dfce46429bdd8701cdd39bf6964f515e596dbae3dbd918003",
         "workspace/tools/manifest_seal.py": "91c0d169792662b862f2e736fcf49af68e60cd1a536af80e47d74fe8a54db55f",
@@ -686,7 +686,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "0e8176e45fd932ba6902ce7ffbe228ee38aa3ad8a22cbb499c7c8841014a7bca",
+      "tree_sha256": "c54ea8b86fd923c4fc937fef69b997dde6706e29bd35c3f5619f54daa2fe8a1a",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -710,7 +710,7 @@
     },
     "packs": {
       "files": {
-        "dddjango/scripts/pregate_symbol_kinds.json": "a92d85adde35748ab5b11b8c1f5569959a639f8fee075edeadeffb4b2ec76dcc",
+        "dddjango/scripts/pregate_symbol_kinds.json": "ac9c699091f000815a3d288967266484e0f640d4e65a4f83aff888a4efabcb44",
         "dddjango/scripts/rulepack.json": "2134e0b6ecb68f7507c02c62d74772bf1c1c7f6ce6d03dff927a4631f7b001e0",
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md": "d58f333010f15b4f3caced95b8190e9873867bee4d9b34bd6455d27699f8b34c"
       },
@@ -720,7 +720,7 @@
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md"
       ],
       "n_files": 3,
-      "tree_sha256": "8e12d77c6d1fec0f2854d074ac2d868faa590a1a41336f848d05c93f62c664d5",
+      "tree_sha256": "b8d04516070287d6767fcfbc1280d06b292a0036b2717a5bec5e0f812e2d5d1e",
       "why": "C암 규칙 팩과 B암 재료. 팩이 바뀌면 처치 자체가 바뀐다."
     },
     "pipeline": {
@@ -902,7 +902,7 @@
         "dddjango/scripts/check-choices-literal-consumption.py": "53c247fb70df2c999e9345ce6ed61152c6bd6d7ce03de4a430e3c86a4c70f59d",
         "dddjango/scripts/check-common-container.py": "62806727094cd74a25b85adf42f45df7c89ef28886117b63c8f8827d25681735",
         "dddjango/scripts/check-composition-root.py": "f500aab54c4446199e65b074a7cfaea476dd32a8633d48d6d20d6e41e261a35d",
-        "dddjango/scripts/check-context-isolation.py": "36015dce3791ad99c49ccd3381ea16e535df25312fb4d97368e453bd75a2d298",
+        "dddjango/scripts/check-context-isolation.py": "80798f9388f1ed88c6d7af9f26384f46b38cfd8ad3d13d4dda1ca50613044b0e",
         "dddjango/scripts/check-db-table.py": "23163a9162e50b679504a4087ff4b737522b66efe41dfd1b9f50e495b2c7b0cb",
         "dddjango/scripts/check-domain-model.py": "1d91a0508ea1834aa9a20b2e03e43ed59e49be607542f2336209d4b737d5b99e",
         "dddjango/scripts/check-error-centralization.py": "581f69f6407de9f344b3588a48c4390d46df64db11612ae1278e607c73e90351",
@@ -914,11 +914,11 @@
         "dddjango/scripts/check-naming.py": "b4ccb27c38c9b5b73d854205abbb657e6d841f0da7be751e019e09160c90e0a7",
         "dddjango/scripts/check-ninja-boundary-middleware.py": "6e1e7055bc50ae90859974d0b339b49b788387c6d6dc075cf90b2f3dfb49fe0d",
         "dddjango/scripts/check-openapi-error-declaration.py": "9072ac22a8a8d0a506ca8c7ecc6c0d4e945a6b048fbf9ae551be5ed274b5ace4",
-        "dddjango/scripts/check-port-adapter-pairing.py": "fff6674a681e10c0ada53b409d3eb335ac3dbf080aa1f8b35d7069cc3aa4c680",
+        "dddjango/scripts/check-port-adapter-pairing.py": "2d5107a9494b7b1c09b3f40c963eaa37c5e0d593790810fbeb1c6be2e836e138",
         "dddjango/scripts/check-public-surface-annotation.py": "52deb64334ab00e67cc19b691d00fb7a9efdc66669c5f374c821a41e9d5d17bf",
         "dddjango/scripts/check-response-schema-bypass.py": "8460a45d829b8516782fe98acbf80f4eaa8cf84abba89097034ea77aa67bbd17",
         "dddjango/scripts/check-synthetic-infra-exc.py": "6f50f3b6a770d596c8411ed45c0b456a9bfe5f46ab4def3014d9f7e2fb0c6713",
-        "dddjango/scripts/check-test-config.py": "0e6abb0d574791dec0e4f3da3af1c944f1aae6a87945471674a5e42eb49c1337",
+        "dddjango/scripts/check-test-config.py": "47211dddaee7b388e906f838a42d4bed5c17986bc531f429f65d6d3fb8c91677",
         "dddjango/scripts/check-transaction-boundary.py": "07c5087ed9655655a1627ad05825a45246be3c32e3f7a754f1941378c8bc1a69",
         "dddjango/scripts/check-transient-overmapping.py": "52d2952074543bf2d84c006ab16f9fd5d863c872b2302fe87fd26ca7748e908b",
         "dddjango/scripts/check-usecase-dto-placement.py": "61c3af31eadfa355658e4faa7a4247974d46e92b778d081a763f3e39e4965d38",
@@ -955,7 +955,7 @@
         "workspace/tools/ab_score.py"
       ],
       "n_files": 43,
-      "tree_sha256": "3dea9c80d383cc6cf9dff0fc0ae6ebcdb70fb40760aeac7c67678943e3be0e21",
+      "tree_sha256": "fd942814420e16058fd3f42374065f8219227a0530811715bbc7a3cf635ba907",
       "why": "판정 스칼라(결정적 검사기 위반 수)를 만드는 전부. 발주·암 산출물을 보기 전에 동결한다 — 산출물을 본 뒤 채점기를 만지면 판정 교락(L-M #4)."
     }
   },
@@ -1003,11 +1003,11 @@
     "cache-claude_path": "/Users/me/.claude/plugins/cache/changja88-dddjango/dddjango/2.45.1/scripts",
     "cache-codex": "2b1798d247064b674e4903f8b5cf7dca35bf09f9bf0015618bc7864c53352ac3",
     "cache-codex_path": "/Users/me/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.0/skills/dddjango/scripts",
-    "source-claude": "ed5c41f8b8e74e510f4921154620873d8d22cfdc1f497a41de4bb835d110984a",
-    "source-codex": "ed5c41f8b8e74e510f4921154620873d8d22cfdc1f497a41de4bb835d110984a"
+    "source-claude": "b130f8c2a146eb499ad2bebf5fef086b0b1d622d4245051f75572186b5179892",
+    "source-codex": "b130f8c2a146eb499ad2bebf5fef086b0b1d622d4245051f75572186b5179892"
   },
-  "sealed_commit": "7c6446b517077e3fd00fc3fc7ec09a79d696e3bf",
-  "self_sha256": "77ebd28177b89890552ebced85ce009ce418d78ed154e18c36e72facfa306ecd",
+  "sealed_commit": "b6815ca7d5c1f705ca55c9b8cb0bd370968fdf21",
+  "self_sha256": "c934b68881836acc2448ffc902608a7b04b6b126a9ced678fc99b4e1bc962785",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

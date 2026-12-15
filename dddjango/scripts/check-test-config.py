@@ -40,8 +40,9 @@
   #389 `test/integration/` 은 진짜 DB 를 켠다 — DB 신호가 하나도 없는 test 파일은 위반.
   #390 `test/e2e/` 는 입구를 거친다 — TestClient/Client·cron_job 신호가 없으면 위반
        (자기 BC `driving_layer.cron_job` import 는 입구라 구현 칸 import 로 세지 않는다). 자기 BC
-       `test/e2e/` · `driving_layer/cron_job/` 모듈이나 저장소 뿌리 기동 모듈(`application/` · `framework/` 밖 ·
-       `manage` 아님)을 `sys.executable -m <모듈>` 로 띄운 별도 프로세스도 입구다(2026-12-15 F4-224).
+       `test/e2e/` · `driving_layer/cron_job/` 모듈이나 저장소 뿌리 기동 모듈(`application/` · `framework/` · 뿌리
+       시험 폴더 밖 · `manage` 아님)을 `sys.executable -m <모듈>` 로 띄운 별도 프로세스도 입구다 — 띄운 `test/e2e/`
+       모듈이 상대 import 로 자기 BC 구현 칸에 닿으면 아니다(2026-12-15 F4-224).
   #391 `factories/` 는 `integration/` «안»이 아니라 그 형제다.
   #392 `factories/` 에는 factory_boy 팩토리와 `make_` 로 시작하는 만드는 함수만 온다(맨 위 정의마다 — 비공개
        `_` 도우미(함수 · 클래스) · import · 상수는 곁에 둔다 · 가짜 구현 · pytest 고정물 · 시험 · 그 밖 공개 클래스 ·
@@ -449,18 +450,64 @@ def _module_constant(mod: ast.Module, name: str) -> "str | None":
     return None
 
 
+def _own_impl(parts: "tuple[str, ...]", bc: Path) -> bool:
+    """점 이름 마디가 자기 BC 구현 칸(`IMPL_LAYERS` — 입구인 `driving_layer/cron_job` 은 뺀다)인가."""
+    return (len(parts) > 2 and parts[0] == "application" and parts[1] == bc.name and parts[2] in IMPL_LAYERS
+            and list(parts[2:4]) != CRON_JOB_ENTRANCE)
+
+
+def _own_e2e_module(parts: "tuple[str, ...]", bc: Path, root: Path) -> "Path | None":
+    """점 이름 마디가 자기 BC `test/e2e/` 아래 모듈이면 그 파일(`<경로>.py` · `<경로>/__init__.py`)."""
+    if len(parts) <= 4 or list(parts[:4]) != ["application", bc.name, "test", "e2e"]:
+        return None
+    path: Path = root.joinpath(*parts)
+    return next((f for f in (path.with_suffix(".py"), path / "__init__.py") if f.is_file()), None)
+
+
+def _e2e_reaches_impl(module_file: Path, bc: Path, root: Path, seen: "set[Path]") -> bool:
+    """자기 BC `test/e2e/` 모듈이 상대 import 로 자기 BC 구현 칸에 닿나 — 둘째 갈래(`_imports_of`)는 절대 import 만 읽어 이 길을
+    못 본다. 그 모듈이 들인 자기 BC `test/e2e/` 모듈도 따라가 본다(절대 import 로 구현 칸에 닿는 도움 모듈은 둘째 갈래가 그 파일에
+    따로 낸다). 상대 import 는 그 파일의 꾸러미 자리에서 절대 이름으로 푼다. 못 읽는 파일은 닿는다고 본다."""
+    if module_file in seen:
+        return False
+    seen.add(module_file)
+    try:
+        mod: ast.Module = ast.parse(module_file.read_text(encoding="utf-8"))
+    except (SyntaxError, OSError, UnicodeDecodeError, ValueError):
+        return True
+    pkg: "tuple[str, ...]" = module_file.relative_to(root).parts[:-1]
+    for node in ast.walk(mod):
+        targets: "list[tuple[str, ...]]" = []
+        if isinstance(node, ast.Import):
+            targets = [tuple(a.name.split(".")) for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level - 1 <= len(pkg):
+            base: "tuple[str, ...]" = ((pkg[:len(pkg) - node.level + 1] if node.level else ())
+                                       + (tuple(node.module.split(".")) if node.module else ()))
+            targets = [base, *(base + (a.name,) for a in node.names)]
+            if node.level and any(_own_impl(t, bc) for t in targets):
+                return True
+        for t in targets:
+            helper: "Path | None" = _own_e2e_module(t, bc, root)
+            if helper is not None and _e2e_reaches_impl(helper, bc, root, seen):
+                return True
+    return False
+
+
 def _launchable_module(dotted: str, bc: Path, root: Path) -> bool:
     """`python -m` 으로 띄워도 되는 자리의 실행 가능한 모듈인가 — 자기 BC `test/e2e/` · `driving_layer/cron_job/` 아래 모듈과
-    저장소 뿌리 기동 모듈(`application/` · `framework/` 밖 · `manage` 아님)이고 `<경로>.py` · `<경로>/__main__.py` 가 있어야 한다
-    (`__init__.py` 만 있는 꾸러미는 `-m` 으로 못 띄운다)."""
+    저장소 뿌리 기동 모듈(`application/` · `framework/` · 뿌리 시험 폴더(`ROOT_TEST_DIRS`) 밖 · `manage` 아님)이고 `<경로>.py` ·
+    `<경로>/__main__.py` 가 있어야 한다(`__init__.py` 만 있는 꾸러미는 `-m` 으로 못 띄운다). 자기 BC `test/e2e/` 모듈은 상대
+    import 로 자기 BC 구현 칸에 닿지 않을 때만이다(`_e2e_reaches_impl`)."""
     parts: "list[str]" = dotted.split(".")
     if not all(p.isidentifier() for p in parts):
         return False
     own: bool = len(parts) > 4 and parts[0] == "application" and parts[1] == bc.name and (
         parts[2:4] == ["test", "e2e"] or parts[2:4] == CRON_JOB_ENTRANCE)
-    boot: bool = parts[0] not in ("application", "framework", "manage")
+    boot: bool = parts[0] not in ("application", "framework", "manage", *ROOT_TEST_DIRS)
     path: Path = root.joinpath(*parts)
-    return (own or boot) and (path.with_suffix(".py").is_file() or (path / "__main__.py").is_file())
+    source: "Path | None" = next((f for f in (path.with_suffix(".py"), path / "__main__.py") if f.is_file()), None)
+    return ((own or boot) and source is not None
+            and not (own and parts[2:4] == ["test", "e2e"] and _e2e_reaches_impl(source, bc, root, set())))
 
 
 def _process_entrance(mod: ast.Module, bc: Path, root: Path) -> bool:
