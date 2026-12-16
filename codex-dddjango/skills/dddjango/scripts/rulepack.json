@@ -15302,7 +15302,7 @@
     },
     {
       "path": "ontology/wiring/implementation-django-ninja-final.ttl",
-      "sha256": "dfec0523f5b7730848ccef399f1685dfe008db82402cba2f800c98dcc5f26202"
+      "sha256": "7ddb5dce97c75507b791145332724a407efcba918216f0a6f6ad2a3acf10dfe0"
     },
     {
       "path": "ontology/wiring/implementation-django-ninja-skill.ttl",
@@ -15639,8 +15639,6 @@
       "R-2913",
       "R-2930",
       "R-0682",
-      "R-0757",
-      "R-0765",
       "R-0075",
       "R-0785",
       "R-0789",
@@ -36359,9 +36357,7 @@
       "aliases": [],
       "block": "dddjango/skills/implementation-django-ninja/references/final.md/s016-4.1/b5",
       "block_order": 5,
-      "checkers": [
-        "check-business-vocabulary.py"
-      ],
+      "checkers": [],
       "document": "dddjango/skills/implementation-django-ninja/references/final.md",
       "expression": "https://numchida.com/ns/djr#R-0757@2026-11-20",
       "label": "인증 실패·인증 필요(인증 틀 뒤 포함)는 401 — 403 으로 답하지 않음(403 은 권한 부족 · CSRF · 출처 거절) · 계약의 로그인 필요 403 은 §5.4 ① 대상 아님(리팩토링 = 바뀌는 것 목록 · 기능 요청 = 그 403 을 바꾸지 않고 리뷰어 nit · 새로 짓는 operation 은 401)",
@@ -36502,9 +36498,7 @@
       "aliases": [],
       "block": "dddjango/skills/implementation-django-ninja/references/final.md/s017-4.2/b4",
       "block_order": 4,
-      "checkers": [
-        "check-business-vocabulary.py"
-      ],
+      "checkers": [],
       "document": "dddjango/skills/implementation-django-ninja/references/final.md",
       "expression": "https://numchida.com/ns/djr#R-0765@2026-08-22",
       "label": "권한 없는 authenticated caller의 403 응답",

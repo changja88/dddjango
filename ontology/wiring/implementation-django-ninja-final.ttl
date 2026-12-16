@@ -426,8 +426,7 @@ djr:R-0755 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-ap
 
 djr:R-0756 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-reviewer> .
 
-djr:R-0757 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api>, <https://numchida.com/ns/djr#a/agent-discipline-reviewer> ;
-    djr:enforcedBy <https://numchida.com/ns/djr#c/check-business-vocabulary.py> .
+djr:R-0757 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api>, <https://numchida.com/ns/djr#a/agent-discipline-reviewer> .
 
 djr:R-0758 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-reviewer> .
 
@@ -445,8 +444,7 @@ djr:R-0763 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-revie
 djr:R-0764 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-reviewer> ;
     djr:enforcedBy <https://numchida.com/ns/djr#c/check-context-isolation.py> .
 
-djr:R-0765 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-reviewer> ;
-    djr:enforcedBy <https://numchida.com/ns/djr#c/check-business-vocabulary.py> .
+djr:R-0765 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-reviewer> .
 
 djr:R-0766 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api> .
 
