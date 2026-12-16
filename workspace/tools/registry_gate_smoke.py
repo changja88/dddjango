@@ -56,7 +56,8 @@ main 위반 커밋 → lane 에서 `git merge --no-ff main`(M) → 판정». 고
   유지 규칙: 게이트 출력 판형(절·진단 행)을 바꾸는 개정은 같은 변경을 직렬 판형 사본(`_SERIAL_GATE_COMMIT` 게이트 +
   그 변경)에도 적용해 이 대조를 유지하거나, R 을 `DJR_REGISTRY_WORKERS=1` 대조로 낮추는 결정을 커밋 메시지에 적는다
   (기준을 병렬 이후 커밋으로 올리면 «직렬 대조»라는 뜻이 사라진다). 계약 줄 차분(2.40.0)은 이 규칙대로 직렬 사본에
-  덧댄다(`_SERIAL_CONTRACT_PATCH` — 자리 셋 · 자리마다 옛 글이 정확히 한 번 바뀌어야 한다).
+  덧댄다(`_SERIAL_CONTRACT_PATCH` — 자리마다 옛 글이 정확히 한 번 바뀌어야 한다). 잔존 측정 실패(현장 보고 밖 ② B12 — 잔존
+  절의 측정 실패 줄 · 원인 줄 · 판정 줄 머리 · 꼬리)도 같은 규칙으로 덧댄다.
 
 사용: python3 registry_gate_smoke.py
 exit 0 = 전 케이스 일치 / exit 2 = 불일치 / exit 1 = 재료 결손.
@@ -301,14 +302,17 @@ _MANY_BADS: "tuple[str, ...]" = (
 # 둘 다 합성 줄 ③ 집합 차분 뒤: 흔들리는 칸만 다른 계약 줄 짝은 잔존. 줄 짓기 · 맞추기 · 짝 함수는 대조할 새 게이트의 것을 부르되,
 # 레코드는 직렬 sink 를 검사기 이름으로 걸러 얻는다(새 게이트의 검사기별 조각과 다른 길 — 조각 대응 결함이 두 쪽에 같이 숨지
 # 않게). 앵커 사본의 커밋 트리 표지 · 지금 사본의 앵커 커밋(2.40.0 F4-28)은 덧대지 않는다 — R 재료(`_MANY_BADS`)에는 평면 앱 ·
-# 멱등 파일이 없어 그 갈래를 타지 않는다(재료에 넣으면 여기에도 덧댄다).
+# 멱등 파일이 없어 그 갈래를 타지 않는다(재료에 넣으면 여기에도 덧댄다). 잔존 측정 실패(현장 보고 밖 ② B12 — 두 쪽 같은 합성 줄)도
+# 같은 규칙으로 덧댄다: ④ 합성 줄 자리에서 원인 줄을 지금 사본 경로별로 모으고 ⑤ 잔존 절 끝에 측정 실패 줄 ⑥ 판정 줄 머리 · 꼬리
+# (R5 가 두 쪽 crash 를 주입한다).
 _SERIAL_CONTRACT_PATCH: "tuple[tuple[str, str], ...]" = (
     ("import findings  # noqa: E402  — sink 환경변수 이름·라인 재구성 문법의 단일 출처\n",
      "import findings  # noqa: E402  — sink 환경변수 이름·라인 재구성 문법의 단일 출처\n"
      "import importlib.util as _contract_util  # noqa: E402\n"
      "_contract_spec = _contract_util.spec_from_file_location(\"serial_contract_gate\", {gate!r})\n"
      "_contract = _contract_util.module_from_spec(_contract_spec)\n"
-     "_contract_spec.loader.exec_module(_contract)\n"),
+     "_contract_spec.loader.exec_module(_contract)\n"
+     "_serial_causes: \"dict[str, dict[str, str]]\" = {}\n"),
     ("        if proc.returncode != 0 and parsed == 0:\n"
      "            lines.add(f\"{script} :: [진단 미파싱 · exit {proc.returncode}] fail-closed 귀속\")\n",
      "        if proc.returncode != 0 and parsed == 0:\n"
@@ -321,7 +325,8 @@ _SERIAL_CONTRACT_PATCH: "tuple[tuple[str, str], ...]" = (
      "            if contract:\n"
      "                lines |= contract\n"
      "            else:\n"
-     "                lines.add(f\"{script} :: [진단 미파싱 · exit {proc.returncode}] fail-closed 귀속\")\n"),
+     "                lines.add(f\"{script} :: [진단 미파싱 · exit {proc.returncode}] fail-closed 귀속\")\n"
+     "                _serial_causes.setdefault(str(target), {})[script] = _contract._crash_cause(proc.stderr, target)\n"),
     ("            exits_n, n_set, n_records, n_cands = _run_registry(cur, sink_n, git_root=root)\n"
      "            n_set |= _parse_fail_findings(cur)\n",
      "            exits_n, n_set, n_records, n_cands = _run_registry(cur, sink_n, git_root=root)\n"
@@ -333,6 +338,12 @@ _SERIAL_CONTRACT_PATCH: "tuple[tuple[str, str], ...]" = (
      "        attributed = [line for line in attributed if line not in contract_pairs]\n"
      "        resolved = [line for line in resolved if line not in set(contract_pairs.values())]\n"
      "        residual = sorted(set(residual) | set(contract_pairs))\n"),
+    ("    for script in sorted(by_checker):\n        print(f\"  {script}: {by_checker[script]}\")\n",
+     "    for script in sorted(by_checker):\n        print(f\"  {script}: {by_checker[script]}\")\n"
+     "    _unmeasured: \"list[str]\" = _contract._unmeasured_residual(residual, exits_l, exits_n, l_records, n_records)\n"
+     "    _contract._print_unmeasured(_unmeasured, _serial_causes.get(str(cur), {}))\n"),
+    ("    print(f\"\\n판정: 귀속 {len(attributed)}건 → {'green(신규 위반 없음)' if not attributed else 'red'}{tail}\")\n",
+     "    print(_contract._verdict_line(len(attributed), tail, len(_unmeasured)))\n"),
 )
 
 
@@ -695,7 +706,7 @@ class SisterGateRegression(unittest.TestCase):
         # 검사기 실행 경계만 대역. 실제 archive·주어 매칭·분할·출력·sidecar를 실행한다.
         records = []
         def run(target, sink=None, git_root=None, only=None, unclassifiable=None,
-                committed=False, git_base=None, git_tip=None):
+                committed=False, git_base=None, git_tip=None, causes=None):
             current = target.name == "current"
             lines = set()
             recs = []
@@ -1294,6 +1305,8 @@ class ApprovedInflowGateRegression(unittest.TestCase):
     APP: str = "application/orders/application_layer"
     API: str = "application/orders/driving_layer/api"
     AREA_LINE: str = "check-usecase-dto-placement.py :: [#188] application/orders/application_layer/refund: "
+    # B9(현장 보고 밖 ②) — 주어가 끝 `/` 로 끝나는 폴더 줄(#120 · #121 · #123 · ⓓ#511)
+    API_AREA_LINE: str = "check-api-error-controller-contract.py :: [#121] application/orders/driving_layer/api/refund/: "
 
     def area(self, repo: Path) -> None:
         _write(repo, f"{self.APP}/refund/__init__.py", "")
@@ -1337,7 +1350,9 @@ class ApprovedInflowGateRegression(unittest.TestCase):
     def test_F4_162_folder_subjects_inflow_when_lane_left_them_alone(self) -> None:
         """A 머지가 입구 없는 영역 refund/ 를 통째 들임 → `폴더 verbatim` · B 앵커의 refund 짝 가운데 api 쪽을 머지가 지움
         (영역 폴더 무변) → `상호작용` · C 머지가 골격 덜 된 새 BC 를 들임(#488 고정 칸 부재) → `부재(상류에도 없던 폴더)` ·
-        G1 레인이 영역 안을 고쳤다가 되돌림(tree 가 머지 결과와 같아짐) → 파일 판처럼 유입."""
+        G1 레인이 영역 안을 고쳤다가 되돌림(tree 가 머지 결과와 같아짐) → 파일 판처럼 유입 · S 머지가 api 영역 `refund/` 를 통째
+        들임(주어 끝 `/` 인 #121 — B9) → `폴더 verbatim` · S511 머지가 provider 꼴 폴더 `oauth_callback/` 을 들임 → #121 · #123 은
+        `폴더 verbatim` · ⓓ#511 은 «ⓓ 승인 유입» 절."""
         def new_bc(repo: Path) -> None:
             _write(repo, "application/billing/__init__.py", "")
             _write(repo, "application/billing/domain_layer/__init__.py", "")
@@ -1354,6 +1369,7 @@ class ApprovedInflowGateRegression(unittest.TestCase):
             "C": ({"upstream": new_bc}, "check-layer-skeleton.py :: [#488] application/billing/driving_layer: ",
                   "부재(상류에도 없던 폴더)"),
             "G1": ({"upstream": self.area, "after": edit_and_revert}, self.AREA_LINE, "폴더 verbatim"),
+            "S": ({"upstream": self.api_area}, self.API_AREA_LINE, "폴더 verbatim"),
         }
         for name, (steps, line, label) in cases.items():
             with self.subTest(case=name):
@@ -1364,11 +1380,24 @@ class ApprovedInflowGateRegression(unittest.TestCase):
                 self.assertNotIn("비-blob 경로", out)
                 if name == "C":
                     self.assertEqual(out.count("· 부재(상류에도 없던 폴더)"), 8, out)
+        with self.subTest(case="S511"):
+            area: str = f"{self.API}/oauth_callback/"
+            repo, anchor, merge, approved = self.folder_lane("in-S511", lambda r: _write(r, area + "__init__.py", ""))
+            code, out = _gate(repo, anchor, ["--approved-merge-file", str(approved)])
+            self.assertEqual(code, 0, out)
+            for rule in ("#121", "#123"):
+                self.assertEqual(self.follow(out, f"check-api-error-controller-contract.py :: [{rule}] {area}: "),
+                                 f"↳ 유입: {merge[:12]}(L 증명) · 폴더 verbatim", out)
+            self.assertIn(f"  check-composition-root.py :: [ⓓ#511] {area}: ", _section(out, "ⓓ 승인 유입"), out)
+            self.assertNotIn("[ⓓ#511]", _section(out, "ⓓ 신규"), out)
+            self.assertNotIn("비-blob 경로", out)
 
     def test_F4_162_folder_subjects_stay_attributed_when_lane_touched_them(self) -> None:
         """D 머지 뒤 레인이 영역 안에 파일을 커밋 · E 레인이 머지 전에 스스로 api 짝을 지움(L 이 거름) · F 영역 안에 커밋 안 한
-        파일 · R7 영역 안 파일을 커밋 없이 `git mv` 로 영역 밖에 옮김(이름 바꿈의 옛 경로가 그 폴더 아래) — 모두 귀속 유지."""
-        cases: "dict[str, tuple[dict[str, object], Callable[[Path], None] | None, str]]" = {
+        파일 · R7 영역 안 파일을 커밋 없이 `git mv` 로 영역 밖에 옮김(이름 바꿈의 옛 경로가 그 폴더 아래) · SD 머지가 들인 api 영역
+        `refund/`(주어 끝 `/` — B9) 안에 레인이 파일을 커밋 — 모두 귀속 유지."""
+        # (단계, 커밋 안 한 손질, 사유 머리[, 주어 줄 — 없으면 AREA_LINE])
+        cases: "dict[str, tuple[object, ...]]" = {
             "D": ({"upstream": self.area,
                    "after": lambda r: _write(r, f"{self.APP}/refund/issue_refund/issue_refund_use_case.py", "")},
                   None, "↳ 귀속 유지: 레인 커밋 수정 "),
@@ -1382,16 +1411,19 @@ class ApprovedInflowGateRegression(unittest.TestCase):
                    lambda r: self.assertEqual(_git(r, "mv", f"{self.APP}/refund/issue_refund/helper.py",
                                                    "moved_helper.py").returncode, 0),
                    "↳ 귀속 유지: worktree 수정 중"),
+            "SD": ({"upstream": self.api_area, "after": lambda r: _write(r, f"{self.API}/refund/extra_controller.py", "")},
+                   None, "↳ 귀속 유지: 레인 커밋 수정 ", self.API_AREA_LINE),
         }
-        for name, (steps, dirty, reason) in cases.items():
+        for name, (steps, dirty, reason, *subject) in cases.items():
+            line: str = subject[0] if subject else self.AREA_LINE
             with self.subTest(case=name):
                 repo, anchor, merge, approved = self.folder_lane("kept-" + name, **steps)
                 if dirty is not None:
                     dirty(repo)
                 code, out = _gate(repo, anchor, ["--approved-merge-file", str(approved)])
                 self.assertEqual(code, 2, out)
-                self.assertTrue(self.follow(out, self.AREA_LINE).startswith(reason), out)
-                self.assertIn(self.AREA_LINE, _section(out, "귀속(N∖L)"))
+                self.assertTrue(self.follow(out, line).startswith(reason), out)
+                self.assertIn(line, _section(out, "귀속(N∖L)"))
 
     def test_F4_162_dotless_subject_guards(self) -> None:
         """점 없는 이름 주어 — N1 없는 경로인데 부모가 HEAD 폴더가 아님 → `비-blob 경로` · N2 점 없는 «파일» 이 HEAD 에 있음 →
@@ -1522,6 +1554,231 @@ class SnapshotLinkRegression(unittest.TestCase):
                 code, out = _gate(repo, anchor)
                 self.assertEqual(code, 2, out)
                 self.assertIn("(기준선 불능 — 앵커 사본 밖 심링크 · 현재 위반 전량 귀속)", out)
+
+
+# 현장 보고 밖 ② 바로 앞 배포판(dddjango 2.46.8 태그 커밋) — B12 «두 쪽 가드만 있는 저장소는 옛 판과 글자 같음» 대조의 옛 판(HEAD 금지).
+_RELEASED_2468_COMMIT: str = "ca2b08ad"
+
+
+class DanglingLinkSnapshotRegression(unittest.TestCase):
+    """B10(현장 보고 밖 ②) — 지금 쪽 사본은 끊어진 링크를 링크 그대로 옮기고(앵커 `git archive` 와 같은 꼴) FIFO · 소켓은
+    옮기지 않는다(두 쪽 대칭 · traceback 0). 그 밖 복사 실패(읽기 권한 없는 파일)는 원인 줄 하나 · exit 1."""
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-dangling-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+
+    def toy(self, name: str, links: "dict[str, str]", tracked: bool) -> "tuple[Path, str]":
+        """good_bc 앵커 + 링크(`tracked` 면 앵커에 커밋 · 아니면 작업 트리에만) + 무해 변경."""
+        repo: Path
+        anchor: str
+        repo, anchor = _make_repo(self.td, name)
+        for rel, dest in links.items():
+            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(dest, repo / rel)
+        if tracked:
+            anchor = _commit_all(repo, "anchor with links")
+        _write(repo, "lane_note.md", "lane\n")
+        return repo, anchor
+
+    def test_dangling_links_are_measured_like_the_anchor(self) -> None:
+        """① 미추적 BC 자리 · 문서 자리 · 사슬 ② 추적 폴더 꼴 ③ 추적 `.py`(앵커 사본의 파싱 훑기) — traceback 0 · 보통 판정 ·
+        표의 두 쪽 exit 같음."""
+        cases: "dict[str, tuple[dict[str, str], bool]]" = {
+            "untracked": ({"application/ghost": "../nowhere_dir", "docs/ghost": "../nowhere_dir",
+                           "docs/a_link": "b_link", "docs/b_link": "nowhere"}, False),
+            "tracked-dir": ({"application/orders/legacy_link": "../../nowhere_dir"}, True),
+            "tracked-py": ({"application/orders/domain_layer/legacy_link.py": "gone.py"}, True),
+        }
+        for name, (links, tracked) in cases.items():
+            with self.subTest(case=name):
+                repo, anchor = self.toy(name, links, tracked)
+                code, out = _gate(repo, anchor)
+                self.assertEqual(code, 0, out)
+                self.assertNotIn("Traceback", out)
+                self.assertNotIn("계측 실패", out)
+                self.assertIn("판정: 귀속 0건 → green(신규 위반 없음)", out)
+                rows: "list[tuple[str, str]]" = re.findall(r"^\| `[^`]+` \| (\S+) \| (\S+) \|$", out, re.M)
+                self.assertGreaterEqual(len(rows), 20, out)
+                self.assertTrue(all(anchor_exit == current_exit for anchor_exit, current_exit in rows), out)
+
+    def test_valid_relative_link_content_stays_and_dangling_link_stays_a_link(self) -> None:
+        """④ 성한 상대 링크의 내용은 사본에 남고(`ignore_dangling_symlinks` 는 작업 폴더 기준으로 재 이것을 버린다) 끊어진 링크는
+        같은 대상 글을 가진 링크로 옮는다."""
+        gate: ModuleType = _gate_module()
+        repo, _anchor = _make_repo(self.td, "valid")
+        _write(repo, "shared_pkg/thing.py", "X: int = 1\n")
+        os.symlink("../../shared_pkg", repo / "application" / "orders" / "shared_link")
+        os.symlink("gone.py", repo / "application" / "orders" / "ghost.py")
+        dest: Path = self.td / "copy"
+        with contextlib.chdir(self.td):
+            gate._snapshot_current(repo, dest)
+        self.assertTrue((dest / "application" / "orders" / "shared_link" / "thing.py").is_file())
+        ghost: Path = dest / "application" / "orders" / "ghost.py"
+        self.assertTrue(ghost.is_symlink())
+        self.assertEqual(os.readlink(ghost), "gone.py")
+
+    def test_fifo_and_socket_are_left_out_like_the_anchor(self) -> None:
+        """S4 — FIFO · 소켓(개발 서버가 남긴 꼴)은 git 이 담지 못하고 검사기도 읽지 못한다 — 사본에서 빼고 보통 판정."""
+        repo, anchor = _make_repo(self.td, "special")
+        os.mkfifo(repo / "run_app.fifo")
+        subprocess.run([sys.executable, "-c", "import socket; socket.socket(socket.AF_UNIX).bind('run_app.sock')"],
+                       cwd=repo, check=True)
+        self.assertTrue((repo / "run_app.sock").is_socket())
+        _write(repo, "lane_note.md", "lane\n")
+        code, out = _gate(repo, anchor)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("Traceback", out)
+        self.assertNotIn("계측 실패", out)
+
+    def test_unreadable_file_is_a_measurement_failure_without_traceback(self) -> None:
+        """⑤ 읽기 권한 없는 파일 — stderr 원인 줄 하나(대상 상대 경로 · 사용자에게 알린다) · exit 1 · traceback 0."""
+        if os.geteuid() == 0:
+            self.skipTest("root 는 권한 없는 파일도 읽는다")
+        repo, anchor = _make_repo(self.td, "unreadable")
+        secret: Path = repo / "docs" / "locked_note.md"
+        _write(repo, "docs/locked_note.md", "x\n")
+        secret.chmod(0)
+        self.addCleanup(secret.chmod, 0o644)
+        code, out = _gate(repo, anchor)
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("계측 실패: 지금 작업 트리 사본을 만들지 못했다 — docs/locked_note.md: ", out)
+        self.assertIn("지우거나 바꾸지 말고 사용자에게 알린다", out)
+
+    def test_tracked_absolute_link_and_untracked_py_link_keep_their_verdicts(self) -> None:
+        """S3 — 고치기 전에는 사본 복사에서 죽던 두 꼴: 추적된 절대 경로 끊어진 링크는 앵커 사본 밖 링크(기준선 불능 · 전량 귀속) ·
+        BC 안 미추적 `.py` 끊어진 링크는 미추적 파일과 같은 #490 귀속."""
+        repo, anchor = self.toy("abs", {"docs/abs_link": str(self.td / "gone" / "zz")}, True)
+        code, out = _gate(repo, anchor)
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("(기준선 불능 — 앵커 사본 밖 심링크 · 현재 위반 전량 귀속)", out)
+        repo, anchor = self.toy("in-bc-py", {"application/orders/domain_layer/ghost.py": "gone.py"}, False)
+        code, out = _gate(repo, anchor)
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("Traceback", out)
+        self.assertIn("check-layer-skeleton.py :: [#490] application/orders/domain_layer/ghost.py: ", _section(out, "귀속(N∖L)"))
+
+
+_CRASH_MARK: str = "config/legacy_shape.txt"
+# 대상에 표지가 있으면 check-naming 이 죽는다 — 메시지에 사본 경로 · 레코드 조각 경로(임시 폴더)를 실어 원인 줄 걷기를 본다.
+_CRASH_BODY: str = ("import os as _o, sys as _s, pathlib as _p\n"
+                    f"if _p.Path(_s.argv[1], {_CRASH_MARK!r}).is_file():\n"
+                    "    raise RuntimeError('legacy shape crash · ' + str(_p.Path(_s.argv[1]) / 'config') + ' · '\n"
+                    "                       + _o.environ.get('DJR_FINDINGS_JSON', ''))")
+_NAMING_SYNTHETIC: str = "check-naming.py :: [진단 미파싱 · exit 1] fail-closed 귀속"
+_MGR_REL: str = "application/orders/domain_layer/domain_service/assign_order_mgr.py"   # check-naming #28 만 잡는 새 위반
+_UNMEASURED_HEAD: str = "  잔존으로 읽지 않는 측정 실패 "
+
+
+class UnmeasuredResidualRegression(unittest.TestCase):
+    """B12(현장 보고 밖 ②) — 앵커 · 지금 두 쪽 같은 합성 줄은 잔존이지만 legacy 가 아니다: 잔존 절에 «측정 실패» 로 줄째(원인 줄 ·
+    반송 뒤 나갈 길) · 판정 줄 머리 `측정 실패(green 아님)` · exit 무변. 두 쪽 대상-0 가드뿐인 exit 2 는 판정이라 뺀다."""
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-unmeasured-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+
+    def crash_gate(self) -> Path:
+        gate: "Path | None" = _gate_copy(self.td, "crash-gate")
+        assert gate is not None
+        _inject(gate, "check-naming.py", _CRASH_BODY)
+        return gate
+
+    def toy(self, name: str, mark_anchor: bool, mark_now: bool) -> "tuple[Path, str]":
+        repo, anchor = _make_repo(self.td, name)
+        if mark_anchor:
+            _write(repo, _CRASH_MARK, "legacy\n")
+            anchor = _commit_all(repo, "anchor with the crash shape")
+        elif mark_now:
+            _write(repo, _CRASH_MARK, "now\n")
+        _write(repo, _MGR_REL, "")
+        return repo, anchor
+
+    def test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green(self) -> None:
+        repo, anchor = self.toy("both", True, True)
+        code, out = _gate(repo, anchor, gate=self.crash_gate())
+        self.assertEqual(code, 0, out)  # exit 무변 — 귀속만 센다
+        residual: str = _section(out, "legacy 잔존")
+        self.assertIn(_UNMEASURED_HEAD + "1건(", residual, out)
+        self.assertIn("레인이 고칠 것이 아니다 — G2 에서는 G2 를 내지 않고 `STOP_FOR_USER_APPROVAL`(플러그인 결함 — ", residual)
+        self.assertIn(f"    {_NAMING_SYNTHETIC}\n      ↳ 원인(지금 사본): RuntimeError: legacy shape crash · config · <임시>/", residual)
+        self.assertRegex(residual, r"↳ 원인\(지금 사본\): RuntimeError: legacy shape crash · config · <임시>/records-current\.jsonl\.\d+\.part\n")
+        self.assertIn("\n판정: 귀속 0건 → 측정 실패(green 아님)(측정 실패 잔존 1건 — 잔존 절)", out)
+        self.assertNotIn("green(신규 위반 없음)", out)
+
+    def test_b_without_the_shape_the_new_violation_is_attributed(self) -> None:
+        repo, anchor = self.toy("none", False, False)
+        code, out = _gate(repo, anchor, gate=self.crash_gate())
+        self.assertEqual(code, 2, out)
+        self.assertIn(f"check-naming.py :: [#28] {_MGR_REL}", _section(out, "귀속(N∖L)"))
+        self.assertNotIn("측정 실패", out)
+
+    def test_c_two_sided_target_zero_guard_reads_like_the_release(self) -> None:
+        """두 쪽 대상-0 가드는 crash 가 아니라 판정 — 잔존 수로만 남고 출력이 옛 판과 글자 같다: framework 만 있고 BC 0 인 저장소
+        (check-layer-skeleton 가드 «채택 신호는 있는데 검사할 BC 가 0건») · 대조로 good_bc 그대로(합성 줄 없음)."""
+        guard: Path = self.td / "guard"
+        guard.mkdir()
+        _git(guard, "init", "-q", "-b", "main")
+        _apply(guard, {"framework/__init__.py": "", "config/__init__.py": ""})
+        guard_anchor: str = _commit_all(guard, "anchor")
+        _write(guard, "lane_note.md", "lane\n")
+        good, good_anchor = _make_repo(self.td, "good")
+        _write(good, "lane_note.md", "lane\n")
+        old: "Path | None" = _gate_copy(self.td, "released-2468", _RELEASED_2468_COMMIT)
+        assert old is not None
+        for name, repo, anchor in (("guard", guard, guard_anchor), ("good_bc", good, good_anchor)):
+            with self.subTest(toy=name):
+                code, out = _gate(repo, anchor)
+                old_code, old_out = _gate(repo, anchor, gate=old)
+                self.assertEqual((code, old_code), (0, 0), out)
+                if name == "guard":   # 가드가 실제로 섰다(헛 대조 아님)
+                    self.assertEqual(_table_row(out, "check-layer-skeleton.py"), "2|2", out)
+                    self.assertIn("  check-layer-skeleton.py: 1\n", _section(out, "legacy 잔존"), out)
+                self.assertNotIn(_UNMEASURED_HEAD, out)
+                self.assertEqual(_mask(out), _mask(old_out))
+
+    def test_d_crash_only_now_stays_an_attributed_synthetic_line(self) -> None:
+        repo, anchor = self.toy("now", False, True)
+        code, out = _gate(repo, anchor, gate=self.crash_gate())
+        self.assertEqual(code, 2, out)
+        self.assertIn(_NAMING_SYNTHETIC, _section(out, "귀속(N∖L)"))
+        self.assertNotIn(_UNMEASURED_HEAD, out)
+
+    def test_e_contract_checker_with_its_record_channel_cut_on_both_sides(self) -> None:
+        """계약 문법 검사기(`- <where>: <msg>` 줄)의 레코드 채널이 두 쪽에서 끊겨 줄로 가를 수 없음 → 측정 실패(원인 줄 없음)."""
+        gate: "Path | None" = _gate_copy(self.td, "cut-gate")
+        assert gate is not None
+        _inject(gate, _COMMON_CK, "import findings as _f\n_f._sink_disabled = True")
+        bucket: "dict[str, str]" = {"application/common/__init__.py": "", "application/common/a.py": "A = 1\n",
+                                    "application/common/b.py": "B = 1\n"}
+        repo, base = _toy(self.td, "cut", bucket, {"docs_note.md": "x\n"})
+        code, out = _gate(repo, base, gate=gate)
+        residual: str = _section(out, "legacy 잔존")
+        line: str = f"    {_COMMON_CK} :: [진단 미파싱 · exit 2] fail-closed 귀속\n"
+        self.assertIn(line, residual, out)
+        self.assertLess(residual.index(_UNMEASURED_HEAD), residual.index(line), out)
+        self.assertRegex(out, r"\n판정: 귀속 \d+건 → .+\(측정 실패 잔존 \d+건 — 잔존 절\)")
+
+    def test_f_guard_only_rule(self) -> None:
+        """S1-③ — 가드 판정은 그 검사기의 위반 레코드만 본다: 두 쪽 가드뿐 → 뺌 · ⓓ 후보 레코드는 보지 않음 · 가드 앞에서 모은
+        위반 레코드(줄로 찍지 않은 위반)가 있으면 측정 실패 · 한쪽 · 두 쪽 레코드 없음도 측정 실패 · 합성 줄 아닌 잔존은 대상 밖."""
+        f: Callable[..., "list[str]"] = _gate_module()._unmeasured_residual
+        guard: "dict[str, object]" = {"checker": "c.py", "severity": "violation", "sentinel": "대상0", "rule": None}
+        hidden: "dict[str, object]" = {"checker": "c.py", "severity": "violation", "sentinel": None, "rule": "#600"}
+        cand: "dict[str, object]" = {"checker": "c.py", "severity": "info", "sentinel": None, "rule": "#644"}
+        two: str = "c.py :: [진단 미파싱 · exit 2] fail-closed 귀속"
+        one: str = "d.py :: [진단 미파싱 · exit 1] fail-closed 귀속"
+        plain: str = "e.py :: [#28] x.py: y"
+        exits: "dict[str, int]" = {"c.py": 2, "d.py": 1, "e.py": 2}
+        self.assertEqual(f([two, one, plain], exits, exits, [guard], [guard]), [one])
+        self.assertEqual(f([two], exits, exits, [guard, cand], [guard, cand]), [])
+        self.assertEqual(f([two], exits, exits, [guard, hidden], [guard, hidden]), [two])
+        self.assertEqual(f([two], exits, exits, [guard], []), [two])
+        self.assertEqual(f([two], exits, exits, [], []), [two])
 
 
 class ListShrinkRegression(unittest.TestCase):
@@ -3727,6 +3984,9 @@ _COUNT_FOLDER: str = "folder=any(rule in line for rule in _FOLDER_COUNT_RULES)))
 _CAND: str = "ApprovedCandidateRegression."
 _BC_GATE: str = "BcFolderGateRegression."
 _ISOLATED: str = "IsolatedToolRegression."
+_DANGLING: str = "DanglingLinkSnapshotRegression."
+_UNMEASURED: str = "UnmeasuredResidualRegression."
+_INFLOW_SCOPE: str = "ApprovedInflowPartitionRegression."
 _SELF_PATH_LINES: str = ("if str(Path(__file__).resolve().parent) not in sys.path:\n"
                          "    sys.path.insert(0, str(Path(__file__).resolve().parent))\n")
 _CAND_SPLIT: str = (
@@ -3833,7 +4093,8 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
     ("F4-28 앵커 커밋 트리 표지 걷기", "registry_gate.py", (
         ("unclassifiable=unclassifiable_l, committed=True)", "unclassifiable=unclassifiable_l)"),),
      "registry_gate_smoke.py", (_TOUCH + "test_unrelated_change_leaves_no_false_resolution",)),
-    ("F4-28 지금 사본의 앵커 대비 건드림 걷기", "registry_gate.py", (("                        git_base=anchor_sha)", "                        )"),),
+    ("F4-28 지금 사본의 앵커 대비 건드림 걷기", "registry_gate.py", (
+        ("                        git_base=anchor_sha, causes=causes_n)", "                        causes=causes_n)"),),
      "registry_gate_smoke.py", (_TOUCH + "test_lane_migration_and_new_flat_app_are_attributed_committed_or_not",
                                 _TOUCH + "test_idempotency_touch_is_measured_from_the_anchor")),
     ("F4-28 커밋 트리 표지의 경로 대조 걷기", "checker_target.py", (
@@ -4031,6 +4292,67 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
     ("F4-222 #16 넘김 걷음", "check-composition-root.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    # 현장 보고 밖 ②(게이트 · 기준선 입구) — B9 끝 `/` 폴더 주어 · B10 끊어진 링크 · 특수 파일 · 사본 실패 원인 줄 · B12 두 쪽 같은 합성 줄
+    # 측정 실패 · B15 하위 폴더 대상 `./` · S5 BC 뿌리 목록의 하위 폴더 꼴.
+    ("B9 게이트 폴더 주어 끝 / 걷음 빠짐", "registry_gate.py", (
+        ("        if rel.endswith(\"/\"):\n            rel = rel[:-1]  # 폴더 주어의 끝", "        if False:\n            rel = rel[:-1]  # 폴더 주어의 끝"),),
+     "registry_gate_smoke.py", (_FOLDER_IN, _FOLDER_KEPT)),
+    ("B9 scope 렌더 폴더 주어 끝 / 걷음 빠짐", "anchor_diff.py", (
+        ("    if plain.endswith(\"/\"):\n        plain = plain[:-1]\n", ""),),
+     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_B9_scope_render_folder_subject_with_trailing_slash",)),
+    ("B10 끊어진 링크를 링크로 옮기지 않음(copy_function 걷음)", "registry_gate.py", (
+        ("shutil.copytree(root, dest, ignore=ignore_current, copy_function=copy_entry)",
+         "shutil.copytree(root, dest, ignore=ignore_current)"),),
+     "registry_gate_smoke.py", (_DANGLING + "test_dangling_links_are_measured_like_the_anchor",)),
+    ("B10 ignore_dangling_symlinks 로 바꿈", "registry_gate.py", (
+        ("shutil.copytree(root, dest, ignore=ignore_current, copy_function=copy_entry)",
+         "shutil.copytree(root, dest, ignore=ignore_current, ignore_dangling_symlinks=True)"),),
+     "registry_gate_smoke.py", (_DANGLING + "test_valid_relative_link_content_stays_and_dangling_link_stays_a_link",)),
+    ("B10 파싱 훑기가 파일 아닌 것을 읽음", "registry_gate.py", (
+        ("        if not p.is_file():\n            continue  # 끊어진 `.py` 링크", "        if False:\n            continue  # 끊어진 `.py` 링크"),),
+     "registry_gate_smoke.py", (_DANGLING + "test_dangling_links_are_measured_like_the_anchor",)),
+    ("B10 특수 파일도 옮김", "registry_gate.py", (
+        ("        if not stat.S_ISREG(os.stat(src).st_mode):\n            return dst\n", ""),),
+     "registry_gate_smoke.py", (_DANGLING + "test_fifo_and_socket_are_left_out_like_the_anchor",)),
+    ("B10 사본 실패 원인 줄 걷음(traceback)", "registry_gate.py", (
+        ("        try:\n            _snapshot_current(root, cur)\n        except OSError as exc:",
+         "        _snapshot_current(root, cur)\n        if False:\n            exc = OSError()"),),
+     "registry_gate_smoke.py", (_DANGLING + "test_unreadable_file_is_a_measurement_failure_without_traceback",)),
+    ("B12 측정 실패 줄 안 찍음", "registry_gate.py", (("    _print_unmeasured(unmeasured_residual, causes_n)\n", ""),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green",)),
+    ("B12 판정 머리 green 그대로", "registry_gate.py", (
+        ('head: str = "red" if attributed else ("측정 실패(green 아님)" if unmeasured else "green(신규 위반 없음)")',
+         'head: str = "red" if attributed else "green(신규 위반 없음)"'),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green",)),
+    ("B12 가드 제외 걷음", "registry_gate.py", (
+        ("        if exits_l.get(script) == exits_n.get(script) == 2 \\\n", "        if False \\\n"),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_c_two_sided_target_zero_guard_reads_like_the_release",
+                                _UNMEASURED + "test_f_guard_only_rule")),
+    ("B12 가드 앞 숨은 위반 레코드도 가드로 셈", "registry_gate.py", (
+        ('return bool(mine) and all(rec.get("sentinel") == "대상0" for rec in mine)',
+         'return bool(mine) and any(rec.get("sentinel") == "대상0" for rec in mine)'),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_f_guard_only_rule",)),
+    ("B12 ⓓ 후보 레코드도 가드 판정에 셈", "registry_gate.py", (
+        ('if rec.get("checker") == script and rec.get("severity") == "violation"]', 'if rec.get("checker") == script]'),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_f_guard_only_rule",)),
+    ("B12 원인 줄 안 모음", "registry_gate.py", (
+        ("                if causes is not None:\n                    causes[script] = _crash_cause(proc.stderr, target)\n", ""),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green",)),
+    ("B12 원인 줄의 사본 경로 안 걷음", "registry_gate.py", (
+        ('        last = _strip_snapshot(last, (base + "/", base))\n', "        pass\n"),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green",)),
+    ("B12 원인 줄의 임시 폴더 안 가림", "registry_gate.py", (('        last = last.replace(base, "<임시>")\n', "        pass\n"),),
+     "registry_gate_smoke.py", (_UNMEASURED + "test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green",)),
+    ("B15 대상 기준 ./ 걷음", "anchor_diff.py", (('f"{sha}:./{path}"', 'f"{sha}:{path}"'),),
+     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_B15_subfolder_target_double_cause_stays_attributed",)),
+    ("S5 BC 뿌리 목록 ./ 걷음", "anchor_diff.py", (('f"{rev}:./application")', 'f"{rev}:application")'),),
+     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
+    ("B13 빈 폴더 처방을 점 이름까지 실파일로 셈(앵커 사본의 `.gitkeep` 이 두 쪽 줄을 가름)", "check-layer-skeleton.py", (
+        ('if p.name.startswith(".") or p.name in _NOT_REAL_NAMES', "if p.name in _NOT_REAL_NAMES"),),
+     "registry_gate_smoke.py", ("HiddenAnchorGateRegression.test_A1_committed_records_leave_the_verdict_and_sidecar_unchanged",
+                                _BC_GATE + "test_places_with_real_files_or_empty_read_like_without_the_cache_rule")),
+    ("S5 BC 뿌리 목록 --full-tree 걷음", "anchor_diff.py", (('"ls-tree", "--full-tree", "-d", "--name-only"', '"ls-tree", "-d", "--name-only"'),),
+     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
 )
 
 
@@ -4125,7 +4447,8 @@ def _main() -> int:
                                             ContractLineGateRegression, ContractLineUnitRegression,
                                             ApprovedDomainFileRegression, CountShrinkRegression,
                                             SubfolderProjectRegression, ApprovedCandidateRegression,
-                                            BcFolderGateRegression, IsolatedToolRegression) + _GROUP_CASES)
+                                            BcFolderGateRegression, IsolatedToolRegression,
+                                            DanglingLinkSnapshotRegression, UnmeasuredResidualRegression) + _GROUP_CASES)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful():
         return 2

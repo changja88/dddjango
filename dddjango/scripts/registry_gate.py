@@ -28,6 +28,9 @@ legacy 위반이 상존해 「루트 registry 전체 green」이 문자 그대�
 - **임시 사본**: 사본은 `<기본 임시 폴더>/dddjango/` 아래 주인 표식이 붙은 폴더에 둔다. 실행을 시작할 때 주인이 죽은
   폴더(끊긴 실행이 남긴 사본)를 지우고, 지운 것이 있을 때만 stderr 에 `정리:` 한 줄을 낸다(표준 출력 · sidecar 무변).
   `--temp-report` 는 판정 없이 남은 사본 · keep 사본 · 옛 판 꼴 사본의 개수 · 크기 한 줄만 낸다(지우지 않는다).
+  지금 쪽 사본은 끊어진 링크를 링크 그대로 옮기고(앵커 `git archive` 와 같은 꼴 — 검사기가 읽을 내용이 없다) FIFO · 소켓 ·
+  장치 파일은 옮기지 않는다(git 이 담지 못하고 검사기도 읽지 못한다 — 두 쪽 대칭). 그 밖 복사 실패(읽기 권한 없는 파일 등)는
+  stderr `계측 실패: 지금 작업 트리 사본을 만들지 못했다 — <경로>: <사유> …` · exit 1 이다(판정 · sidecar 없음).
 
 - **앵커는 actor 가 고르지 않는다** — 라운드에선 대장의 앵커 커밋, 파이프라인에선
   Phase 2 진입 직전 기록되는 build-start 앵커(`commands/dddjango.md` 절차 소유)를
@@ -36,6 +39,11 @@ legacy 위반이 상존해 「루트 registry 전체 green」이 문자 그대�
 - **귀속 0 ≠ 전체 clean** — legacy 잔존(L∩N)은 exit 에 안 들어가되 항상 보고한다
   (침묵 금지). BC 하나가 clean 한지는 `bc_registry_run.py`(그림자 전수)가 답한다 —
   두 도구는 같은 로스터(`checker_registry.py`)를 쓰되 묻는 것이 다르다.
+  다만 앵커 · 지금 두 쪽 같은 합성 줄(`[진단 미파싱 · exit N]` — 두 쪽 같은 crash 등)은 잔존이지만 legacy 가 아니다 — 그
+  검사기의 새 위반을 이 실행이 보지 못한다. 잔존 절에 «측정 실패» 로 줄째 찍고(지금 사본 stderr 의 마지막 줄을 원인으로 ·
+  반송 뒤 나갈 길과 함께) 판정 줄 머리를 `측정 실패(green 아님)` · 꼬리에 `측정 실패 잔존 k건` 을 단다(exit 무변). 두 쪽
+  모두 그 검사기의 위반 레코드가 대상-0 가드(센티널 «대상0»)뿐인 exit 2 는 crash 가 아니라 판정이라 뺀다(ⓓ 후보 레코드는
+  보지 않는다 · 가드 앞에서 모은 위반 레코드가 함께 있으면 측정 실패다).
 - **ⓓ 앵커 차분 채널**(2026-09-04 현장 보고 3 ⓔ2): `[ⓓ#N]` 후보 라인도 같은 정규화로 앵커 L′·현재 N′ 를 갈라
   «ⓓ 신규(N′∖L′)» 절(+검사기별 legacy 계수)에 인쇄하고 sidecar 에 `candidate_lines`·`candidate_records` 로
   싣는다 — exit 불산입 · `records`(위반)와 분리 · ⓓ 가 하나도 없는 저장소는 출력·sidecar byte 무변.
@@ -121,7 +129,8 @@ provenance 차분 — 귀속의 분할이지 재정의가 아니다
       python3 registry_gate.py --temp-report
 환경(선택): DJR_REGISTRY_WORKERS=<양의 정수> — 검사기 동시 실행 수. 없으면 빈 코어 수(CPU − 1분 부하 · 1~8)다.
       앵커·현재 두 벌이 한 한도를 나눠 쓴다. 출력·sidecar 는 워커 수와 무관하다(REGISTRY 순서 병합).
-exit 0 = 귀속 0 / exit 2 = 귀속 존재 / exit 1 = 사용 오류·재료 결손·공허 차분·승인 목록 형식/사슬 오류·계측 실패(멈춤 의심).
+exit 0 = 귀속 0 / exit 2 = 귀속 존재 / exit 1 = 사용 오류·재료 결손·공허 차분·승인 목록 형식/사슬 오류·계측 실패(멈춤 의심 ·
+지금 사본 실패).
 flag 가 없으면 출력·sidecar 는 이 채널 도입 전과 byte 동일하다(상시 진단 «앵커가 HEAD 의 조상이
 아니다» 1행만 병리 시 추가 — exit 무변).
 """
@@ -239,13 +248,43 @@ def _snapshot_current(root: Path, dest: Path) -> None:
         parent = Path(directory).relative_to(root)
         return ignore(directory, names) | {name for name in names if parent / name in omitted}
 
-    shutil.copytree(root, dest, ignore=ignore_current)
+    def copy_entry(src: str, dst: str) -> str:
+        # 끊어진 링크는 링크 그대로 — 앵커 `git archive` 가 품는 꼴과 같다(`ignore_dangling_symlinks` 는 상대 링크를 작업
+        # 폴더 기준으로 재 성한 링크까지 버린다). FIFO · 소켓 · 장치 파일은 옮기지 않는다 — git 이 담지 못하는 항목(두 쪽 대칭).
+        if os.path.islink(src) and not os.path.exists(src):
+            os.symlink(os.readlink(src), dst)
+            return dst
+        if not stat.S_ISREG(os.stat(src).st_mode):
+            return dst
+        return shutil.copy2(src, dst)
+
+    shutil.copytree(root, dest, ignore=ignore_current, copy_function=copy_entry)
     for name in anchor_diff.DOC_INPUTS:
         for source in sorted((root / ".dddjango").glob(f"*/{name}")):
             if source.is_file():
                 target = dest / source.relative_to(root)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
+
+
+def _copy_failure(root: Path, exc: OSError) -> str:
+    """사본 실패의 첫 항목 — `<대상 상대 경로>: <사유>`(`shutil.Error` 는 항목 목록 · 나머지는 수만)."""
+    items: "list[object]" = list(exc.args[0]) if isinstance(exc, shutil.Error) and exc.args \
+        and isinstance(exc.args[0], list) else []
+    if not items:
+        where: object = getattr(exc, "filename", None)
+        return f"{_rel_to(root, str(where)) if where else '(경로 모름)'}: {exc.strerror or exc}"
+    first: object = items[0]
+    src, why = (str(first[0]), str(first[2])) if isinstance(first, tuple) and len(first) == 3 else ("(경로 모름)", str(first))
+    more: str = f" 외 {len(items) - 1}건" if len(items) > 1 else ""
+    return f"{_rel_to(root, src)}: {why}{more}"
+
+
+def _rel_to(root: Path, path: str) -> str:
+    try:
+        return str(Path(path).relative_to(root))
+    except ValueError:
+        return path
 
 
 def _parse_fail_findings(target: Path) -> "set[str]":
@@ -259,6 +298,8 @@ def _parse_fail_findings(target: Path) -> "set[str]":
     for p in sorted(target.rglob("*.py")):
         if any(seg.startswith(".") for seg in p.relative_to(target).parts[:-1]):
             continue  # 숨김 디렉터리 = 도구·하네스 영역(F-C)
+        if not p.is_file():
+            continue  # 끊어진 `.py` 링크 · `.py` 이름 폴더 — 검사기도 읽지 않는다(링크가 가리키는 실파일은 읽는다)
         try:
             ast.parse(p.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):
@@ -553,6 +594,63 @@ def _harmonize_contract(l_set: "set[str]", n_set: "set[str]",
                 side.add(f"{script} :: [진단 미파싱 · exit {exits.get(script)}] fail-closed 귀속")
 
 
+def _unmeasured_residual(residual: "list[str]", exits_l: "dict[str, int]", exits_n: "dict[str, int]",
+                         l_records: "list[dict]", n_records: "list[dict]") -> "list[str]":
+    """잔존 합성 줄 가운데 측정 실패 — 앵커 · 지금 두 쪽이 같은 exit 로 못 잰 검사기(그 검사기의 새 위반을 이 실행이 못 본다).
+
+    두 쪽 exit 2 이고 그 검사기의 위반 레코드가 두 쪽 모두 대상-0 가드(센티널 «대상0»)뿐이면 crash 가 아니라 판정이라 뺀다 —
+    ⓓ 후보 레코드는 보지 않고, 가드 앞에서 모은 위반 레코드가 함께 있으면(줄로 찍지 않은 위반) 측정 실패로 둔다."""
+    def guard_only(records: "list[dict]", script: str) -> bool:
+        mine: "list[dict]" = [rec for rec in records
+                              if rec.get("checker") == script and rec.get("severity") == "violation"]
+        return bool(mine) and all(rec.get("sentinel") == "대상0" for rec in mine)
+    out: "list[str]" = []
+    for line in residual:
+        if _SYNTHETIC_MARK not in line:
+            continue
+        script: str = line.split(" :: ", 1)[0]
+        if exits_l.get(script) == exits_n.get(script) == 2 \
+                and guard_only(l_records, script) and guard_only(n_records, script):
+            continue
+        out.append(line)
+    return out
+
+
+def _crash_cause(stderr: str, target: Path) -> str:
+    """측정 실패 줄 밑에 찍을 원인 — 그 검사기 stderr 의 마지막 비지 않은 줄. 사본 경로를 걷고 그 위 임시 폴더(실행마다 다른
+    이름 · pid)는 `<임시>` 로 바꾼다(200자) — 사본에서만 죽는 꼴은 직접 실행으로 원인을 볼 수 없다."""
+    last: str = next((line.strip() for line in reversed(stderr.splitlines()) if line.strip()), "")
+    here: Path = Path(target)
+    for base in sorted({str(here), str(here.resolve())}, key=len, reverse=True):  # `/private/var/…` 먼저(`/var/…` 를 품는다)
+        last = _strip_snapshot(last, (base + "/", base))
+    for base in sorted({str(here.parent), str(here.resolve().parent)}, key=len, reverse=True):
+        last = last.replace(base, "<임시>")
+    return last[:200]
+
+
+def _print_unmeasured(unmeasured: "list[str]", causes: "dict[str, str]") -> None:
+    """잔존 절 끝의 측정 실패 줄 — 합성 줄 글자 그대로(R-0373 이 인용하는 글자) · 원인 · 반송 뒤 나갈 길."""
+    if not unmeasured:
+        return
+    print(f"  잔존으로 읽지 않는 측정 실패 {len(unmeasured)}건(앵커 · 지금이 같은 exit 로 못 잰 검사기 — 이 실행은 그 검사기의 "
+          "새 위반을 보지 못한다 · 레인이 고칠 것이 아니다 — G2 에서는 G2 를 내지 않고 `STOP_FOR_USER_APPROVAL`(플러그인 결함 — "
+          "근거: 이 줄 · 원인 줄 · 그 검사기 직접 실행 exit)로 올린다):")
+    for line in unmeasured:
+        print(f"    {line}")
+        cause: str = causes.get(line.split(" :: ", 1)[0], "")
+        if cause:
+            print(f"      ↳ 원인(지금 사본): {cause}")
+
+
+def _verdict_line(attributed: int, tail: str, unmeasured: int) -> str:
+    """판정 줄 — 측정 실패 잔존이 있으면 꼬리에 세고, 귀속 0 이어도 green 이라 하지 않는다(exit 는 귀속만 센다)."""
+    if unmeasured:
+        note: str = f"측정 실패 잔존 {unmeasured}건 — 잔존 절"
+        tail = f"{tail[:-1]} · {note})" if tail else f"({note})"
+    head: str = "red" if attributed else ("측정 실패(green 아님)" if unmeasured else "green(신규 위반 없음)")
+    return f"\n판정: 귀속 {attributed}건 → {head}{tail}"
+
+
 def _merge_sink_parts(sink: Path, parts: "list[Path]") -> None:
     """작업별 sink 조각을 주어진(REGISTRY) 순서로 sink 에 이어 붙인다 — 직렬 append 와 같은 바이트.
 
@@ -575,11 +673,13 @@ def _run_registry(target: Path,
                   committed: bool = False,
                   git_base: "str | None" = None,
                   git_tip: "str | None" = None,
+                  causes: "dict[str, str] | None" = None,
                   ) -> "tuple[dict[str, int], set[str], list[dict], set[str]]":
     """로스터 전체(또는 `only` 의 검사기만)를 돌려 (검사기별 exit, 정규화 위반 라인 집합, 구조화 레코드)를 낸다.
 
     `only` 는 provenance 차분의 스냅숏 재실행 전용이다(후보 라인의 검사기 집합만 — 비용 한정).
     `unclassifiable` 에는 원 출력·레코드 채널이 무효인 검사기를 기록한다(자매 분류만 금지).
+    `causes` 에는 합성 줄로 남긴 검사기의 원인 줄(`_crash_cause`)을 기록한다(잔존 측정 실패 줄 밑에 찍는다).
 
     **sink 격리(T2-3)**: 검사기 서브프로세스는 부모 환경을 상속하므로, 격리하지 않으면
     앵커 실행과 현재 실행의 레코드가 **같은 파일에 뒤섞여** 소비자가 legacy 와 신규를
@@ -683,6 +783,8 @@ def _run_registry(target: Path,
                 lines |= contract  # 계약 문법 검사기 — 레코드로 줄마다 가른다(합성 줄 하나의 exit 차분 대신)
             else:
                 lines.add(f"{script} :: [진단 미파싱 · exit {proc.returncode}] fail-closed 귀속")
+                if causes is not None:
+                    causes[script] = _crash_cause(proc.stderr, target)
     records: "list[dict]" = []
     if sink is not None and sink.is_file():
         for raw in sink.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -987,7 +1089,7 @@ def _line_paths(attributed: "list[str]", records: "list[dict]",
     """귀속 라인 → 대상 상대 경로. 매칭 키는 `_write_introduced` 와 같다(`findings.line_of_record` → `_normalize`).
 
     대응 레코드가 없으면 None(합성 fail-closed 귀속·레코드 채널 밖 진단 — 귀속 유지). `file` 의
-    스냅숏 절대 경로 접두·후행 `:행[:열]` 을 걷어 경로만 남긴다 — blob 존재 여부는 호출측이 본다.
+    스냅숏 절대 경로 접두·후행 `:행[:열]` · 폴더 주어의 끝 `/` 를 걷어 경로만 남긴다 — blob 존재 여부는 호출측이 본다.
     """
     want: "set[str]" = set(attributed)
     out: "dict[str, str | None]" = {line: None for line in attributed}
@@ -999,6 +1101,8 @@ def _line_paths(attributed: "list[str]", records: "list[dict]",
         rel = _TRAILING_LINENO_RE.sub("", rel).strip()
         if rel.startswith("./"):
             rel = rel[2:]
+        if rel.endswith("/"):
+            rel = rel[:-1]  # 폴더 주어의 끝 `/`(#120 · #121 · #123 · ⓓ#511) — 하나만(`a//` 는 그대로 비-blob)
         out[key] = rel or None
     return out
 
@@ -1483,7 +1587,12 @@ def main(argv: "list[str]") -> int:
     anchor_diff.sweep_temp_root()
     with anchor_diff.owned_tempdir("registry-gate") as td:
         cur: Path = Path(td) / "current"
-        _snapshot_current(root, cur)
+        try:
+            _snapshot_current(root, cur)
+        except OSError as exc:  # shutil.Error 도 OSError 다 — 항목별 실패 목록을 싣는다
+            print(f"계측 실패: 지금 작업 트리 사본을 만들지 못했다 — {_copy_failure(root, exc)} — 그 항목은 대상 저장소의 "
+                  "파일이니 지우거나 바꾸지 말고 사용자에게 알린다(판정 · sidecar 없음)", file=sys.stderr)
+            return 1
         # L/N 을 **다른 파일**로 받는다 — 한 sink 에 누적하면 legacy 와 신규가 섞인다.
         sink_n: Path = Path(td) / "records-current.jsonl"
         sink_l: Path = Path(td) / "records-anchor.jsonl"
@@ -1493,6 +1602,7 @@ def main(argv: "list[str]") -> int:
         anc_prefixes: "tuple[str, ...]" = ()
         unclassifiable_n: "set[str]" = set()
         unclassifiable_l: "set[str]" = set()
+        causes_n: "dict[str, str]" = {}   # 지금 쪽 합성 줄 검사기의 원인 줄 — 잔존 측정 실패 줄 밑에
         anchor_escape: "str | None" = None
         pair_root: "Path | None" = None   # 목록 짝을 지을 앵커 사본(정상 차분일 때만)
 
@@ -1592,7 +1702,7 @@ def main(argv: "list[str]") -> int:
                         _run_registry, anc, sink_l, unclassifiable=unclassifiable_l, committed=True)
                     current_run: "Future[tuple[dict[str, int], set[str], list[dict], set[str]]]" = sides.submit(
                         _run_registry, cur, sink_n, git_root=root, unclassifiable=unclassifiable_n,
-                        git_base=anchor_sha)
+                        git_base=anchor_sha, causes=causes_n)
                     exits_l, l_set, _l_records, l_cands = anchor_run.result()
                     exits_n, n_set, n_records, n_cands = current_run.result()
                 l_records = _l_records
@@ -1735,6 +1845,8 @@ def main(argv: "list[str]") -> int:
     print(f"\n== legacy 잔존(L∩N) {len(residual)}건 · 해소(L∖N) {len(resolved)}건 ==")
     for script in sorted(by_checker):
         print(f"  {script}: {by_checker[script]}")
+    unmeasured_residual: "list[str]" = _unmeasured_residual(residual, exits_l, exits_n, l_records, n_records)
+    _print_unmeasured(unmeasured_residual, causes_n)
     if shrunk:
         print(f"  목록만 줄어 잔존으로 센 줄 {len(shrunk)}건(진단 글의 낱말 목록이 앵커 줄의 부분집합 — 늘린 위반이 아니다):")
         for line, anchor_line in sorted(shrunk.items()):
@@ -1798,7 +1910,7 @@ def main(argv: "list[str]") -> int:
     if anchor_escape is not None:
         note: str = "기준선 불능 — 앵커 사본 밖 심링크 · 현재 위반 전량 귀속"
         tail = f"{tail[:-1]} · {note})" if tail else f"({note})"
-    print(f"\n판정: 귀속 {len(attributed)}건 → {'green(신규 위반 없음)' if not attributed else 'red'}{tail}")
+    print(_verdict_line(len(attributed), tail, len(unmeasured_residual)))
     return 0 if not attributed else 2
 
 

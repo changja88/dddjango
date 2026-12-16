@@ -106,6 +106,34 @@ def _entries(d: Path) -> tuple[list[Path], list[Path]]:
     return dirs, files
 
 
+# 실파일로 세지 않는 이름 — registry_gate 지금 쪽 사본이 옮기지 않는 이름(`_IGNORE_COPY` 의 점 이름 밖)과 같다. 덧붙임을 이
+# 표면으로 정해야 앵커 · 지금 두 사본에서 같은 줄이 나온다(앵커 사본은 `.gitkeep` 같은 끝 점 파일을 남긴다).
+_NOT_REAL_NAMES: frozenset[str] = frozenset({"venv", "__pycache__", "node_modules", "staticfiles", "site-packages", "build", "dist"})
+
+
+def _no_real_files(d: Path) -> bool:
+    """실파일이 없는 폴더인가 — 비었거나 실파일로 세지 않는 항목(점 이름 · `*.pyc` · `_NOT_REAL_NAMES`)만 있다. `__init__.py` ·
+    링크(끊어진 것도)는 실파일이다."""
+    for p in d.iterdir():
+        if p.name.startswith(".") or p.name in _NOT_REAL_NAMES or p.name.endswith(".pyc"):
+            continue
+        if p.is_symlink() or not p.is_dir() or not _no_real_files(p):
+            return False
+    return True
+
+
+# 실파일 없는 폴더의 줄에 붙이는 처방 — «채워라» 만 내면 지우거나 옮긴 뒤 남은 빈 폴더를 유령 골격 · 유령 묶음으로 채운다.
+_LEFTOVER: str = " · 이 폴더에 실파일이 없다 — 지우거나 옮긴 뒤 남은 빈 폴더면 채우지 말고 지운다"
+
+
+def _bc_leftover(bc_dir: Path) -> str:
+    """BC 뿌리 전체에 실파일이 없을 때만 그 BC 의 #488 줄에 붙일 처방(지울 폴더 이름과 함께) — 실파일 있는 BC 의 빈 고정 칸은
+    «비어도 만든다» 가 맞다(지우라 하면 다음 실행이 다시 만들라 한다)."""
+    if not _no_real_files(bc_dir):
+        return ""
+    return f" · `application/{bc_dir.name}/` 에 실파일이 없다 — 지우거나 옮긴 뒤 남은 폴더면 채우지 말고 그 폴더를 지운다"
+
+
 def _has_adoption_signal(bc_dir: Path) -> bool:
     """채택 신호원 둘(#78): 층 폴더 또는 Django 앱 마커."""
     has_layer = any((bc_dir / n).is_dir() for n in NEW_LAYERS)
@@ -610,7 +638,8 @@ def _check_group(group: Path, crow: "tree.Row", file_patterns: "list[str]", out:
     """묶음 폴더(설계 7.1 · 7.4 — #654 · #655 · 파일 폐쇄 · ⓓ#644). 자리(#656)는 domain-model 이 본다."""
     init = group / "__init__.py"
     if not init.is_file():
-        out.add("#655", init, "묶음 폴더에 `__init__.py` 가 없다 — 비워 둔다(0바이트 · docstring · 주석뿐)")
+        out.add("#655", init, "묶음 폴더에 `__init__.py` 가 없다 — 비워 둔다(0바이트 · docstring · 주석뿐)"
+                + (_LEFTOVER if _no_real_files(group) else ""))
     elif not checker_target.skeleton_placeholder(init):
         out.add("#655", init, "묶음 `__init__.py` 는 내용이 없다 — 0바이트 · docstring · 주석뿐(재수출 · 코드를 두지 않는다)")
     subdirs, files = _entries(group)
@@ -662,12 +691,13 @@ def _check_multi(dir_path: Path, shapes: list[list[str]], out: Findings) -> None
         if nexts:
             _check_multi(p, nexts, out)
         else:
-            out.add("#490", p, "트리에 없는 칸이다 — 반환")
+            out.add("#490", p, "트리에 없는 칸이다 — 반환" + (_LEFTOVER if _no_real_files(p) else ""))
 
 
 def _check_level(dir_path: Path, row: "tree.Row", bindings: dict[str, str], out: Findings,
-                 cand: Candidates, skip: frozenset[str] = frozenset()) -> None:
-    """row(폴더 칸)의 실제 디렉터리 dir_path 를 트리 기대와 대조하고 재귀한다."""
+                 cand: Candidates, skip: frozenset[str] = frozenset(), leftover: str = "") -> None:
+    """row(폴더 칸)의 실제 디렉터리 dir_path 를 트리 기대와 대조하고 재귀한다. `leftover` 는 실파일 없는 BC 의 #488 줄에 붙일
+    처방(`_bc_leftover`)이다."""
     kids = tree.children(row)
     if checker_target.adapter_bundle(dir_path) or checker_target.adapter_bundle(dir_path.parent):
         init = dir_path / "__init__.py"
@@ -709,12 +739,12 @@ def _check_level(dir_path: Path, row: "tree.Row", bindings: dict[str, str], out:
     for name, crow in fixed_dirs.items():
         sub = dir_path / name
         if not sub.is_dir():
-            out.add("#488", sub, f"고정 칸 `{name}/` 부재 — 비어도 `__init__.py` 로 만든다 (트리 {crow.r}행)")
+            out.add("#488", sub, f"고정 칸 `{name}/` 부재 — 비어도 `__init__.py` 로 만든다{leftover} (트리 {crow.r}행)")
             continue
         if not (sub / "__init__.py").is_file():
             missing = sub / "__init__.py" if checker_target.adapter_bundle(dir_path) else sub
-            out.add("#488", missing, "고정 칸 폴더에 `__init__.py` 가 없다")
-        _check_level(sub, crow, bindings, out, cand)
+            out.add("#488", missing, "고정 칸 폴더에 `__init__.py` 가 없다" + leftover)
+        _check_level(sub, crow, bindings, out, cand, leftover=leftover)
     for name, crow in fixed_files.items():
         target = dir_path / name
         promo = dir_path / name[:-3] if name.endswith(".py") else None
@@ -723,7 +753,7 @@ def _check_level(dir_path: Path, row: "tree.Row", bindings: dict[str, str], out:
         if getattr(crow, "swappable", False) and promo is not None and promo.is_dir() \
                 and (promo / name).is_file():
             continue  # 유효한 승격 실현이 #488 충족이다(형태 검증은 dir 루프의 #638~#641·#643)
-        out.add("#488", target, f"고정 파일 부재 — 비면 빈 파일로 만든다 (트리 {crow.r}행)")
+        out.add("#488", target, f"고정 파일 부재 — 비면 빈 파일로 만든다{leftover} (트리 {crow.r}행)")
 
     # #490 — 폴더 폐쇄: 칸이 아닌 폴더는 위반. 자리표시자 폴더가 있으면 나머지는 인스턴스다.
     if row.name.startswith("migrations"):
@@ -773,14 +803,14 @@ def _check_level(dir_path: Path, row: "tree.Row", bindings: dict[str, str], out:
                     out.add("#490", p, "어댑터 패키지 이름은 `<이름>_adapter/` 다")
                     continue
                 if not (p / "__init__.py").is_file():
-                    out.add("#488", p / "__init__.py", "어댑터 패키지에 `__init__.py` 가 없다")
+                    out.add("#488", p / "__init__.py", "어댑터 패키지에 `__init__.py` 가 없다" + leftover)
             for tok in set(TOKEN.findall(dir_placeholder.name)):
                 inst_bind[tok] = p.name.removesuffix("_adapter") if pattern.endswith("_adapter") else p.name
-            _check_level(p, dir_placeholder, inst_bind, out, cand)
+            _check_level(p, dir_placeholder, inst_bind, out, cand, leftover=leftover)
         elif p.name == "commands" and dir_path.name == "management":
             out.add("#58", p, "`management/commands/` 를 만들지 않는다")
         else:
-            out.add("#490", p, "트리에 없는 칸이다 — 반환")
+            out.add("#490", p, "트리에 없는 칸이다 — 반환" + (_LEFTOVER if _no_real_files(p) else ""))
 
     # ⓓ#644 — 행위 칸 «파일 실현»의 캐스케이드 후보 신호(무조건 방출 — diff 한정은 감사자 몫)
     for f in files:
@@ -833,7 +863,7 @@ def _check_bc(bc_dir: Path, out: Findings, cand: Candidates) -> None:
         if p.name not in allowed:
             out.add("#81", p, "BC 직계는 일곱뿐이다 — 여덟째는 없다")
             pre_flagged.add(p.name)
-    _check_level(bc_dir, root, bindings, out, cand, frozenset(pre_flagged))
+    _check_level(bc_dir, root, bindings, out, cand, frozenset(pre_flagged), _bc_leftover(bc_dir))
     _check_banned_paths(bc_dir, out)
 
 

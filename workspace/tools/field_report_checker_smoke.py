@@ -11149,6 +11149,105 @@ _PD_PORT: str = 'parts[:4] == ["application", bc, "application_layer", "port"]'
 _PD_ALIAS: str = "            return alias and self.pydantic.get(ann.id) in _PYDANTIC_ALIAS_DATA"
 _PD_AGAIN: tuple[str, ...] = ("AclPortDataValidationRegression.test_each_check_reads_the_files_again",)
 _PD_CACHES: str = "    for cache in (_PARTNER_ALTERED, _DOMAIN_DATA, _PORT_DATA):"
+class EmptyFolderHintRegression(_RosterToyCase):
+    """B13 · B14(현장 보고 밖 ②) — 실파일 없는 폴더의 골격 줄은 «채워라» 와 함께 «지우거나 옮긴 뒤 남은 빈 폴더면 지운다» 를 단다:
+    #488 은 그 BC 뿌리 전체에 실파일이 없을 때만(지울 BC 폴더 이름과 함께 — 실파일 있는 BC 의 빈 고정 칸은 «비어도 만든다» 가
+    맞다) · #655 묶음 · #490 칸 밖 폴더는 그 폴더 자신이 비었을 때. «실파일» 은 registry_gate 지금 쪽 사본이 옮기는 표면으로
+    잰다(점 이름 · `*.pyc` · 캐시 · 빌드 산출물은 세지 않는다 — 앵커 사본은 `.gitkeep` 을 남기므로 두 쪽 줄이 같아야 한다).
+    판정 · exit · 줄 수는 무변."""
+
+    HINT: str = " · 이 폴더에 실파일이 없다 — 지우거나 옮긴 뒤 남은 빈 폴더면 채우지 말고 지운다"
+    VO: str = "application/orders/domain_layer/domain_service"
+    AGG: str = "application/orders/domain_layer/order"
+
+    @staticmethod
+    def bc_hint(bc: str) -> str:
+        return f" · `application/{bc}/` 에 실파일이 없다 — 지우거나 옮긴 뒤 남은 폴더면 채우지 말고 그 폴더를 지운다"
+
+    def lines(self) -> "list[str]":
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "check-layer-skeleton.py"), str(self.root)],
+                              capture_output=True, text=True, env=self.env)
+        self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+        prefix: str = str(self.root) + "/"
+        return [line.strip().replace(prefix, "") for line in done.stdout.splitlines() if line.strip().startswith("[#")]
+
+    def of(self, lines: "list[str]", where: str) -> "list[str]":
+        return [line for line in lines if line.split("] ", 1)[1].startswith(where)]
+
+    def test_empty_bc_forms_carry_the_bc_hint_on_every_488_line(self) -> None:
+        (self.root / "application/ghost").mkdir()
+        self.write("application/dsonly/.DS_Store", "x")
+        (self.root / "application/pyc/__pycache__").mkdir(parents=True)
+        self.write("application/keep/.gitkeep")
+        (self.root / "application/hollow/domain_layer/order").mkdir(parents=True)
+        got: "list[str]" = self.lines()
+        for bc, count in (("ghost", 7), ("dsonly", 7), ("pyc", 7), ("keep", 7), ("hollow", None)):
+            with self.subTest(bc=bc):
+                mine: "list[str]" = self.of(got, f"application/{bc}/")
+                if count is not None:
+                    self.assertEqual(len(mine), count, got)
+                self.assertTrue(mine and all(line.startswith("[#488] ") for line in mine), mine)
+                self.assertTrue(all(self.bc_hint(bc) in line for line in mine), mine)
+                for line in mine:
+                    if "(트리 " in line:
+                        self.assertRegex(line, re.escape(self.bc_hint(bc)) + r" \(트리 \d+행\)$")
+        self.assertIn(f"[#488] application/hollow/domain_layer: 고정 칸 폴더에 `__init__.py` 가 없다{self.bc_hint('hollow')}", got)
+
+    def test_empty_group_and_stray_folders_carry_the_folder_hint(self) -> None:
+        self.write(f"{self.VO}/vessel/.gitkeep")
+        (self.root / f"{self.AGG}/stale_group/__pycache__").mkdir(parents=True)
+        got: "list[str]" = self.lines()
+        self.assertIn(f"[#655] {self.VO}/vessel/__init__.py: 묶음 폴더에 `__init__.py` 가 없다 — 비워 둔다(0바이트 · docstring · "
+                      f"주석뿐){self.HINT}", got)
+        self.assertIn(f"[#490] {self.AGG}/stale_group: 트리에 없는 칸이다 — 반환{self.HINT}", got)
+
+    def test_folders_with_real_files_keep_the_old_lines(self) -> None:
+        """대조 — `__init__.py` 하나 · 실파일 하나 든 BC · 묶음 · 칸 밖 폴더, 그리고 실파일 있는 BC 안의 빈 고정 층 폴더(M1)."""
+        self.write("application/initonly/__init__.py")
+        self.write("application/keep/README.md", "x\n")
+        self.write(f"{self.VO}/vessel/README.md", "x\n")
+        self.write(f"{self.AGG}/stale_group/README.md", "x\n")
+        shutil.rmtree(self.root / "application/orders/driven_layer")
+        (self.root / "application/orders/driven_layer").mkdir()
+        got: "list[str]" = self.lines()
+        for bc in ("initonly", "keep"):
+            self.assertEqual(len([line for line in self.of(got, f"application/{bc}/") if line.startswith("[#488] ")]), 7, got)
+        self.assertIn(f"[#655] {self.VO}/vessel/__init__.py: 묶음 폴더에 `__init__.py` 가 없다 — 비워 둔다(0바이트 · docstring · "
+                      "주석뿐)", got)
+        self.assertIn(f"[#490] {self.AGG}/stale_group: 트리에 없는 칸이다 — 반환", got)
+        self.assertIn("[#488] application/orders/driven_layer: 고정 칸 폴더에 `__init__.py` 가 없다", got)
+        self.assertTrue(self.of(got, "application/orders/driven_layer/"), got)
+        self.assertFalse([line for line in got if "실파일이 없다" in line], got)
+
+    def test_real_files_are_read_on_the_gate_copy_surface(self) -> None:
+        """registry_gate 지금 쪽 사본이 옮기지 않는 항목(`_IGNORE_COPY` 꼴마다 하나)만 든 폴더는 실파일 없음 — 앵커 사본이 남기는
+        `.gitkeep` 이 두 쪽 줄을 가르지 않게. `__init__.py` · 끊어진 링크는 실파일."""
+        layer = _load_module(SCRIPTS / "check-layer-skeleton.py", "field_layer_skeleton_surface")
+        source: str = (SCRIPTS / "registry_gate.py").read_text(encoding="utf-8")
+        patterns: "tuple[str, ...]" = next(
+            ast.literal_eval(node.value) for node in ast.parse(source).body
+            if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "_IGNORE_COPY")
+        self.assertIn(".*", patterns)
+        for pattern in patterns:
+            with self.subTest(pattern=pattern):
+                folder: Path = self.td / "surface" / pattern.replace("*", "x")
+                name: str = pattern.replace("*", "x")
+                if pattern.startswith("*."):   # 파일 꼴(`*.pyc`)
+                    folder.mkdir(parents=True)
+                    (folder / name).write_text("x", encoding="utf-8")
+                else:                          # 이름 꼴 — 그 이름의 폴더 안에 실파일
+                    (folder / name).mkdir(parents=True)
+                    (folder / name / "x.py").write_text("x = 1\n", encoding="utf-8")
+                self.assertTrue(layer._no_real_files(folder), pattern)
+        for name, make in (("init", lambda f: (f / "__init__.py").write_text("", encoding="utf-8")),
+                           ("link", lambda f: os.symlink("gone.py", f / "ghost.py"))):
+            with self.subTest(real=name):
+                folder = self.td / "real" / name
+                folder.mkdir(parents=True)
+                make(folder)
+                self.assertFalse(layer._no_real_files(folder))
+
+
 _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]], ...] = (
     ("F4-182 캐시만 남음 조건 뺌", "business_vocab.py", (
         ("    return not checker_target.cache_only_instance(p)\n", "    return True\n"),),
@@ -11847,6 +11946,29 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
     ("F4-221 고리를 참으로", _CI_FILE, (
         ("    if key in busy:\n        return False\n    busy.add(key)", "    if key in busy:\n        return True\n    busy.add(key)"),),
      _PD_RED),
+    # 현장 보고 밖 ② B13 · B14 — 실파일 없는 폴더의 골격 줄 처방(지운다) · M1(#488 은 BC 뿌리 전체가 비었을 때만).
+    ("B13 빈 폴더 조건 걷음(늘 덧붙임)", "check-layer-skeleton.py", (
+        ("    for p in d.iterdir():\n        if p.name.startswith(\".\")", "    for p in ():\n        if p.name.startswith(\".\")"),),
+     ("EmptyFolderHintRegression",)),
+    ("B13 `_entries` 로 셈(`__init__.py` 를 실파일로 안 셈)", "check-layer-skeleton.py", (
+        ("    for p in d.iterdir():\n        if p.name.startswith(\".\")",
+         "    sub_dirs, real = _entries(d)\n    return not real and all(_no_real_files(x) for x in sub_dirs)\n"
+         "    for p in d.iterdir():\n        if p.name.startswith(\".\")"),), ("EmptyFolderHintRegression",)),
+    ("B13 점 이름을 실파일로 셈(앵커 사본의 `.gitkeep` 이 두 쪽 줄을 가름)", "check-layer-skeleton.py", (
+        ('if p.name.startswith(".") or p.name in _NOT_REAL_NAMES', "if p.name in _NOT_REAL_NAMES"),), ("EmptyFolderHintRegression",)),
+    ("B13 게이트 사본이 옮기지 않는 이름을 실파일로 셈", "check-layer-skeleton.py", (
+        ('_NOT_REAL_NAMES: frozenset[str] = frozenset({"venv", "__pycache__", "node_modules", "staticfiles", "site-packages", "build", "dist"})',
+         '_NOT_REAL_NAMES: frozenset[str] = frozenset({"__pycache__"})'),), ("EmptyFolderHintRegression",)),
+    ("B13 #488 덧붙임 걷음", "check-layer-skeleton.py", (
+        ("    _check_level(bc_dir, root, bindings, out, cand, frozenset(pre_flagged), _bc_leftover(bc_dir))",
+         "    _check_level(bc_dir, root, bindings, out, cand, frozenset(pre_flagged))"),), ("EmptyFolderHintRegression",)),
+    ("B13 #655 · #490 덧붙임 걷음", "check-layer-skeleton.py", (
+        ('_LEFTOVER: str = " · 이 폴더에 실파일이 없다 — 지우거나 옮긴 뒤 남은 빈 폴더면 채우지 말고 지운다"', '_LEFTOVER: str = ""'),),
+     ("EmptyFolderHintRegression",)),
+    ("M1 #488 을 BC 뿌리 대신 그 칸의 부모로 잼", "check-layer-skeleton.py", (
+        ("`__init__.py` 로 만든다{leftover} (트리 {crow.r}행)\")",
+         "`__init__.py` 로 만든다{_LEFTOVER if _no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
+     ("EmptyFolderHintRegression",)),
 )
 
 

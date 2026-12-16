@@ -14,7 +14,7 @@
     "check-error-centralization.py": "c9a7012f5e156bad",
     "check-event-publish.py": "f12ab874b2e77fbe",
     "check-idempotency-scope-creep.py": "924ac79a59505137",
-    "check-layer-skeleton.py": "b4d6b252f6a9fb77",
+    "check-layer-skeleton.py": "f0c3ed5751c63d9c",
     "check-mechanism-ownership.py": "efa9ca318c91b9f0",
     "check-missable-entrance.py": "75f9d883745d9acd",
     "check-naming.py": "d9d199a430aa7875",

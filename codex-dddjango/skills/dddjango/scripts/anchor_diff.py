@@ -883,13 +883,15 @@ def _anchor_only_error_modules(snapshot: Path, argv: "list[str]") -> "list[str]"
 
 
 def _subject_file(normalized_line: str) -> "str | None":
-    """정규화 진단 줄의 주어 경로(끝 `:N` 제거 · 깨끗한 상대 경로만). 아니면 None."""
+    """정규화 진단 줄의 주어 경로(끝 `:N` · 폴더 주어의 끝 `/` 하나 제거 · 깨끗한 상대 경로만). 아니면 None."""
     subject: "str | None" = subject_path(normalized_line)
     if subject is None:
         return None
     plain: str = _SUBJECT_LINENO_RE.sub("", subject)
     if plain.startswith("./"):
         plain = plain[2:]
+    if plain.endswith("/"):
+        plain = plain[:-1]
     parts: "list[str]" = plain.split("/")
     if not plain or plain.startswith("/") or "" in parts or "." in parts or ".." in parts \
             or re.search(r"[\s,;|<>\\\[\]:]", plain):
@@ -1038,8 +1040,12 @@ def _baseline_lines(script: Path, snap: Path, argv: "list[str]", path_flags: "fr
 
 
 def _bc_roots(root: Path, rev: str) -> "frozenset[str] | None":
-    """커밋 rev 의 `application/` 바로 아래 폴더 이름(BC 뿌리). 읽을 수 없으면 None."""
-    proc: "subprocess.CompletedProcess[str]" = run_git(root, "ls-tree", "-d", "--name-only", "-z", f"{rev}:application")
+    """커밋 rev 의 `application/` 바로 아래 폴더 이름(BC 뿌리). 읽을 수 없으면 None.
+
+    대상이 저장소 하위 폴더여도 그 아래 `application/` 을 읽는다 — `./` 는 대상 기준 경로이고, `--full-tree` 가 없으면
+    `ls-tree` 가 작업 폴더 접두로 다시 걸러 빈 목록이 된다."""
+    proc: "subprocess.CompletedProcess[str]" = run_git(root, "ls-tree", "--full-tree", "-d", "--name-only", "-z",
+                                                       f"{rev}:./application")
     if proc.returncode != 0:
         return None if run_git(root, "cat-file", "-e", f"{rev}^{{commit}}").returncode != 0 else frozenset()
     return frozenset(name for name in proc.stdout.split("\0") if name)
@@ -1858,8 +1864,8 @@ def _approved_inflow_split(
                 list(pool.map(measure, todo.values()))
 
     def exists_at(sha: str, path: str) -> bool:
-        """커밋 sha 의 트리에 path 라는 항목(파일·폴더·링크 무엇이든)이 있는가."""
-        return run_git(root, "cat-file", "-e", f"{sha}:{path}").returncode == 0
+        """커밋 sha 의 트리에 path 라는 항목(파일·폴더·링크 무엇이든)이 있는가 — `./` 로 대상(하위 폴더여도) 기준."""
+        return run_git(root, "cat-file", "-e", f"{sha}:./{path}").returncode == 0
 
     facts: PathFacts = PathFacts(root, anchor_sha, head_sha, chain, active)
     for line in new:

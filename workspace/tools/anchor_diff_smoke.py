@@ -1405,16 +1405,21 @@ class NewScopeApiModuleRegression(unittest.TestCase):
 
 
 class ApprovedInflowRepo:
-    """설계 v3 §7의 실제 검사기용 git 재료. 모든 쓰기는 시험 임시 폴더 안이다."""
+    """설계 v3 §7의 실제 검사기용 git 재료. 모든 쓰기는 시험 임시 폴더 안이다. `sub` 면 git 뿌리(`top`) 아래 그 하위 폴더가 대상
+    (`root`)이다 — 승인 목록 파일은 저장소 밖(`top` 옆)에 둔다."""
 
     port: str = "application/accounts/application_layer/port/billing_zulu_port.py"
     fixed: str = "application/xbc/composition_root/wiring_material.py"
     error: str = "application/{bc}/driving_layer/api/bc_error_schema.py"
 
-    def __init__(self, td: Path, name: str):
-        self.root: Path = td / name
-        self.root.mkdir()
-        self.git("init", "-q", "-b", "main")
+    def __init__(self, td: Path, name: str, sub: str = ""):
+        self.top: Path = td / name
+        self.top.mkdir()
+        proc: subprocess.CompletedProcess[str] = _git(self.top, "init", "-q", "-b", "main")
+        if proc.returncode:
+            raise RuntimeError(f"git init: {proc.stdout}{proc.stderr}")
+        self.root: Path = self.top / sub if sub else self.top
+        self.root.mkdir(exist_ok=True)
 
     def git(self, *args: str) -> str:
         proc: subprocess.CompletedProcess[str] = _git(self.root, *args)
@@ -1443,7 +1448,7 @@ class ApprovedInflowRepo:
         return self.git("rev-parse", "HEAD")
 
     def approved(self, *shas: str) -> Path:
-        path: Path = self.root.parent / (self.root.name + "-approved.txt")
+        path: Path = self.top.parent / (self.top.name + "-approved.txt")
         path.write_text("".join(sha + " approved\n" for sha in shas), encoding="utf-8")
         return path
 
@@ -1649,6 +1654,69 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
         debt.write_text("= check-error-centralization.py :: " + line + "\n", encoding="utf-8")
         self.verdict(self.run_scope(r, anchor, (merge,), CENT, argv + ["--legacy-debt-file", str(debt)]),
                      0, "앵커 기존분(잔존) 1건 · 이관 빚 0건 · 승인 유입 2건")  # 2.22.2 까지는 «이관 빚 1건»
+
+    def test_B9_scope_render_folder_subject_with_trailing_slash(self) -> None:
+        """B9(현장 보고 밖 ②) — 승인 머지가 들인 api 영역 폴더(안쪽 `application_layer/` 짝 없음)의 #15 줄은 주어가 끝 `/` 인 폴더다
+        → `폴더 verbatim` 유입 · exit 0. 대조: 머지 뒤 레인이 그 영역 안 파일을 고침 → 귀속 유지 · exit 2."""
+        area: str = "application/accounts/driving_layer/api/tidee/"
+        for lane_edit in (False, True):
+            with self.subTest(lane_edit=lane_edit):
+                r: ApprovedInflowRepo = self.repo(f"b9-scope-{int(lane_edit)}")
+                r.project("accounts"); r.controller("accounts"); r.schema("accounts", "acc_unknown")
+                anchor: str = r.commit("A")
+                r.checkout(anchor, "lane"); r.write("lane.txt", "l\n"); r.commit("L")
+                r.checkout("main")
+                r.write(area + "__init__.py")
+                r.write(area + "tidee_controller.py", "from ninja import Router\n\nrouter: Router = Router()\n")
+                r.commit("U adds an api area without its application_layer twin")
+                r.checkout("lane"); merge: str = r.merge()
+                if lane_edit:
+                    r.write(area + "tidee_controller.py", "from ninja import Router\n\nrouter: Router = Router()\n# lane\n")
+                    r.commit("lane edits the area")
+                code: int
+                out: str
+                code, out = self.run_scope(r, anchor, (merge,), CONTRACT, r.selectors(("accounts",)))
+                self.assertNotIn("주어 경로 없음", out)
+                if lane_edit:
+                    self.assertEqual(code, 2, out)
+                    self.assertIn("레인 커밋 수정", out)
+                else:
+                    self.assertEqual(code, 0, out)
+                    self.assertIn(f"{area}: ", out)
+                    self.assertIn("폴더 verbatim", out)
+
+    def test_B15_subfolder_target_double_cause_stays_attributed(self) -> None:
+        """B15(현장 보고 밖 ②) — «그 판에 그 경로가 있나» 를 대상(하위 폴더여도) 기준으로 잰다: 레인이 스스로 원인(billing BC)을
+        만들고 승인 머지가 주어 파일을 verbatim 전달 → 뿌리 · 하위 폴더 모두 `유입 증명 실패(이중 원인)` · exit 2. 양성 대조: 하위
+        폴더에서 주어 파일을 상류만 더함(^1 에 진짜 없음) → `^1 에 주어 파일 없음` 유입 · exit 0(`./` 가 «늘 있음» 으로 뒤집히지 않음)."""
+        for sub in ("", "backend"):
+            with self.subTest(sub=sub or "(뿌리)"):
+                r: ApprovedInflowRepo = ApprovedInflowRepo(self.td, "b15-" + (sub or "root"), sub)
+                r.project("accounts", "orders"); r.write(r.port, "# v1\n"); anchor: str = r.commit("anchor")
+                r.checkout(anchor, "lane"); r.bc("billing"); r.commit("lane creates the billing BC")
+                r.checkout("main"); r.bc("billing"); r.write(r.port, "# v2 upstream touch\n")
+                r.commit("upstream creates the same BC and touches the port")
+                r.checkout("lane"); merge: str = r.merge()
+                self.verdict(self.run_scope(r, anchor, (merge,)), 2, "유입 증명 실패(이중 원인)")
+        with self.subTest(sub="backend · 양성 대조"):
+            r = ApprovedInflowRepo(self.td, "b15-positive", "backend")
+            r.project("accounts", "orders"); anchor = r.commit("anchor")
+            r.checkout(anchor, "lane"); r.write("lane.txt", "l\n"); r.commit("lane")
+            r.checkout("main"); r.bc("billing"); r.write(r.port, ""); r.commit("upstream adds the BC and the port")
+            r.checkout("lane"); merge = r.merge()
+            self.verdict(self.run_scope(r, anchor, (merge,)), 0, "^1 에 주어 파일 없음")
+
+    def test_S5_subfolder_target_reads_upstream_bc_rename(self) -> None:
+        """S5(현장 보고 밖 ② 검토) — 하위 폴더 대상에서도 승인 머지가 가져온 BC 이름 바꾸기를 읽는다(BC 뿌리 목록을 대상 기준
+        `./application` · `--full-tree` 로) — 장부 꼴을 `backend/` 아래에서: 뿌리 대상(Q1)과 같은 대응 · 같은 판정."""
+        r: ApprovedInflowRepo = ApprovedInflowRepo(self.td, "ledger-sub", "backend")
+        anchor: str
+        merge: str
+        anchor, merge = r.ledger()
+        argv: list[str] = r.selectors(("accounts", "lantern_saju", "service_policy"), inventory=True)
+        out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, argv), 0, "앵커 기존분(잔존) 1건")
+        self.assertIn("영역 이름 대응(승인 머지가 가져온 BC 이름 바꾸기 — 앵커 사본은 그 이름으로 렌더): lantern_saju→decisive_lantern", out)
+        self.assertNotIn("측정 무효(M^1)", out)
 
     def test_Q2_ladder_reg15_reg05_with_and_without_flag(self) -> None:
         anchor: str
@@ -3172,7 +3240,7 @@ class AnchorSnapshotEscapeRegression(unittest.TestCase):
                         "kind": "violation", "severity": "error"}
 
         def fake(target, sink=None, git_root=None, only=None, unclassifiable=None,
-                 committed=False, git_base=None, git_tip=None):
+                 committed=False, git_base=None, git_tip=None, causes=None):
             current: bool = Path(target).name == "current"                         # web 줄은 현재 쪽에만(= 귀속 후보)
             return {"check-context-isolation.py": 2 if current else 0}, ({line} if current else set()), ([record] if current else []), set()
         for kind, want_code, sister in (("plain", 0, True), ("escape", 2, False)):
