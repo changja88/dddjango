@@ -1835,8 +1835,9 @@ _PARSE_FAIL_UNMEASURED: str = "건(앵커 · 지금 두 쪽 다 이 인터프리
 class ParseFailResidualRegression(unittest.TestCase):
     """현장 보고 밖 ③-4(C10 남은 틈) — 앵커 · 지금 두 쪽 다 이 인터프리터로 못 읽는 파일의 `[#parse-fail]` 잔존은, 이 실행이 그 파일
     내용을 바꿨으면(앵커 사본과 byte 다름) legacy 가 아니라 측정 실패다 — 그 파일에 더한 위반을 어느 검사기도 보지 못한다. 잔존 절에
-    crash 와 따로 묶은 «측정 실패» 줄(나갈 길 = 그 파일을 이 인터프리터로 읽히게) · 판정 줄 머리 `측정 실패(green 아님)` · exit
-    무변(B12 와 같은 길). 안 바꾼 깨진 파일은 legacy 그대로 · 새로 깨진 파일은 귀속 그대로다."""
+    crash 와 따로 묶은 «측정 실패» 줄(나갈 길 = 더 새 문법이면 대상 인터프리터로 다시 · 그 밖은 고치지 않고 STOP — 구현 검토 M1)
+    · 판정 줄 머리 `측정 실패(green 아님)` · exit 무변(B12 와 같은 길). 안 바꾼 깨진 파일은 legacy 그대로 · 새로 깨진 파일은
+    귀속 그대로다."""
 
     def setUp(self) -> None:
         self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-parse-fail-")
@@ -1855,8 +1856,12 @@ class ParseFailResidualRegression(unittest.TestCase):
         self.assertEqual(code, 0, out)  # exit 무변 — 귀속만 센다
         residual: str = _section(out, "legacy 잔존")
         self.assertIn(_UNMEASURED_HEAD + "1" + _PARSE_FAIL_UNMEASURED, residual, out)
-        self.assertIn("그 파일이 이 인터프리터로 읽히게 한 뒤(구문 오류는 고친다 · 대상이 더 새 파이썬 문법이면 대상 저장소의 "
-                      "인터프리터로 게이트를 다시 돈다) 다시 잰다", residual)
+        self.assertIn("대상 저장소가 이 인터프리터보다 새 파이썬 판을 써서 못 읽는 것이면(더 새 문법) 대상 저장소의 인터프리터로 "
+                      "게이트를 다시 돈다 · ", residual)
+        # 그 밖(구문 오류 · 인코딩)은 고치지 않고 올린다 — 고치면 앵커가 못 읽던 위반이 귀속으로 뜬다(R-0374 · 구현 검토 M1)
+        self.assertIn("그 밖(구문 오류 · 인코딩 — 앵커부터 못 읽던 파일)이면 이 실행에서 그 파일을 고치지 않고 G2 에서는 G2 를 내지 "
+                      "않고 `STOP_FOR_USER_APPROVAL`(근거: 이 줄 — 그 파일을 고치면 앵커가 못 읽던 그 파일의 위반이 귀속으로 뜬다", residual)
+        self.assertNotIn("구문 오류는 고친다", residual)
         self.assertIn(f"    (pre-scan) :: [#parse-fail] {_BROKEN_REL}: 이 인터프리터(", residual)
         self.assertNotIn("레인이 고칠 것이 아니다", residual)  # crash 의 처방(플러그인 결함)을 붙이지 않는다
         self.assertIn("\n판정: 귀속 0건 → 측정 실패(green 아님)(측정 실패 잔존 1건 — 잔존 절)", out)
@@ -4485,6 +4490,10 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
          "                                                            changed_parse_fail)\n",
          "    unmeasured_residual: \"list[str]\" = _unmeasured_residual(residual, exits_l, exits_n, l_records, n_records)\n"),),
      "registry_gate_smoke.py", (_PARSE_FAIL + "test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure",)),
+    ("③-4 parse-fail 처방을 «구문 오류는 고친다» 로(구현 검토 M1)", "registry_gate.py", (
+        ('"그 밖(구문 오류 · 인코딩 — 앵커부터 못 읽던 파일)이면 이 실행에서 그 파일을 고치지 않고 G2 에서는 G2 를 내지 않고 "',
+         '"구문 오류는 고친 뒤 다시 잰다 — 그렇게 못 하면 G2 에서는 G2 를 내지 않고 "'),),
+     "registry_gate_smoke.py", (_PARSE_FAIL + "test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure",)),
     ("③-4 parse-fail 줄을 crash 머리(플러그인 결함 처방)로 묶음", "registry_gate.py", (
         ('    crashed: "list[str]" = [line for line in unmeasured if _parse_fail_path(line) is None]\n',
          '    crashed: "list[str]" = list(unmeasured)\n'),),
@@ -4586,7 +4595,7 @@ def _main() -> int:
                                             SubfolderProjectRegression, ApprovedCandidateRegression,
                                             BcFolderGateRegression, IsolatedToolRegression,
                                             DanglingLinkSnapshotRegression, UnmeasuredResidualRegression,
-                                            LeftoverHintGateRegression) + _GROUP_CASES)
+                                            ParseFailResidualRegression, LeftoverHintGateRegression) + _GROUP_CASES)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful():
         return 2

@@ -1105,8 +1105,8 @@ def _root(expr: ast.expr) -> str | None:
 
 
 def _imports_window(node: "ast.Import | ast.ImportFrom") -> bool:
-    """#473 — 이 import 가 창구 모듈(`open_host_service` 아래 · `contract` 밖)이나 짝 ACL 모듈(상대 import ·
-    `anticorruption_layer` 아래)을 들이나 — `_WindowTry` 가 이름을 «안» 으로 나누는 잣대와 같다."""
+    """#473 — 이 import 가 창구 모듈(`open_host_service` 아래 · `contract` 밖)을 들이거나, `from` 꼴로 상대 import(들이는 곳
+    무관) · `anticorruption_layer` 아래 모듈을 들이나 — `_WindowTry` 가 이름을 «안» 으로 나누는 잣대와 같다."""
     if isinstance(node, ast.Import):
         return any("open_host_service" in a.name.split(".") and "contract" not in a.name.split(".") for a in node.names)
     if node.level > 0 or "anticorruption_layer" in (node.module or "").split("."):
@@ -1825,8 +1825,9 @@ class _WindowTry:
     알려진 바깥 함수는 넘겨받은 맨 이름(지역 · 매개변수)과 그 칸을 자료로 쓴다고 본다 — 이 판정의 한계다.
     몸통의 import 문(`import` · `from … import`)이 창구 모듈(`open_host_service` 아래 · `contract` 밖)이나 짝 ACL 모듈(상대 import ·
     `anticorruption_layer` 아래)을 들이면 돈다고 본다 — 그 모듈 맨 위 코드가 돈다(`contract` · 표준 · 창구 밖 import 는 안 돈다 ·
-    이름 분류와 같은 잣대). 짝 폴더 상대 import 는 들이는 모듈을 가리지 않고 돈다로 센다(선언만 있는 wire 모듈도 — 받아들인 한계).
-    거꾸로 `contract` 아래 모듈 import 도 창구 꾸러미의 `__init__` 을 돌리지만 안 돈다로 둔다. `except*`(TryStar)도 try 다.
+    이름 분류와 같은 잣대). 상대 import 는 들이는 곳을 가리지 않고 돈다로 센다(짝 폴더 밖 — 자기 BC domain 상대 import ·
+    선언만 있는 wire 모듈도 — 받아들인 한계). 거꾸로 `contract` 아래 모듈 import 는 창구 꾸러미의 `__init__` 을 돌려도,
+    `import …anticorruption_layer.<m>`(import 꼴)은 짝 모듈이어도 안 돈다로 둔다(이름 분류와 같은 잣대). `except*`(TryStar)도 try 다.
 
     받은 글 검증(2026-11-14 F4-167): 몸통의 `model_validate_json` 부르기는 받는 쪽이 아래 셋 가운데 하나일 때만 그 부르기와
     받는 쪽 마디를 «안 돈다» 로 본다. 인자와 몸통의 다른 마디는 위 판정 그대로다(검증 말고 같은 파일 함수를 함께 부르면 붉다 —

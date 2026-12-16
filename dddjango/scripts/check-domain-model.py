@@ -501,8 +501,11 @@ def _writes_self(block: "list[ast.stmt]") -> bool:
 
 def _branch_writes(st: ast.stmt) -> bool:
     """#257 끝 `if` 의 갈래 — 갈래 몸통이 self 에 쓰나. `elif` 는 그 몸통 · orelse 로 내려간다(조건식은 보지 않는다 —
-    `if self._balance.is_negative():` 의 self 속성 메서드 호출은 확인이지 쓰기가 아니다)."""
-    return any(_branch_writes(x) for x in [*st.body, *st.orelse]) if isinstance(st, ast.If) else _writes_self([st])
+    `if self._balance.is_negative():` 의 self 속성 메서드 호출은 확인이지 쓰기가 아니다). 몸통의 확인 호출 문장(`_` 낱말 —
+    `self._rule.ensure_allowed(…)`)도 끝 문장일 때처럼 확인으로 보고 쓰기로 세지 않는다."""
+    if isinstance(st, ast.If):
+        return any(_branch_writes(x) for x in [*st.body, *st.orelse])
+    return not _is_check_word_call(st) and _writes_self([st])
 
 
 def _guard_if(st: ast.If) -> bool:

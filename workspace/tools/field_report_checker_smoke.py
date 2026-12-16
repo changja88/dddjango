@@ -3522,7 +3522,8 @@ class InvariantTailRegression(_CheckerToyCase):
 
     def test_guard_tail_if_ends_with_check(self) -> None:
         """현장 보고 밖 ③ C15 — 끝 `if` 가 지키는 조건문이면(갈래 몸통이 self 에 쓰지 않고 raise · `_` 낱말 확인 호출이 있음) 확인으로
-        끝난 것이다. 조건식 · `elif` 조건식의 self 속성 메서드 호출(값 객체 · 정책 객체로 확인)은 쓰기로 세지 않는다(검토 M1)."""
+        끝난 것이다. 조건식 · `elif` 조건식의 self 속성 메서드 호출(값 객체 · 정책 객체로 확인)은 쓰기로 세지 않는다(검토 M1). 몸통의
+        위임 확인 호출(`self._status_rule.ensure_allowed(…)`)도 끝 문장일 때와 같이 확인이다(구현 검토 S1)."""
         self.root_class("""
             def bump_checked(self) -> None:
                 self._version += 1
@@ -3571,6 +3572,15 @@ class InvariantTailRegression(_CheckerToyCase):
                     raise ValueError("empty")
                 elif self._name_rule.rejects(note):
                     raise ValueError("rule")
+
+            def move_then_rule_ensure(self, to: str) -> None:
+                self._note = to
+                if to == "done":
+                    self._status_rule.ensure_allowed(self._note)
+
+            def move_then_rule_ensure_as_last(self, to: str) -> None:
+                self._note = to
+                self._status_rule.ensure_allowed(self._note)
             """)
         self.assertEqual(self.lines("check-domain-model.py", "257"), [])
 
@@ -11500,9 +11510,10 @@ class StarTryRegression(unittest.TestCase):
 
             def read(text: str, kinds: tuple[LineKind, ...], names: frozenset[str]):
                 try:
-                    return _output_type(kinds, names).model_validate_json(text)
+                    out = _output_type(kinds, names).model_validate_json(text)
                 except* ValidationError:
-                    return None
+                    out = None
+                return out
             """, {"application/billing/domain_layer/order/value_object/line_kind.py":
                   "from enum import StrEnum\n\n\nclass LineKind(StrEnum):\n    A = 'a'\n"}), set())
 
@@ -11624,7 +11635,7 @@ class PortVerbHintRegression(_CheckerToyCase):
 
             class JobQueuePort(ABC):
                 @abstractmethod
-                def clear_job_text(self, job: Job) -> Job: ...
+                def clear_note_text(self, job: Job) -> Job: ...
 
                 @abstractmethod
                 def approve(self, job: Job) -> None: ...
@@ -11633,7 +11644,7 @@ class PortVerbHintRegression(_CheckerToyCase):
                 def get(self, key: str) -> Job: ...
 
                 @abstractmethod
-                def start_viewing(self, job: Job) -> Job: ...
+                def start_reading(self, job: Job) -> Job: ...
 
                 @abstractmethod
                 def answer_format(self) -> Job: ...
@@ -12482,8 +12493,9 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ("    return not any(_branch_writes(x) for x in [*st.body, *st.orelse]) and any(\n",
          "    return not _writes_self([st]) and any(\n"),), _IT_CLASS),
     ("③ C15 elif 조건식도 씀으로 셈(M1)", _DM_FILE, (
-        ("    return any(_branch_writes(x) for x in [*st.body, *st.orelse]) if isinstance(st, ast.If) else _writes_self([st])\n",
-         "    return _writes_self([st])\n"),), _IT_CLASS),
+        ("    if isinstance(st, ast.If):\n        return any(_branch_writes(x) for x in [*st.body, *st.orelse])\n", ""),), _IT_CLASS),
+    ("③ C15 몸통 확인 호출도 씀으로 셈(구현 검토 S1)", _DM_FILE, (
+        ("    return not _is_check_word_call(st) and _writes_self([st])\n", "    return _writes_self([st])\n"),), _IT_CLASS),
 )
 
 
