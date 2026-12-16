@@ -28,7 +28,7 @@ REPO = SCRIPTS.parents[1]
 sys.path.insert(0, str(TEST))
 from fixtures_patch230 import ENV, git, mkstd, run_script  # noqa: E402
 
-RELEASE_261 = 'a06588dfe857f11852292d44aba0965fdc9cbfee'  # dddjango-web 2.6.1 배포 커밋 — 올리지 않는다
+RELEASE_261 = '89870b8067f29536f7d267f982d1e12d766b47c0'  # dddjango-web 2.6.1 배포 커밋 — 올리지 않는다
 PASS = FAIL = 0
 BOARD = 'web_test/board/board_browser_test.py'
 RUNNER = 'web_test/board/_board_runner.cjs'

@@ -6,7 +6,7 @@
 > **동결 epoch/profile/version**: `2026-08-08-tree-revision` / `dddjango-code-json` /
 > `v5-candidate`.
 > **결과 identity**: `epoch + error profile + rubric version + dimension ID`.
-> **v4 locator**: full SHA `3fe6a3c6a7e189956dae31b7145de3e1182b0288`.
+> **v4 locator**: full SHA `bf73f793318bade525ef9ba14e8e75d2a11e3ac7`.
 > **v3 locator**: full SHA `d1fce5b43b13f8447b2a4b78f6c94e74efe8ff19`.
 > working tree의 historical v3 결과 14개는 byte 불변이며 소급 판정·재작성하지 않는다.
 

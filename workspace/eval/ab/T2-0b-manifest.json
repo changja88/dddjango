@@ -523,7 +523,7 @@
     "graph": {
       "files": {
         "ontology/ISSUED": "bd5125eb0f4412020579935320aa6cdd7499cca1464b919139841251f3597582",
-        "ontology/LEDGER.tsv": "d3088aa0f17d683726747e9ac2c19965992bcc3d1fcac6966effb6ff553ad729",
+        "ontology/LEDGER.tsv": "96f8dec00750dfdd27e06ad3f1d3f86d6c3f6d712fcc1a8dbc413b91c49c20d2",
         "ontology/prefixes.ttl": "6268500a1c7c4da706e05e9a7e5e0e4b6e291c81a5341f694e07ca8948913157",
         "ontology/rules/agent-acceptance-tester.ttl": "215d5bb50fec5ad3a51674b693c5d10a0cc545c5e0d8f1320f3e6ff970d911f6",
         "ontology/rules/agent-coder.ttl": "164ae60ec6b77177f825194642699cad73c6ff316d8d69eb9e814c83d738d14e",
@@ -619,12 +619,12 @@
         "ontology/**/*"
       ],
       "n_files": 92,
-      "tree_sha256": "44f26da76563b60ca66a32482685751b94ab3420723c6a84d3efa06db5a42422",
+      "tree_sha256": "dd8b154d6938a7aae77b7ce9568ae5310bf2b001d15df0dd584c57a8d36b00d9",
       "why": "C암 선별의 원천. 그래프가 바뀌면 팩 재생성이 필요하고, 재생성 없이 바뀌면 팩과 그래프가 어긋난 채 실런이 돈다."
     },
     "harness": {
       "files": {
-        "workspace/eval/ab/T2-construct-drift.md": "07212c544dc3f73ce92ba4bacea4c6d5b963566285a2900aee4db9fa4e6dac3c",
+        "workspace/eval/ab/T2-construct-drift.md": "8558483617209d1d92b46814c843f18f0ce458944e358220ff47835c22011521",
         "workspace/eval/fixtures/api_error_contract/requirements.txt": "ae6b63ac4219c356dacde56e2f20c08a8ee577639125d3d224c3f3bd51ac8c4e",
         "workspace/eval/fixtures/bounce_counter/P01-approved/session.jsonl": "9635f25a066a79bed154f011bca4048bb0ae93499ce23d36e267f713a6a401d3",
         "workspace/eval/fixtures/bounce_counter/P02-bounced-reentry/session.jsonl": "27d613c7fe678638dbfca306fa1d976edceb6abce86b7592de54b002f5330d5b",
@@ -645,19 +645,19 @@
         "workspace/eval/fixtures/bounce_counter/P14-meta-only/session.jsonl": "13fc7ec40c1a98d6ec814a4549646588de5cb66545fc8d23fab8be519eec44ba",
         "workspace/eval/fixtures/bounce_counter/expected.json": "2de2acde68dd4a255db02dc5316e1263bbb5fbb93b39b86e3b458007626189b9",
         "workspace/tools/collect_violations.py": "b1376af5cab3714a89f4a0b464e8d7c7d3b78ad42b1bfbd1dc74cfce0eff93de",
-        "workspace/tools/construct_drift_report.py": "9303ab27f0812064bc5badb1aebec8fccdf4fa7c088b6db7afae02a02bd408a8",
+        "workspace/tools/construct_drift_report.py": "89eea8a362aefcfe865f1c0f48a273f7190e68960d88d99a27a28f4a7960da47",
         "workspace/tools/field_report_checker_smoke.py": "46f4c1cf560aee95717e0b7991a0240182fd3180dcaaa801d252544f71d0fd87",
-        "workspace/tools/findings_count_matrix.py": "827d4e1681bb640cdee725ec9e7037716d04d2cba4b04ca98d0ac8cfaa795c21",
+        "workspace/tools/findings_count_matrix.py": "481366b9dcb5667c12482e27c575b04267ac3a779c4b6cbb93b4563770a9a9f0",
         "workspace/tools/firing_probe.py": "09994ac306dbb06dfce46429bdd8701cdd39bf6964f515e596dbae3dbd918003",
         "workspace/tools/manifest_seal.py": "8020dbf4e1fbcb82922a5454f157754aa57ac63af7d9753b542c3ba1227bd609",
         "workspace/tools/ontology-requirements.txt": "0329866c8aeec21f64af929ec52362d6a2ee3058cb9266025b147da367ee77ea",
-        "workspace/tools/pregate_field_report_smoke.py": "73d27ffb2c033efd68c0bc46d79b882e75400cdb0188dbb533c91e1fed0fd0f6",
+        "workspace/tools/pregate_field_report_smoke.py": "c9f347adb707f822328f77e0247714cda6d4f607b94182796d37cf38f8de57f5",
         "workspace/tools/pregate_transcription_smoke.py": "0bcb9d26f4c68bc65f92e4f607f025e2e1c773aa1281be3a0cd0769d7300264c",
         "workspace/tools/probe-fixture-requirements.txt": "d288e2aecc2d43b3681dc3fed2cb018c3fd898b932256f1f8a03d46f5fa7cb15",
         "workspace/tools/query_golden_check.py": "522756a089322ad0dee7af78b741e2fc8dda26cc1b00300a37c5a82ed19c522e",
         "workspace/tools/regen_loop_prototype.py": "206d87a302058303fc68986275ea8624a27ea8fa0654fe2d4e94e71e33fc31f5",
         "workspace/tools/regen_loop_smoke.py": "d62f07563a1041da604bffdbf533006d35348e70be38ae752ee65ed85a9f6513",
-        "workspace/tools/rulepack_smoke.py": "dead02f3f3451233e335efb5f10f831485c556849540c7d4ea7f7fe8895e3c48",
+        "workspace/tools/rulepack_smoke.py": "7213b1c8d8c9fe96a8a243ac9b2fee3835b4c254c71fd14d8ef1cd847698030f",
         "workspace/tools/session_bounce_counter.py": "82a52417417a80826bb89d0b0bc370ca8857c57805b7b32e1944c9b3d86aef73",
         "workspace/tools/violation_adapter.py": "00eaf196110b9697997c6e080c6ada3b48cf1898035ce56771435122da9e20a3"
       },
@@ -683,7 +683,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "a8eca5a589e6facb98a3723ce495c3b3af43fbeed0492226194e59103fefe502",
+      "tree_sha256": "9d0cce9cb53fd483628a005610d116c042fcfa6c66cc27ccae9bd4ca73c165f1",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -709,7 +709,7 @@
       "files": {
         "dddjango/scripts/pregate_symbol_kinds.json": "0a99e2e0102c0272d86e39f6cc2ad76bfd986f90a99c570850e8c6462acb6102",
         "dddjango/scripts/rulepack.json": "56a4c1e0b206ec203ed0617134dc751c325110b6b798d3b5e00e32d61149d19a",
-        "workspace/eval/ab/T0-rule-owner-map-snapshot.md": "d58f333010f15b4f3caced95b8190e9873867bee4d9b34bd6455d27699f8b34c"
+        "workspace/eval/ab/T0-rule-owner-map-snapshot.md": "103521f8cda1808f5d1edf6f74b5fc47644862b5d9708aca527d965ecf912954"
       },
       "globs": [
         "dddjango/scripts/rulepack.json",
@@ -717,7 +717,7 @@
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md"
       ],
       "n_files": 3,
-      "tree_sha256": "3b539f849d2dbea891b7844c4c1c06c3b104c508e505a12a613fc0126ed039e6",
+      "tree_sha256": "a8eeaed9570e3fb690c2f95a7e2bd3eea6866cf472ea19df1102a0e75df8d412",
       "why": "C암 규칙 팩과 B암 재료. 팩이 바뀌면 처치 자체가 바뀐다."
     },
     "pipeline": {
@@ -849,7 +849,7 @@
       "files": {
         "Makefile": "bd33e8e3fa9fe94350fe94239034851943766c6f8c3cc85be6890c60aaa74a02",
         "workspace/design/2026-08-20-ontology-t2-0b-design.md": "241ce6c0cbce1283bf835d43c4600b5ae692ae34ce0e8e3f5dbcf1295a76a6cc",
-        "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "c9f8fca4f1834b642e78d68536192dcd258282c538f106eb576c0a56dfa2072e",
+        "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a1e7f8bad155639a73040b99ece36dbea18bc1e6d90c43fc01619bb28b36fb7f",
         "workspace/plan/templates/request-template.md": "91e36658afbe86279053f2da2f66ea310f50439bf0121ba86fa6ade164441c0f",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
         "workspace/tools/plugin_loop_probe.py": "59143429d27c026418d79a030897877f0d8af0bb64670ca9df4a52c7d3a065ec"
@@ -863,7 +863,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "6b03285ad0ca81bf010036ab205b0661ad893ad557fa2bafd484d203a7e836c2",
+      "tree_sha256": "e17bb1916aebba3509eac70756900c0ab58df9326da1ad35af10c026a829f61e",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -928,9 +928,9 @@
         "dddjango/scripts/pre_route_responses_canonical_2_38_0.py": "19d0346fa6b8b467481f565c4b16d834f170a2e3afbf15f82e719094fb5a98d4",
         "dddjango/scripts/pre_route_responses_canonical_2_45_0.py": "2caec3c007b2b9e53bd1067a11663cc225191daeb1a66c57ff26b66c67ee2564",
         "dddjango/scripts/standard_tree.py": "2690ebaa10eb338f22f2a3e1ff0428dc1da836ab9a4a6723f09651247b9d058e",
-        "workspace/eval/rubric/EVAL-METHOD.md": "f28e8ba366d1c0e04df4de9cebbabd8273fff7b00ea07c9228b6b9537eb8d79e",
-        "workspace/eval/rubric/RUBRIC.md": "2fcd089d6b0bdb23421b8cd450195cacfc9267ab8e28253ee254444fabb31c57",
-        "workspace/eval/rubric/rubric-metrix.md": "cbcfd06d6922bf1f10214740c86547d37dfddd0338edaf951a4e10599127eaef",
+        "workspace/eval/rubric/EVAL-METHOD.md": "2144fe6f9b987ca3edda9c2fde14ea4fd3f3af204c32c98160ac1eac45b3ae29",
+        "workspace/eval/rubric/RUBRIC.md": "1988765612d6c006daeb1c3111abe8bd588602386f62009ac7d932397d8a1081",
+        "workspace/eval/rubric/rubric-metrix.md": "909fbd9fb285aea096fad06dd7555ed993fe1ef9414d360f2ef96c8fc41a57f3",
         "workspace/eval/tools/FC-GOLDEN.md": "5edc51bc1fcdfb90be28d03588f3140de8d3e17b8e4c7183309b648273a5b2af",
         "workspace/tools/ab_score.py": "3181a680efc9311898b130b70743da3281505c03373101a9107c0917b89a70f7"
       },
@@ -952,14 +952,14 @@
         "workspace/tools/ab_score.py"
       ],
       "n_files": 43,
-      "tree_sha256": "a8eb0728ea8d44c05940986c8a5adb857855790ebafee80c051ab80cbf4fb59b",
+      "tree_sha256": "2ebeef27bffe9c712447fcd898f4e7afe01db67e8fd7c6c83f1f59b4dd49b395",
       "why": "판정 스칼라(결정적 검사기 위반 수)를 만드는 전부. 발주·암 산출물을 보기 전에 동결한다 — 산출물을 본 뒤 채점기를 만지면 판정 교락(L-M #4)."
     }
   },
   "initial_state": {
     "issued_sha256": "bd5125eb0f4412020579935320aa6cdd7499cca1464b919139841251f3597582",
-    "knowledge_graph_tree_sha256": "44f26da76563b60ca66a32482685751b94ab3420723c6a84d3efa06db5a42422",
-    "ledger_sha256": "d3088aa0f17d683726747e9ac2c19965992bcc3d1fcac6966effb6ff553ad729",
+    "knowledge_graph_tree_sha256": "dd8b154d6938a7aae77b7ce9568ae5310bf2b001d15df0dd584c57a8d36b00d9",
+    "ledger_sha256": "96f8dec00750dfdd27e06ad3f1d3f86d6c3f6d712fcc1a8dbc413b91c49c20d2",
     "violation_history": {
       "dir": "workspace/eval/violations",
       "exists": false,
@@ -1003,8 +1003,8 @@
     "source-claude": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "source-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76"
   },
-  "sealed_commit": "6a5e1b37aa0aa2f7a4de9c7695b373d993c37d0d",
-  "self_sha256": "f0de2c819d26277cc6e59ffca7c61586bdb2e5d47a0a2ca2d717f09652b8119e",
+  "sealed_commit": "922cb8434700004b13386ed4d86f1ea79a5e5c4c",
+  "self_sha256": "3c0e140b6a56343486aa5e931deaaca67a6a2b751f4d540eb25c175105b69568",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

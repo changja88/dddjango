@@ -192,7 +192,7 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 - 측정 도구 일부는 manifest 봉인 대상이다(`workspace/tools/manifest_seal.py`의 글롭 목록 참조). 봉인 파일을 고치면 봉인 재발행이 필요하다.
 - **봉인은 두 번 한다** — ① 커밋 직전 `manifest_seal.py --write` 뒤 검사 ② 그 커밋(배포면 배포 커밋) 뒤 `--write` 를 다시 해 `sealed_commit` 을 고정하는 chore 커밋(§6 · §7.4). ①만 하면 strict `--check` · `verify-runready` 가, ②만 하면 «봉인 후 변경» 이 붉다(`make verify` 의 `--draft` 대조는 ① 뒤면 통과해 놓치기 쉽다).
 - **`--write` 가 공개 노출로 거부하면**(값 대신 칸의 키 경로만 찍는다) 그 칸의 재료 — 부속서 측정 결과 · 판단표 · 봉인 대상 파일의 글 — 에서 현장 값을 대응표 자리표로 고친 뒤 `--write` 를 다시 한다. 거부를 피하려고 목록(`workspace/private/`)을 고치지 않는다.
-- **봉인은 커밋 직전 마지막 단계다** — `make verify` 가 RED 여서 봉인 대상(측정 도구·byte 골든 EXPECTED·매트릭스)을 다시 고쳤으면 `manifest_seal.py --write` 를 다시 발행하고 `make verify` 를 처음부터 다시 돈다. 커밋 메시지·기록의 verify 수치는 **마지막 실행 로그**(evidence 경로 병기)의 것만 적는다 — 중간 실행의 green 을 옮겨 적지 않는다(2026-09-04 `80d8ce6` «verify 6/6» 거짓 표기 · 정정 `43e1f87`).
+- **봉인은 커밋 직전 마지막 단계다** — `make verify` 가 RED 여서 봉인 대상(측정 도구·byte 골든 EXPECTED·매트릭스)을 다시 고쳤으면 `manifest_seal.py --write` 를 다시 발행하고 `make verify` 를 처음부터 다시 돈다. 커밋 메시지·기록의 verify 수치는 **마지막 실행 로그**(evidence 경로 병기)의 것만 적는다 — 중간 실행의 green 을 옮겨 적지 않는다(2026-09-04 `e766347` «verify 6/6» 거짓 표기 · 정정 `8d7ca32`).
 
 ## 5. 검증 명령
 

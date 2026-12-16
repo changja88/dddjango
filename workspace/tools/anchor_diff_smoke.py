@@ -61,11 +61,11 @@ CENT: Path = S / "check-error-centralization.py"
 OPENAPI: Path = S / "check-openapi-error-declaration.py"
 CONTRACT: Path = S / "check-api-error-controller-contract.py"
 # F4-89 바로 앞 배포판(dddjango 2.21.2) — Q40·Q41 «배포판과 같음» 대조의 옛 판. HEAD 로 잡으면 커밋 뒤 새 판 자신이 된다.
-_RELEASED_2212_COMMIT: str = "84987771"
+_RELEASED_2212_COMMIT: str = "8e054e6c"
 # #2 · #5 기준선이 코드 슬라이스까지 모으기 바로 앞 배포판(dddjango 2.22.1) — «트리 진단만 있는 앵커는 옛 판과 글자 같음» 대조의 옛 판(HEAD 금지).
-_RELEASED_2221_COMMIT: str = "f95b3e8e"
+_RELEASED_2221_COMMIT: str = "85348a71"
 # F4-89 남은 몫(BC 이름 바꾸기 대응) · 앵커 사본 심링크 고침 바로 앞 배포판(dddjango 2.22.2) — «짝이 서지 않으면 옛 판과 글자 같음» 대조의 옛 판(HEAD 금지).
-_RELEASED_2222_COMMIT: str = "4158b55d"
+_RELEASED_2222_COMMIT: str = "662b171d"
 # 옛 배포판 뒤 판정은 그대로 두고 글자만 바꾼 문면(옛 → 새) — 옛 판 출력과 글자 대조하기 전에 옛 출력에 옮긴다.
 # 2.35.0 F4-103: #62 · 폴백 문면이 «자기 BC 도메인 예외 — 응용 예외는 포트 예외뿐» 으로.
 _REWORDED_SINCE_RELEASE: "tuple[tuple[str, str], ...]" = (
@@ -4069,7 +4069,7 @@ class ViolationSinkRegression(unittest.TestCase):
 
 # 2.46.1 배포판(2.46.2 와 이 여섯 파일 같음) — scope 렌더 다섯에 묶음 이동 채널이 없던 판. «flag 없는 출력은 옛 판과 글자 같음»
 # 대조의 옛 판(HEAD 금지 — 이 고침을 커밋한 뒤에도 옛 판이다).
-_RELEASED_2461_COMMIT: str = "a5232e42"
+_RELEASED_2461_COMMIT: str = "3526057c"
 _GM_SV: str = "application/orders/domain_layer/shared_value_object/"
 _GM_FEATURE: str = "application/orders/driven_layer/django_orders/admin/order/feature/"
 _GM_ADMIN: str = _GM_FEATURE + "tide_board_page.py"

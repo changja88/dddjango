@@ -1,8 +1,8 @@
 # dddjango 2.46.1 — 검사기 · 동작 보존 장치 오탐 여섯
 
 - 범위: F4-215 · 218 · 221 · 224 · 217/223(사용자 2026-12-15 «그렇게 진행해») + F4-225(계획 승인 «진행해» 때 함께 — 2026-11-20 F4-197 결정 결). web 무변 · 규칙 그래프 무변.
-- 커밋: b6815ca7(구현) · c499f8f8(구현 검토 고침) — 기준 2.46.0(3403acbf).
-- 배포: 2026-12-16 01:58 · release a5232e42 · 태그 dddjango--v2.46.1 · 배포 안 `make verify` 6/6(1949초) · 봉인 chore 288eb1fb · 17527334.
+- 커밋: 4acb87fc(구현) · 9c4a6340(구현 검토 고침) — 기준 2.46.0(df394d6f).
+- 배포: 2026-12-16 01:58 · release 3526057c · 태그 dddjango--v2.46.1 · 배포 안 `make verify` 6/6(1949초) · 봉인 chore e0bec9e5 · ab044eea.
 - 설계 design.md · 설계 검토 review-design.md(독립 1 + 좁은 다시 보기 2 — 차단 1 · 중요 11 · 사소 21 모두 받음) · 구현 검토 review-impl.md(차단 0 · 중요 2 · 사소 4 모두 받음 · 좁은 다시 보기 결과는 아래).
 
 ## 문제와 고침
@@ -31,14 +31,14 @@
 - F4-217 · 223: .py 아닌 같은 내용 파일의 같은 꼴은 그대로 · 구조 열쇠가 같고 문자열만 다른 파일은 경로 짝이 내용 짝보다 먼저 모듈 대응을 맺는다(정의 이름 대응은 내용대로 — import 치환은 같음).
 - F4-225: `domain_layer` 밖 모듈을 거친 두 홉(같은 포트 폴더 `_out` 이 다시 내보낸 칸 안 예외 상속)은 못 잡음(2.46.0 도 0).
 
-## 행동 시험(옛 판 = 3403acbf 사본)
+## 행동 시험(옛 판 = df394d6f 사본)
 
 - field_report_checker_smoke: 새 · 고친 클래스 다섯(FrameworkHomonymRegression · NamingHomePrefixRegression · AclPortDataValidationRegression · E2eProcessEntranceRegression · PortFailureValueObjectRegression) — 새 판 OK · 2.46.0 사본 실패(오류 아님). 변이 2.46.1 몫 55종 모두 죽음.
 - behavior_guard_fixture_run `--only-new pair`: 새 판 38 PASS · 2.46.0 사본 24 불일치(옛 red 장면 11 × 두 모드 + 의도한 바뀜 1 × 두 모드). 변이 6종 모두 red.
 
 ## 검증(마지막 실행)
 
-- 2026-12-16 00:23:29 ~ 01:24:58 · 커밋 c499f8f8 · `make verify` → `make verify-mutation` 한 번(둘 다 rc 0).
+- 2026-12-16 00:23:29 ~ 01:24:58 · 커밋 9c4a6340 · `make verify` → `make verify-mutation` 한 번(둘 다 rc 0).
 - `make verify` green 6/6(2369초): ontology · base-backstop · base-probe · base-core · base-cross · base-regen. field_report_checker_smoke 207 OK · 봉인 대조 · 미러 · 골든(findings_count_matrix · pregate_symbol_kinds in-sync) 포함.
 - `make verify-mutation` green: rulepack 12 · folder_group 88 · fixture_matrix 208 · field_report_checker_smoke 258 · registry_gate 11 + 기준선 · 귀속 64 · pre-gate 25 · behavior_guard 182(새 갈래 173) · refactor_audit 156 — 모두 red.
 - 구현 검토 좁은 다시 보기: 새 차단 · 중요 0(review-impl.md 끝 절).
