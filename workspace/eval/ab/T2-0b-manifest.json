@@ -656,7 +656,7 @@
         "workspace/eval/fixtures/bounce_counter/expected.json": "2de2acde68dd4a255db02dc5316e1263bbb5fbb93b39b86e3b458007626189b9",
         "workspace/tools/collect_violations.py": "b1376af5cab3714a89f4a0b464e8d7c7d3b78ad42b1bfbd1dc74cfce0eff93de",
         "workspace/tools/construct_drift_report.py": "89eea8a362aefcfe865f1c0f48a273f7190e68960d88d99a27a28f4a7960da47",
-        "workspace/tools/field_report_checker_smoke.py": "a58b1453952b9db54e3995d8dc35adb0c9b3f784f9a8cba9bd6e8ca1ab3d091a",
+        "workspace/tools/field_report_checker_smoke.py": "b2313dd5034a5f770766f885573b3cc5995b5d2cdc3650036f62e296353d7832",
         "workspace/tools/findings_count_matrix.py": "87960484e5ed616156d7e59844180a95111af3c676dd170f3d3479edcae23655",
         "workspace/tools/firing_probe.py": "09994ac306dbb06dfce46429bdd8701cdd39bf6964f515e596dbae3dbd918003",
         "workspace/tools/manifest_seal.py": "8020dbf4e1fbcb82922a5454f157754aa57ac63af7d9753b542c3ba1227bd609",
@@ -693,7 +693,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "cd8e6b1320d0208f639346d5ad811d9bf3ee4e911cbd260d6386d5f7344adad2",
+      "tree_sha256": "d860893f325438355d9c4a6aca50a129f9823c3fb11db4f3395c7295657215f8",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -1013,8 +1013,8 @@
     "source-claude": "b71d8b96ecd0b8c8a9ebd9d3d9385ceadff819828e62e4aa1b35fa5e1890ec86",
     "source-codex": "b71d8b96ecd0b8c8a9ebd9d3d9385ceadff819828e62e4aa1b35fa5e1890ec86"
   },
-  "sealed_commit": "268927cbf6f40a40324b71d585d7a32d2877944e",
-  "self_sha256": "857fadfc525d006c310b38f7a8edf075e569c5631fe93f02ace60154950bc140",
+  "sealed_commit": "68602e26d66dda5b87f202d9dcdc83495cbbb268",
+  "self_sha256": "9fd9b60477bd3a23c5ba99a3d8a7b5a0dea05de7882d8d0fb87aa48e1b6411e3",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

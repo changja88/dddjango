@@ -11620,7 +11620,7 @@ class PortDataUseCaseImportRegression(_CheckerToyCase):
 class PortVerbHintRegression(_CheckerToyCase):
     """현장 보고 밖 ③ C13 — #485 아는 동사 목록(데이터 · #367 방식)에 현장 포트 메서드에서 동사로 쓰인 낱말을 더했다 — 낱말만 쓴 묻는
     동사(`get`)와 `clear` · `approve` · `start` 머리 동사구는 묻지 않는다(a678ba87 은 «목록에도 묻는 꼴에도 없다» 로 물었다). 명사구
-    (`answer_format`) · 모호 동사 머리(`run` · `request`)는 그대로 묻는다."""
+    (`answer_style`) · 모호 동사 머리(`run` · `request`)는 그대로 묻는다."""
 
     BASE: str = "application/shop/application_layer/port/job_queue"
 
@@ -11647,13 +11647,13 @@ class PortVerbHintRegression(_CheckerToyCase):
                 def start_reading(self, job: Job) -> Job: ...
 
                 @abstractmethod
-                def answer_format(self) -> Job: ...
+                def answer_style(self) -> Job: ...
 
                 @abstractmethod
-                def run_select(self) -> Job: ...
+                def run_choice(self) -> Job: ...
 
                 @abstractmethod
-                def request_stop(self) -> None: ...
+                def request_halt(self) -> None: ...
 
                 @abstractmethod
                 def send_job(self, job: Job) -> None: ...
@@ -11661,7 +11661,7 @@ class PortVerbHintRegression(_CheckerToyCase):
         path: str = f"{self.BASE}/job_queue_port.py"
         self.assertEqual(self.lines("check-port-adapter-pairing.py", "485"), [
             f"[ⓓ#485] {path}:{line}: 포트 메서드 `{name}` 의 첫 토큰 `{first}` 이 아는 동사 목록에도 묻는 꼴에도 없다{_Q485}"
-            for line, name, first in ((21, "answer_format", "answer"), (24, "run_select", "run"), (27, "request_stop", "request"))])
+            for line, name, first in ((21, "answer_style", "answer"), (24, "run_choice", "run"), (27, "request_halt", "request"))])
 
 
 # 변이 — (이름, 검사기 파일, ((옛 글, 새 글), …), 붉어야 할 시험 클래스). 옛 글은 그 파일에 정확히 한 번 있어야 한다.

@@ -1282,7 +1282,7 @@ MUTATIONS: "list[tuple[str, str, str, str, str]]" = [
      "        if id(node) in python_defined:\n            continue\n", "", "check-business-vocabulary.py"),
     ("F4-138 test/ 직계 conftest 면제 걷음", _SK, 'if row.r == _BC_TEST_ROW and f.name == "conftest.py":', "if False:", _SK),
     ("F4-62 autouse 막기 걷음", "check-test-config.py", 'if rel_in.as_posix() == "conftest.py":', "if False:", "check-test-config.py"),
-    ("F4-138 추기 cron_job 입구 빼기 걷음", "check-test-config.py", "and parts_own[2:4] != CRON_JOB_ENTRANCE", "and True",
+    ("F4-138 추기 cron_job 입구 빼기 걷음", "check-test-config.py", "and list(parts[2:4]) != CRON_JOB_ENTRANCE)", "and True)",
      "check-test-config.py"),
     ("F4-94 event_router 쌍 부칙 걷음", "check-composition-root.py", "if (lineno, path_str) in allowed:", "if False:",
      "check-composition-root.py"),
