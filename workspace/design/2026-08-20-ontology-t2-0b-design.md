@@ -43,7 +43,7 @@
 
 **스키마**: `arm-receipt/0` · `findings/0` · `gate-contract/0` · `gate-introduced/0` · `injection-capacity/3` · `regen-prompt/1` · `rulepack/1`
 
-**미러**: 50파일 동일 · **설치본**: {'claude': '2.46.7', 'codex': '2.46.7'} · cache_parity claude=drift codex=drift
+**미러**: 50파일 동일 · **설치본**: {'claude': '2.46.7', 'codex': '2.46.7'} · cache_parity claude=drift codex=ok
 
 <!-- /MANIFEST-FACTS -->
 
@@ -233,6 +233,9 @@ python3 workspace/tools/manifest_seal.py --seal                      # status=se
 
 1. **부속서 4항이 비어 있다.** 지금 상태로는 봉인이 **완결되지 않았다**. `--check` 엄격이
    red 인 것이 그 사실의 정직한 표현이고, 이 red 를 우회하는 경로를 두지 않았다.
+   2026-12-16 공개 노출 정리 뒤로는 부속서의 현장 값(커밋 · 트리 지문 · 명세 지문)을 봉인본에 자리표로만
+   싣는다 — 자리표는 sha256 꼴이 아니라 엄격 대조가 도구를 고치지 않고는 green 이 될 수 없다. **T2 를 다시
+   열려면** 현장 값을 비공개 사본(`workspace/private/`)에 두고 엄격 대조가 그 사본과 견주도록 도구를 먼저 고친다.
 2. **seed 재계산이 파이썬 `random` 구현에 의존한다.** `Random(str)` 의 Mersenne Twister 궤적이
    판본 사이에 바뀌면 재계산이 달라진다. 지금은 배정표 자체가 manifest 에 실려 있어 값은
    보존되지만, 대조는 red 가 된다 — 그때는 «구현 변경»임을 확인하고 재봉인해야 한다.

@@ -19,6 +19,11 @@
 본문 해시는 스냅숏에서 다시 추출한다(L-M #14 — 구 sed 문면이 빈 입력 해시를 내던 결함의 정본
 대체). 손으로 적은 값은 대조가 자기 자신을 확인하는 함정이 된다.
 
+봉인본은 공개 저장소에 커밋된다. 측정은 진짜 경로 · 값으로 하고 **적을 때만** 공개 꼴로 바꾼다 —
+경로 칸은 홈 아래면 `~/…`(`_tilde`), 부속서의 대상 저장소 · 현장 커밋 · 지문 · 자유 글 · 산출물 이름 ·
+메모리 키는 자리표(`_scrub_annex`). `--write` 는 쓰기 전에 `exposure_check.py` 의 꼴 · 목록 검사를
+걸어 걸리면 쓰지 않는다(걸린 칸의 키 경로만 찍는다).
+
 사용:
     python3 workspace/tools/manifest_seal.py --emit          # 실측 → manifest 저작(stdout)
     python3 workspace/tools/manifest_seal.py --write         # 실측 → 봉인 파일 기록
@@ -31,9 +36,11 @@ exit 0 = 일치 / 2 = 드리프트·PENDING(=실런 금지) / 1 = 재료 결손
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -401,6 +408,162 @@ def allocation_balance() -> "dict":
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 공개 꼴 — 측정은 진짜 경로 · 값으로 하고, 봉인본에 적을 때만 바꾼다
+# ─────────────────────────────────────────────────────────────────────────────
+def _tilde(path: "Path | str", home: "Path | None" = None) -> str:
+    """홈 아래 경로를 `~/…` 글로 바꾼다. 홈 밖 경로와 `PENDING` 은 그대로 둔다."""
+    h = str(home if home is not None else Path.home()).rstrip("/")
+    s = str(path)
+    if h and s == h:
+        return "~"
+    if h and s.startswith(h + "/"):
+        return "~" + s[len(h):]
+    return s
+
+
+def _public_install(ci: "dict", home: "Path | None" = None) -> "dict":
+    """`claude_install()` 의 적는 꼴 — 측정 함수들은 진짜 `install_path` 를 그대로 써야 하므로 따로 둔다."""
+    out = dict(ci)
+    if isinstance(out.get("install_path"), str):
+        out["install_path"] = _tilde(out["install_path"], home)
+    return out
+
+
+def _filled(v: object) -> bool:
+    # `PENDING — …` 처럼 덧말 붙은 미측정 표지도 미측정이다(자리표로 바꾸면 «측정 안 함» 이 사라진다).
+    return isinstance(v, str) and bool(v.strip()) and not v.startswith(PENDING)
+
+
+def _put(d: "dict", key: str, placeholder: str) -> None:
+    """측정된 글 칸만 자리표로 — `PENDING` · 빈 값 · 다른 타입은 그대로 둬 검증이 계속 가려내게."""
+    if key in d and _filled(d[key]):
+        d[key] = placeholder
+
+
+def _placeholder_keys(d: "dict", label: str) -> "dict":
+    """키를 `<label k>` 로 바꾼다. 이미 자리표인 키는 그대로 두고 그 번호를 피한다(두 번 걸어도 같다)."""
+    pat = re.compile("<" + re.escape(label) + r" (\d+)>")
+    used = {int(m.group(1)) for k in d if (m := pat.fullmatch(str(k)))}
+    out: "dict" = {}
+    n = 0
+    for k in sorted(d, key=str):
+        if pat.fullmatch(str(k)):
+            out[k] = d[k]
+            continue
+        n += 1
+        while n in used:
+            n += 1
+        used.add(n)
+        out[f"<{label} {n}>"] = d[k]
+    return out
+
+
+def _scrub_anchor(order: str, anchor: "dict") -> None:
+    _put(anchor, "baseline_commit", f"<현장 커밋 {order}>")
+    _put(anchor, "post_reset_tree_sha256", f"<현장 트리 지문 {order}>")
+    _put(anchor, "reset_command", f"<현장 기록 {order}>")
+
+
+def _scrub_annex(annex: "dict") -> "dict":
+    """부속서를 공개 꼴로 바꾼 사본 — 대상 저장소 · 현장 커밋 · 지문 · 자유 글 · 산출물 이름 · 메모리 키.
+
+    `baseline_tests` 는 자유 글일 때만 바꾼다(`{green, red}` 수는 현장을 특정하지 않는다).
+    검증(`validate_annex`)은 이 사본을 본다 — 자리표는 sha256 꼴이 아니므로 엄격 대조는 그 칸을 붉게 낸다.
+    """
+    out = copy.deepcopy(annex)
+    orders = out.get("orders")
+    if isinstance(orders, dict):
+        for name, row in orders.items():
+            if not isinstance(row, dict):
+                continue
+            _put(row, "target_repo", f"<대상 저장소 {name}>")
+            _put(row, "baseline_commit", f"<현장 커밋 {name}>")
+            _put(row, "tracked_tree_sha256", f"<현장 트리 지문 {name}>")
+            _put(row, "baseline_tests", f"<현장 기록 {name}>")
+            arts = row.get("artifacts")
+            if isinstance(arts, dict):
+                row["artifacts"] = {k: ("<명세 지문>" if _filled(v) else v)
+                                    for k, v in _placeholder_keys(arts, "산출물").items()}
+            if isinstance(row.get("reset_anchor"), dict):
+                _scrub_anchor(name, row["reset_anchor"])
+    if isinstance(out.get("o5_cleanroom_anchor"), dict):
+        _scrub_anchor("O-5", out["o5_cleanroom_anchor"])
+    mem = out.get("initial_memory")
+    if isinstance(mem, dict) and isinstance(mem.get("projects"), dict):
+        mem["projects"] = _placeholder_keys(mem["projects"], "대화 기록")
+    return out
+
+
+def _annex_verdict(annex: "dict") -> "dict":
+    """부속서 상태 · 검증 칸을 다시 잰다 — 그 두 칸 자신은 빼고(옛 `PENDING` 상태가 스스로를 붙잡지 않게)."""
+    body = {k: v for k, v in annex.items() if k not in ("status", "validation")}
+    problems = _walk_pending(body) + validate_annex(body)
+    return {"status": "measured" if not problems else PENDING,
+            "validation": {"ok": not problems, "problems": problems[:40]}}
+
+
+def _exposure_module():
+    """같은 폴더의 `exposure_check.py` — `-I` · `-P` 로 불려도 찾게 제 폴더를 앞에 둔다."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import exposure_check
+    return exposure_check
+
+
+def exposure_fields(obj: object, names: object) -> "list[str]":
+    """봉인본에서 노출 검사(꼴 + 목록)에 걸리는 칸의 키 경로 — 값은 싣지 않는다(걸린 키는 `<걸린 키>`)."""
+    ec = _exposure_module()
+    hits: "list[str]" = []
+
+    def walk(node: object, path: str) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                bad = bool(ec.kinds_in(str(k), names))
+                part = "<걸린 키>" if bad else str(k)
+                sub = f"{path}.{part}" if path else part
+                if bad:
+                    hits.append(sub)
+                walk(v, sub)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{path}[{i}]")
+        elif isinstance(node, str) and ec.kinds_in(node, names):
+            hits.append(path)
+
+    walk(obj, "")
+    return hits
+
+
+def _report_exposure(fields: "list[str]") -> None:
+    print(f"[manifest] 공개 노출 — 봉인본을 쓰지 않는다 · 걸린 칸 {len(fields)}"
+          f"(키 경로만 · 값은 안 찍음)", file=sys.stderr)
+    for f in fields[:40]:
+        print(f"  ✗ {f}", file=sys.stderr)
+
+
+def write_checked(path: Path, m: "dict", names: object) -> bool:
+    """노출 검사를 통과할 때만 봉인본을 쓴다. 걸리면 쓰지 않고 키 경로만 찍는다."""
+    text = json.dumps(m, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    fields = exposure_fields(m, names)
+    if not fields and _exposure_module().kinds_in(text, names):
+        fields = ["(칸을 못 가림 — JSON 글 전체에서 걸림)"]
+    if fields:
+        _report_exposure(fields)
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return True
+
+
+def _exposure_names() -> "tuple[object, str | None]":
+    try:
+        return _exposure_module().load_names(), None
+    except ValueError as e:
+        return None, str(e)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 외부(저장소 밖) 재료 — 측정된 값만 싣고, 못 실은 것은 PENDING 으로 남긴다
 # ─────────────────────────────────────────────────────────────────────────────
 def claude_install() -> "dict":
@@ -454,7 +617,7 @@ def install_trees(claude_home: Path, codex_home: Path) -> "dict[str, str]":
     scripts = Path(ip) / "scripts" if ip and ip != PENDING else None
     if scripts and scripts.is_dir():
         out["cache-claude"] = tree_hash(_dir_files(scripts))
-        out["cache-claude_path"] = str(scripts)
+        out["cache-claude_path"] = _tilde(scripts)
     else:
         out["cache-claude"] = PENDING
 
@@ -462,7 +625,7 @@ def install_trees(claude_home: Path, codex_home: Path) -> "dict[str, str]":
     cs = (root / "skills" / "dddjango" / "scripts") if root else None
     if cs and cs.is_dir():
         out["cache-codex"] = tree_hash(_dir_files(cs))
-        out["cache-codex_path"] = str(cs)
+        out["cache-codex_path"] = _tilde(cs)
     else:
         out["cache-codex"] = PENDING
         if err:
@@ -503,7 +666,7 @@ def cache_parity(codex_home: Path) -> "dict":
                 elif sha256_file(target) != sha256_file(p):
                     mismatch.append(rel)
         out[name] = {"status": "ok" if not (missing or mismatch) else "drift",
-                     "root": str(root), "checked": checked,
+                     "root": _tilde(root), "checked": checked,
                      "missing": sorted(set(missing)), "mismatch": sorted(set(mismatch))}
     return out
 
@@ -737,20 +900,20 @@ def measure_annex(targets: "dict") -> "dict":
     # O-5 는 D10 이 «실증 1회»를 재판정의 조건으로 걸어 둔 발주라 별칭을 남긴다(추적 편의).
     out["o5_cleanroom_anchor"] = out["orders"]["O-5"]["reset_anchor"]
     out["initial_memory"] = memory_state(targets.get("memory_projects") or [])
+    # 잰 값은 공개 꼴로 바꿔 싣고, 검증은 그 사본을 본다(적는 것과 검증하는 것이 같게).
+    out = _scrub_annex(out)
     # 상태를 스스로 «측정됨»이라 부르지 않는다. `PENDING` 문자열 유무만 보던 판이
     # 빈 값·잘못된 타입·빈 목록을 전부 통과시켰으므로(레인 AU 발견 2), **스키마 검증**을 건다.
-    problems = _walk_pending(out) + validate_annex(out)
-    out["status"] = "measured" if not problems else PENDING
-    out["validation"] = {"ok": not problems, "problems": problems[:40]}
+    out.update(_annex_verdict(out))
     return out
 
 
 def memory_state(project_keys: "list[str]") -> "dict":
     """실런 세션이 로드할 **에이전트 메모리**의 시작 상태.
 
-    이것이 왜 부속서 1급 항목인가: `~/.claude/projects/-Users-me-project/memory/`
+    이것이 왜 부속서 1급 항목인가: `~/.claude/projects/<대화 기록>/memory/`
     에는 이미 «어느 검사기가 어느 검사기와 부딪히는가·게이트를 어떻게 통과시키는가»를 정리한
-    파일이 10개 있다(실측 2026-08-20). juniper-server 는 O-4·O-5 의 타깃이고, 저것은 **C암
+    파일이 10개 있다(실측 2026-08-20). 그 대화 기록의 저장소는 O-4·O-5 의 타깃이고, 저것은 **C암
     처치가 주려는 바로 그 종류의 지식**이다. 그대로 두면 ⓐ 세 암이 시작부터 무장해 천장 효과가
     나고 ⓑ 메모리가 런 중에 자라 뒤 런이 유리해지며 ⓒ 클린룸 원칙(옛 구현 열람 금지)이
     결론 형태로 새어 든다.
@@ -800,11 +963,11 @@ def build(claude_home: Path, codex_home: Path, prior: "dict | None" = None) -> "
     # 물려받을 때 **새 필수 키를 보충**한다. 앞선 판은 옛 부속서를 그대로 승계해,
     # 뒤에 신설된 `initial_memory`·`allowed_tools`·발주별 `reset_anchor` 가 통째로
     # 빠진 채 남았다(레인 AU 발견 2 후단).
+    # 물려받은 옛 값에도 공개 꼴을 건 뒤 상태 · 검증을 다시 잰다.
     fresh = measure_annex({})
     annex = (prior or {}).get("external_annex") or {}
-    annex = _merge_defaults(fresh, annex)
-    annex["status"] = "measured" if not (_walk_pending(annex) + validate_annex(annex)) \
-        else PENDING
+    annex = _scrub_annex(_merge_defaults(fresh, annex))
+    annex.update(_annex_verdict(annex))
 
     manifest: "dict" = {
         "schema": SCHEMA,
@@ -813,7 +976,7 @@ def build(claude_home: Path, codex_home: Path, prior: "dict | None" = None) -> "
         "groups": groups,
         "mirror_parity": mirror_parity(),
         "script_trees": {**source_script_tree(), **install_trees(claude_home, codex_home)},
-        "claude_install": claude_install(),
+        "claude_install": _public_install(claude_install()),
         "cache_parity": cache_parity(codex_home),
         "plugin_versions": plugin_versions(),
         "arms": ARMS,
@@ -1267,6 +1430,9 @@ def self_test() -> int:
     print(f"| M8 빈 값·잘못된 타입 부속서 | `status != measured` | "
           f"{'✓ red' if m8 else '✗ **놓침**'} |")
 
+    n_public, public_failed = _self_test_public(degenerate)
+    failed += public_failed
+
     rc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve()), "--check", "--draft"],
         capture_output=True, text=True,
@@ -1275,8 +1441,88 @@ def self_test() -> int:
     if not ok:
         failed += 1
     print(f"| M0 무변이(대조) | exit 0 | {'✓ green' if ok else '✗ **위양성**'} |")
-    print(f"\n변이 {len(cases) + 2} · 실패 {failed}")   # cases + M8(부속서) + M0(대조)
+    # cases + M8(부속서) + M9~(공개 꼴) + M0(대조)
+    print(f"\n변이 {len(cases) + 2 + n_public} · 실패 {failed}")
     return 2 if failed else 0
+
+
+def _self_test_public(measured: "dict") -> "tuple[int, int]":
+    """공개 꼴 시험 — 가짜 홈 · 가짜 현장 값만 쓴다(조각을 이어 만들어 이 소스가 노출 검사에 안 걸리게).
+
+    `Path.home()` 을 바꾸지 않고 정규화 함수에 가짜 홈을 넘긴다. `measured` 는 M8 의 `measure_annex` 결과다.
+    """
+    import contextlib
+    import io
+    import tempfile
+
+    ec = _exposure_module()
+    fake_home = Path("/" + "Us" + "ers" + "/" + "z" + "ed")
+    fake_repo = f"{fake_home}/src/ac" + "me-corp"
+    sha40 = ("dead" + "beef") * 5
+    sha64 = ("cafe" + "f00d") * 8
+    names = ec.Names([("name", "ac" + "me corp"), ("hex", sha40[:12]), ("hex", sha64[:12])])
+    leaked = (str(fake_home), "z" + "ed", "ac" + "me", sha40[:7], sha64[:7])
+    rows: "list[tuple[str, str, bool]]" = []
+
+    m9 = (_tilde(fake_home / ".claude" / "plugins" / "x", fake_home) == "~/.claude/plugins/x"
+          and _tilde(fake_home, fake_home) == "~"
+          and _tilde(f"{fake_home}2/x", fake_home) == f"{fake_home}2/x"
+          and _tilde("/opt/x", fake_home) == "/opt/x"
+          and _tilde(PENDING, fake_home) == PENDING
+          and _public_install({"install_path": f"{fake_home}/p", "version": "1"},
+                              fake_home)["install_path"] == "~/p")
+    rows.append(("M9 경로 칸 `~/…`(가짜 홈)", "홈 아래만 바뀜", m9))
+
+    anchor = {"baseline_commit": sha40, "reset_command": f"git -C {fake_repo} reset --hard",
+              "post_reset_tree_sha256": sha64, "post_reset_untracked": [],
+              "post_reset_ignored": [], "demonstrated_at": "2026-01-01"}
+    annex = {
+        "runtime": {"claude_model_id": "m"},
+        "orders": {
+            "O-5": {"target_repo": fake_repo, "reachable": True, "baseline_commit": sha40,
+                    "tracked_tree_sha256": sha64, "baseline_tests": "ac" + "me corp 6 green",
+                    "artifacts": {"docs/ac" + "me_corp_spec.md": sha64, "b.md": PENDING},
+                    "reset_anchor": dict(anchor)},
+            "O-4": {"target_repo": PENDING, "reachable": False, "baseline_commit": PENDING,
+                    "tracked_tree_sha256": PENDING, "baseline_tests": {"green": 3, "red": 0},
+                    "artifacts": {}, "reset_anchor": {"baseline_commit": PENDING,
+                                                      "reset_command": ""}},
+        },
+        "o5_cleanroom_anchor": dict(anchor),
+        "initial_memory": {"policy": "p", "projects": {
+            "-" + "Us" + "ers-" + "z" + "ed-src-ac" + "me-corp": {"exists": False, "n_files": 0}}},
+    }
+    scrubbed = _scrub_annex(annex)
+    text = json.dumps(scrubbed, ensure_ascii=False)
+    o4 = scrubbed["orders"]["O-4"]
+    m10 = (not [w for w in leaked if w in text] and not ec.kinds_in(text, names)
+           and not [w for w in leaked if w in json.dumps(measured, ensure_ascii=False)]
+           and all(r.get("target_repo") == f"<대상 저장소 {o}>"
+                   for o, r in measured["orders"].items()))
+    rows.append(("M10 부속서 정규화(가짜 현장 값 · measure_annex 결과)", "경로 · 현장 값 0", m10))
+    m11 = (o4["target_repo"] == PENDING and o4["baseline_commit"] == PENDING
+           and o4["baseline_tests"] == {"green": 3, "red": 0}
+           and o4["reset_anchor"] == {"baseline_commit": PENDING, "reset_command": ""}
+           and PENDING in scrubbed["orders"]["O-5"]["artifacts"].values()
+           and _scrub_annex(scrubbed) == scrubbed and annex["orders"]["O-5"]["target_repo"] == fake_repo)
+    rows.append(("M11 PENDING · 빈 값 · 수 보존 · 두 번 걸어도 같음 · 원본 안 바뀜", "그대로", m11))
+
+    err = io.StringIO()
+    with tempfile.TemporaryDirectory(prefix="manifest-selftest-") as td:
+        bad_path, good_path = Path(td) / "bad.json", Path(td) / "good.json"
+        with contextlib.redirect_stderr(err):
+            refused = not write_checked(bad_path, {"script_trees": {"cache-claude_path": f"{fake_home}/x"},
+                                                   "external_annex": annex}, names)
+            wrote = write_checked(good_path, {"external_annex": scrubbed}, names)
+        out = err.getvalue()
+        m12 = (refused and not bad_path.exists() and wrote and good_path.is_file()
+               and "script_trees.cache-claude_path" in out and "<걸린 키>" in out
+               and not [w for w in leaked if w in out])
+    rows.append(("M12 쓰기 거부(노출 칸 → 안 씀 · 키 경로만 찍음)", "거부 · 값 0", m12))
+
+    for name, expect, ok in rows:
+        print(f"| {name} | {expect} | {'✓' if ok else '✗ **실패**'} |")
+    return len(rows), sum(1 for _, _, ok in rows if not ok)
 
 
 DESIGN_DOC: Path = ROOT / "workspace" / "design" / "2026-08-20-ontology-t2-0b-design.md"
@@ -1410,12 +1656,16 @@ def main(argv: "list[str] | None" = None) -> int:
             if not MANIFEST.is_file():
                 print("[manifest] 봉인본 부재 — 먼저 `--write` 로 저작하라", file=sys.stderr)
                 return 1
+            names, bad = _exposure_names()
+            if bad:
+                print(f"[manifest] 노출 검사 목록 오류 — 쓰지 않는다: {bad}", file=sys.stderr)
+                return 1
             m = json.loads(MANIFEST.read_text(encoding="utf-8"))
             m["external_annex"] = annex
             m.pop("self_sha256", None)
             m["self_sha256"] = sha256_bytes(canonical(m).encode("utf-8"))
-            MANIFEST.write_text(json.dumps(m, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-                                encoding="utf-8")
+            if not write_checked(MANIFEST, m, names):
+                return 1
             print(f"[manifest] 부속서 병합 · status={annex['status']}")
         else:
             print(json.dumps(annex, ensure_ascii=False, indent=2, sort_keys=True))
@@ -1432,7 +1682,17 @@ def main(argv: "list[str] | None" = None) -> int:
         # 2패스: 판단표의 기계 렌더 블록을 먼저 갱신하고 **그 뒤에** 해시를 잰다.
         # 판단표가 `protocol` 그룹 안에 있으므로 순서를 뒤집으면 쓰자마자 드리프트가 난다.
         m = build(ch, co, prior)
-        if (args.write or args.seal) and sync_design_facts(m):
+        writing = args.write or args.seal
+        names, bad = _exposure_names() if writing else (None, None)
+        if bad:
+            print(f"[manifest] 노출 검사 목록 오류 — 쓰지 않는다: {bad}", file=sys.stderr)
+            return 1
+        # 판단표를 고치기 전에 한 번 본다 — 거부할 봉인본 때문에 판단표만 바뀌지 않게.
+        early = exposure_fields(m, names) if writing else []
+        if early:
+            _report_exposure(early)
+            return 1
+        if writing and sync_design_facts(m):
             m = build(ch, co, prior)
             sync_design_facts(m)
             m = build(ch, co, prior)
@@ -1440,13 +1700,12 @@ def main(argv: "list[str] | None" = None) -> int:
             m["status"] = "sealed"
             m.pop("self_sha256")
             m["self_sha256"] = sha256_bytes(canonical(m).encode("utf-8"))
-        text = json.dumps(m, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-        if args.write or args.seal:
-            MANIFEST.parent.mkdir(parents=True, exist_ok=True)
-            MANIFEST.write_text(text, encoding="utf-8")
+        if writing:
+            if not write_checked(MANIFEST, m, names):
+                return 1
             print(f"[manifest] 기록 {MANIFEST.relative_to(ROOT)} · status={m['status']}")
         else:
-            sys.stdout.write(text)
+            sys.stdout.write(json.dumps(m, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
         return 0
     ap.print_help()
     return 1

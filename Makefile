@@ -170,7 +170,7 @@ verify-base: verify-base-core verify-base-cross verify-base-backstop verify-base
 verify-base-core:
 	@set -euo pipefail; \
 	if [[ -n "$${DJR_FINDINGS_JSON:-}" ]]; then echo "[preflight] DJR_FINDINGS_JSON 감지 — 외부 레코드 경로 격리 고지(차단 아님 — S#7): 메타 하네스(baseline·count·cross·fixture·backstop·findings-smoke)는 subprocess env 에서 스스로 제거한다. 잔여: gate 스모크 3종(registry·bc·anchor)은 미격리 — 지정 경로에 스모크 레코드가 append 될 수 있다"; fi; \
-	echo "[verify-base-core] 검증 세트 (corpus·corpus-lint·spec·checker·tree·coverage·pre-route-canonical·fixture·baseline·count-golden·findings-smoke·drift-golden·anchor-smoke·git-touched-smoke·bounce-counter·bounce-mutation·paths·rulepack·manifest·ab-score·byte-copy)"; \
+	echo "[verify-base-core] 검증 세트 (corpus·corpus-lint·spec·checker·tree·coverage·pre-route-canonical·fixture·baseline·count-golden·findings-smoke·drift-golden·anchor-smoke·git-touched-smoke·bounce-counter·bounce-mutation·paths·rulepack·manifest·exposure·ab-score·byte-copy)"; \
 	python3 workspace/tools/corpus_mirror_sync.py --check; \
 	PYTHONUTF8=1 python3 workspace/tools/corpus_lint.py; \
 	PYTHONUTF8=1 python3 workspace/tools/spec_lint.py; \
@@ -192,6 +192,8 @@ verify-base-core:
 	PYTHONPATH=workspace/tools $(VENV_PY) workspace/tools/ontology_rulepack.py --check; \
 	PYTHONUTF8=1 python3 workspace/tools/manifest_seal.py --check --draft; \
 	PYTHONUTF8=1 python3 workspace/tools/manifest_seal.py --self-test; \
+	PYTHONUTF8=1 python3 workspace/tools/exposure_check.py --self-test; \
+	PYTHONUTF8=1 python3 workspace/tools/exposure_check.py; \
 	PYTHONUTF8=1 python3 workspace/tools/ab_score.py --self-test; \
 	diff -rq dddjango/scripts codex-dddjango/skills/dddjango/scripts --exclude=__pycache__; \
 	for f in dddjango/commands/dddjango.md codex-dddjango/skills/dddjango/SKILL.md dddjango/agents/coder.md codex-dddjango/skills/dddjango-coder/SKILL.md; do grep -qF '**멈춘 시험 깨우기**' $$f && grep -qF 'test_watch.py stop <감시 폴더>' $$f && grep -qF '끈 뒤의 기록으로 시험을 다시 고르지 않는다' $$f || { echo "ERROR: $$f 에 멈춘 시험 깨우기(감시 도구 · stop · 멈춤 순간 목록)가 없다 — Claude · Codex 두 런타임에 둔다"; exit 1; }; done; \

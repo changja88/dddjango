@@ -13,7 +13,7 @@ ontology/                 ← 규범 «정본» (그래프)
 ├── rules/*.ttl            30 문서 키 — 참조성 규범 548절·Work 3,720의 단일 출처
 ├── vocab/djr.ttl          어휘(RDFS) · shapes/  SHACL · wiring/  경로 글롭·alias 대장 등
 ├── ISSUED                 규범 ID 채번 대장 (append-only)
-└── LEDGER.tsv             산문(prose) 절 기준선 원장 (append-only)
+└── LEDGER.tsv             산문(prose) 절 기준선 원장 (append-only — 공개 노출 정리(개인 경로 · 현장 이름 · 커밋)만은 예외: 메모 · 글의 그 낱말만 바꾼다)
 
 dddjango/                 ← Claude Code 설치본 (플러그인)
 ├── REQUEST_GUIDE.md       사람용 작업 요청 가이드 정본
@@ -62,7 +62,7 @@ workspace/                ← 메인테이너 전용 (배포되지 않음)
 │                          dddjango/skills/*/references/final.md 이고 corpus_mirror_sync.py --write 가 이곳과
 │                          Codex reference 를 갱신한다
 ├── scratch/               운영자 임시 · 작업 파일(git 무시 · 사본 · 클론 · 재현 · 재개 기록)
-└── hooks/                 pre-commit (훅 단일 루트)
+└── hooks/                 pre-commit (훅 단일 루트 — 모든 커밋에 공개 노출 검사 · ttl · 코퍼스 md 게이트)
 
 docs/                     ← 공식 문서 — 이 개발 문서와 master/ 폴더만
 └── master/               문서 마스터와 그것을 짓는 데 드는 것 전부
@@ -146,7 +146,7 @@ make ontology-hooks    # core.hooksPath = workspace/hooks (pre-commit 게이트)
 md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금지**다. 고치면 pre-commit 훅과 `ontology_render_sync`가 red로 잡는다. 대신:
 
 1. **정본 수정** — `ontology/rules/<doc_key>.ttl`에서 해당 Work의 리터럴을 고친다. 새 절·새 규범이면 `ontology/ISSUED`에 채번을 append한다(절차: authoring §5).
-2. **게이트** — 커밋 시 pre-commit이 4단 저작 게이트(파스 → 정본 직렬화 diff=0 → RDFC 해시 → SHACL)를 자동으로 돈다. 수동 실행:
+2. **게이트** — 커밋 시 pre-commit이 먼저 모든 커밋에 공개 노출 검사(`exposure_check.py --staged` — 스테이지된 index 판 · 사용자 로컬 파일도 스테이지되면 본다)를 돌고, ttl 이 바뀌면 4단 저작 게이트(파스 → 정본 직렬화 diff=0 → RDFC 해시 → SHACL)를 자동으로 돈다. 수동 실행:
    ```bash
    PYTHONPATH=workspace/tools .venv/bin/python workspace/tools/ontology_gate.py
    ```
@@ -181,7 +181,7 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 3. **그래프** — houserules §1 머리(`headingSnapshot`) · TREE code 블록(글 = `tree_mirror_check.render_block(extract_canonical(…))`) · 행 번호 · 행 수를 인용하는 블록과 이름표(이번 판에 리비전되지 않은 규범이면 새 Expression clarification) → 위 체크리스트 2 ~ 6.
 4. `tree_mirror_check.py --write` — `standard_tree.py` 를 다시 쓰고, final.md TREE 블록이 렌더와 같은 byte 인지 본다 → Codex byte 미러 `standard_tree.py`.
 5. **손목록** — 검사기 docstring · 주석 · 메시지(Codex byte · 메시지가 바뀌면 골든은 체크리스트 8, `fixture_matrix.py` 줄만 손으로) · `spec_lint.py` `TREE_ROW_MAX` · 트리 개정 명세의 머리 행 수와 «자리» 칸(새 행을 가리키는 규칙 행이 있어야 ③ green) · `section-path-map.tsv` 행 · `reverse_coverage.py` · 이 문서와 README 의 행 수. «트리 N행» 꼴이 아닌 전체 행 수 인용도 함께 옮긴다 — architect «표준 N행 템플릿» · 조정자 «`standard_tree` N행 골격» 과 그 이름표(그래프)와 Codex 짝, mkrev2 의 «현행 표준 … N행» 안내 줄. «BC 골격 171행» 은 BC 골격의 뜻이라 `<project>/` · `cross_context/` 처럼 BC 밖 칸에 행을 끼울 때는 바꾸지 않는다(바꾸면 BC 밖 행까지 BC 가 가진다는 글이 된다).
-6. **일회 대조** — 살아 있는 «트리 N행»(새 행 번호 이상 · 플러그인 · Codex 미러 · `workspace/tools` · scripts 주석)을 새 `standard_tree` 칸 이름과 대 보고, 같은 범위의 «N행» 행 수 인용(«트리» 없이 쓴 것 포함)이 새 전체 행 수인지 본다(«BC 골격 171행» 은 위 5 대로 제외). 역사 기록(`workspace/plan/**` · decision-record · LEDGER 기존 행 · 지난 판의 결정 카드)은 고치지 않는다.
+6. **일회 대조** — 살아 있는 «트리 N행»(새 행 번호 이상 · 플러그인 · Codex 미러 · `workspace/tools` · scripts 주석)을 새 `standard_tree` 칸 이름과 대 보고, 같은 범위의 «N행» 행 수 인용(«트리» 없이 쓴 것 포함)이 새 전체 행 수인지 본다(«BC 골격 171행» 은 위 5 대로 제외). 역사 기록(`workspace/plan/**` · decision-record · LEDGER 기존 행 · 지난 판의 결정 카드)은 고치지 않는다 — 공개 노출 정리(개인 경로 · 현장 이름 · 커밋)만은 예외로, 메모 · 글의 그 낱말만 바꾼다.
 7. 검사 — `tree_mirror_check` · `spec_lint` · `reverse_coverage` · `derive_path_globs --check`(쓰기 모드로 덮지 않는다) · 그래프 검사.
 
 ## 4. 검사기(백스톱)·도구 수정
@@ -191,6 +191,7 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 - `workspace/tools/reverse_coverage.py`의 닫힌 분류표는 dddjango 루트 `REQUEST_GUIDE.md`를 사람용 사용자 가이드로 명시한다. 새 설치 파일의 존재 근거를 유지하되 이 가이드에 런타임 규칙 소유권을 부여하지 않는다.
 - 측정 도구 일부는 manifest 봉인 대상이다(`workspace/tools/manifest_seal.py`의 글롭 목록 참조). 봉인 파일을 고치면 봉인 재발행이 필요하다.
 - **봉인은 두 번 한다** — ① 커밋 직전 `manifest_seal.py --write` 뒤 검사 ② 그 커밋(배포면 배포 커밋) 뒤 `--write` 를 다시 해 `sealed_commit` 을 고정하는 chore 커밋(§6 · §7.4). ①만 하면 strict `--check` · `verify-runready` 가, ②만 하면 «봉인 후 변경» 이 붉다(`make verify` 의 `--draft` 대조는 ① 뒤면 통과해 놓치기 쉽다).
+- **`--write` 가 공개 노출로 거부하면**(값 대신 칸의 키 경로만 찍는다) 그 칸의 재료 — 부속서 측정 결과 · 판단표 · 봉인 대상 파일의 글 — 에서 현장 값을 대응표 자리표로 고친 뒤 `--write` 를 다시 한다. 거부를 피하려고 목록(`workspace/private/`)을 고치지 않는다.
 - **봉인은 커밋 직전 마지막 단계다** — `make verify` 가 RED 여서 봉인 대상(측정 도구·byte 골든 EXPECTED·매트릭스)을 다시 고쳤으면 `manifest_seal.py --write` 를 다시 발행하고 `make verify` 를 처음부터 다시 돈다. 커밋 메시지·기록의 verify 수치는 **마지막 실행 로그**(evidence 경로 병기)의 것만 적는다 — 중간 실행의 green 을 옮겨 적지 않는다(2026-09-04 `80d8ce6` «verify 6/6» 거짓 표기 · 정정 `43e1f87`).
 
 ## 5. 검증 명령
@@ -209,10 +210,10 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 
 | 바뀐 경로 | 검사 | 시간 |
 |---|---|---|
-| `CLAUDE.md` · `docs/` 의 md · html(아래 둘 빼고) · `workspace/plan/` · `workspace/design/` · `workspace/scratch/` | `PYTHONUTF8=1 python3 workspace/tools/manifest_seal.py --check --draft` | 몇 초 |
+| `CLAUDE.md` · `docs/` 의 md · html(아래 둘 빼고) · `workspace/plan/` · `workspace/design/` · `workspace/scratch/` | `PYTHONUTF8=1 python3 workspace/tools/manifest_seal.py --check --draft` · `PYTHONUTF8=1 python3 workspace/tools/exposure_check.py`(공개 노출 — 걸린 곳은 경로:줄만 찍는다) | 몇 초 |
 | `docs/master/file_tree.html` · `docs/master/mkrev2.py` | 위 + `workspace/tools/tree_mirror_check.py` · `workspace/tools/spec_lint.py` | 1분 안 |
 | `README.md` · `*/REQUEST_GUIDE.md`(플러그인 폴더 안에 있어도 이 줄 — 런타임이 읽지 않는 사람용 문서) | 위 + §1 «사람용 작업 요청 가이드» 의 대상 명령(cmp · `request_guide_contract.py` · `reverse_coverage.py`) | 1분 안 |
-| `dddjango-web/` · `codex-dddjango-web/` 의 md 만 | `make verify-web` 레시피의 `run_fixtures.sh` 뒤 줄들(self-test · 표지 · 문단 대조 · 미러 대조 — 따로 떼어 돈다 · 별도 타깃은 아직 없다) | 1분쯤 |
+| `dddjango-web/` · `codex-dddjango-web/` 의 md 만 | `make verify-web` 레시피의 `run_fixtures.sh` 뒤 줄들(self-test · 표지 · 문단 대조 · 미러 대조 — 따로 떼어 돈다 · 별도 타깃은 아직 없다) · `PYTHONUTF8=1 python3 workspace/tools/exposure_check.py` | 1분쯤 |
 | `dddjango-web/scripts/` · `assets/`(+ Codex 짝) | `make verify-web` 전체 | 약 1시간 |
 | `dddjango/` · `codex-dddjango/` · `ontology/` · `workspace/tools/` · `workspace/eval/` · `workspace/hooks/` · `Makefile` | `make verify` 전체(rulepack · selector 면 + `make verify-mutation`) | 16~25분 |
 
@@ -272,7 +273,7 @@ make release DRY=1        # 미리보기 (변경 없음) — release-web DRY=1 �
 
 ### 7.3 현장 보고 수리
 
-**장부** — `workspace/eval/field-report-4/` 의 현장 보고 장부에 발주자가 항목을 덧붙인다(`F4-<번호>` · 등록 시각 · 본 것 · 바라는 결과 · 처분). 번호는 다시 쓰지 않는다. 운영자는 처분 줄만 덧붙인다 — `처분 갱신(<시각> · 운영자): 수리됨 = <플러그인> <판>(<배포 시각> · 태그) — <무엇을 고쳤나>`. 장부의 로컬 변경은 커밋하지 않는다.
+**장부** — `workspace/eval/field-report-4/` 의 현장 보고 장부에 발주자가 항목을 덧붙인다(`F4-<번호>` · 등록 시각 · 본 것 · 바라는 결과 · 처분). 번호는 다시 쓰지 않는다. 운영자는 처분 줄만 덧붙인다 — `처분 갱신(<시각> · 운영자): 수리됨 = <플러그인> <판>(<배포 시각> · 태그) — <무엇을 고쳤나>`. 장부의 로컬 변경은 커밋하지 않는다. 장부에 새 현장 저장소 · BC 이름 · 레인 이름이 나오면 `workspace/private/exposure-names.txt`(git 무시 · `exposure_check.py` 가 읽는다)에 `<종류>\t<값>` 한 줄을 더한다 — 현장 저장소 · 서비스 이름은 `name`(뚜렷한 한 낱말이면 붙여 쓴 꼴까지 잡게 `sub` 도), 흔한 낱말 둘로 된 BC 이름은 `code`(공백 띄운 평문은 안 막음), 레인 이름은 `exact`, 현장 커밋 · 지문은 `hex`(종류 설명은 `exposure_check.py` 머리말).
 
 1. **읽기** — 장부 항목과 레인 기록(읽기만). 읽은 때의 마지막 F4 번호 · 마지막 «덧붙임» 시각을 적어 둔다.
 2. **재현 · 뿌리** — 배포판(마지막 배포 태그 — scratch 에 클론해 태그로 체크아웃하거나 `git show <태그>:<경로>`)으로 작게 재현하고 원인을 확정한다: 어느 규칙 · 도구의 어느 줄 · 같은 꼴의 다른 자리 · 자매 플러그인 · 영향 받는 실행.
@@ -290,10 +291,10 @@ make release DRY=1        # 미리보기 (변경 없음) — release-web DRY=1 �
 - **커밋** — 경로를 하나씩 `git add` 한다. 메시지 첫 줄은 `fix(web): … — F4-<번호> (<판> 후보)` · `feat: …` 꼴, 본문은 고친 것 · 검사 · 검토. 공개 글에 쓰지 않는 것은 `CLAUDE.md` §3 «공개 저장소» 목록 하나만 따른다.
 - **배포 절차**:
   1. 플러그인을 바꾼 커밋을 만든 뒤 push 전에 §5 «검사 고르기» 표의 검사를 돈다(web scripts · assets 면 `make verify-web` 전체 · web md 만이면 그 표의 줄들). 녹색이면 main 을 push 한다 — 배포에 딸린 push 라 묻지 않는다.
-  2. push 한 main 을 `workspace/scratch/release-<판>/CL` 로 새로 클론하고 `.venv` · `.venv-probe` 를 원본으로 링크한 뒤 두 이름을 `.git/info/exclude` 에 적는다(안 적으면 «worktree dirty» 로 멈춘다).
+  2. push 한 main 을 `workspace/scratch/release-<판>/CL` 로 새로 클론하고 `.venv` · `.venv-probe` · `workspace/private` 를 원본으로 링크한 뒤 세 이름을 `.git/info/exclude` 에 적는다(안 적으면 «worktree dirty» 로 멈춘다 · `workspace/private` 가 없으면 노출 검사가 이름 검사를 건너뛴다).
   3. `make release` / `make release-web` — 안에서 core `make verify` 를 돈다.
   4. `gh release edit <태그> --notes-file <노트>` — 노트는 «바뀐 것 · 도는 실행에 미치는 것 · 받아들인 한계», 파일은 `workspace/scratch/release-<판>/` 에 둔다.
-  5. 원본에서 `git pull --ff-only` → `PYTHONUTF8=1 python3 workspace/tools/manifest_seal.py --write` → 바뀌면 `chore: manifest 봉인 재발행 — <플러그인> <판> 매니페스트(판 올림) 뒤 정렬` 커밋 · push → `--check --draft` 로 확인(§4 «봉인은 두 번»).
+  5. 원본에서 `git pull --ff-only` → `PYTHONUTF8=1 python3 workspace/tools/manifest_seal.py --write` → 바뀌면 `chore: manifest 봉인 재발행 — <플러그인> <판> 매니페스트(판 올림) 뒤 정렬` 커밋 · push → `--check --draft` · `PYTHONUTF8=1 python3 workspace/tools/exposure_check.py` 로 확인(§4 «봉인은 두 번»).
   6. **정리** — 장부 처분 줄 · 진행표까지 끝낸 뒤, 보고 전에 한다(배포 없이 끝나거나 접은 일은 끝낼 때). 남길 내용(판 기록 · 장부 처분)이 커밋 · 기록됐는지 먼저 보고, 이 일에서 내가 만든 것만 지우거나 멈춘다: 일 폴더 · `release-<판>/`(클론 포함) · 이 일의 검사 출력에 찍힌 `/tmp/djr-verify.*` · 내가 띄운 서버 · 브라우저 · 시험용 DB · 감시 · 예약 작업 · 서브에이전트 · 이 일의 작업 트리 · 임시 브랜치. 재개 기록 · 사용자 로컬 파일 · 다른 일의 폴더 · 다른 세션과 레인의 프로세스는 건드리지 않는다. 배포가 실패해 같은 일을 이어 가면 남기고 까닭을 보고에 적는다 — 그 밖에는 «다음 일에 다시 쓴다» 는 까닭으로 남기지 않는다. 특히 **리허설 · 재현 · 검토에 쓴 저장소 클론 · 현장 코드 사본 · 옛 판 도구 사본**(`git clone --local` 하드링크 클론도)은 그 일이 끝날 때 지운다. 리허설 · 시험 드라이브처럼 배포 없는 일은 남길 기록(발견 · 잰 값)을 재개 기록이나 판 기록에 옮긴 뒤 그 자리에서 지운다.
   7. **잔재 확인** — 정리 직후 `git worktree list` · `git branch` · `ls workspace/scratch/` · `ls -d /tmp/djr-*` · 내가 띄운 프로세스를 본다. 앞 일에서 내가 남긴 클론 · 사본 폴더가 보이면(재개 기록에 «남김» 으로 적힌 것) 이때 지운다. 내 것인지 불분명한 잔재는 지우지 않고 목록을 보고에 올려 묻는다.
 - **릴리즈 창**(core) — 진행 레인은 배포 보고에 «pre-gate 재예보 필요» 와 그 레인을 적는다(§6).
