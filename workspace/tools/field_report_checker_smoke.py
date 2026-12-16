@@ -3477,6 +3477,103 @@ class InvariantTailRegression(_CheckerToyCase):
                                (46, "close_with_checkpoint"), (51, "close_and_drain"))
         ])
 
+    def test_aug_assign_and_writing_tail_if_stay_questions(self) -> None:
+        """현장 보고 밖 ③ C15 — self 속성 덧셈 대입만 하는 메서드도 상태 변경이고, 끝 `if` 는 갈래 몸통이 self 에 쓰거나(`elif`
+        몸통 포함 · raise 갈래가 함께 있어도) raise · 확인 호출이 없으면 확인이 아니다(a678ba87 은 덧셈 대입을 안 세고 끝 `if` 를
+        무엇이든 확인으로 쳤다)."""
+        self.root_class("""
+            def bump(self) -> None:
+                self._version += 1
+
+            def rename(self, note: str) -> None:
+                self._note = note
+                if note == "x":
+                    self._version = 0
+
+            def rename_if_return(self, note: str) -> None:
+                self._note = note
+                if note == "x":
+                    return
+
+            def reset_or_raise(self, bad: bool) -> None:
+                self._version = 1
+                if bad:
+                    raise ValueError("bad")
+                else:
+                    self._note = ""
+
+            def close_then_record_in_if(self, to: str) -> None:
+                self._closed = True
+                if to == "done":
+                    self._lines.append(to)
+
+            def close_then_record_in_elif(self, to: str) -> None:
+                self._closed = True
+                if not to:
+                    raise ValueError("empty")
+                elif to == "done":
+                    self._lines.append(to)
+            """)
+        self.assertEqual(self.lines("check-domain-model.py", "257"), [
+            f"[ⓓ#257] {self.ROOT}:{line}: 상태 변경 메서드 `{name}` 끝에 불변식 확인이 없다{_Q257}"
+            for line, name in ((8, "bump"), (11, "rename"), (16, "rename_if_return"), (21, "reset_or_raise"),
+                               (28, "close_then_record_in_if"), (33, "close_then_record_in_elif"))
+        ])
+
+    def test_guard_tail_if_ends_with_check(self) -> None:
+        """현장 보고 밖 ③ C15 — 끝 `if` 가 지키는 조건문이면(갈래 몸통이 self 에 쓰지 않고 raise · `_` 낱말 확인 호출이 있음) 확인으로
+        끝난 것이다. 조건식 · `elif` 조건식의 self 속성 메서드 호출(값 객체 · 정책 객체로 확인)은 쓰기로 세지 않는다(검토 M1)."""
+        self.root_class("""
+            def bump_checked(self) -> None:
+                self._version += 1
+                self._assert_invariants()
+
+            def bump_guarded(self) -> None:
+                self._version += 1
+                if self._version < 0:
+                    raise ValueError("version")
+
+            def rename_guarded(self, note: str) -> None:
+                self._note = note
+                if not self._note:
+                    raise ValueError("note")
+
+            def rename_if_checks(self, note: str, strict: bool) -> None:
+                self._note = note
+                if strict:
+                    self._assert_invariants()
+
+            def rename_elif_guard(self, note: str) -> None:
+                self._note = note
+                if not note:
+                    raise ValueError("empty")
+                elif len(note) > 10:
+                    raise ValueError("long")
+
+            def add_value_check(self, amount: int) -> None:
+                self._version = self._version + amount
+                if self._balance.is_negative():
+                    raise ValueError("negative")
+
+            def move_with_rule(self, to: str) -> None:
+                self._note = to
+                if not self._status_rule.allows(self._note):
+                    raise ValueError("bad status")
+
+            def bump_then_limit_guard(self) -> None:
+                self._version += 1
+                if self._limit.exceeded_by(self._version):
+                    raise ValueError("limit")
+
+            def rename_elif_rule_guard(self, note: str) -> None:
+                self._note = note
+                if not note:
+                    raise ValueError("empty")
+                elif self._name_rule.rejects(note):
+                    raise ValueError("rule")
+            """)
+        self.assertEqual(self.lines("check-domain-model.py", "257"), [])
+
     def test_early_exit_after_container_change_stays_a_question(self) -> None:
         """앞 갈래가 self 컨테이너를 바꾸고(속성 메서드 호출 · 첨자 대입 · `del` · 바꾸는 return 식) 확인 없이 빠져나가면 묻는다."""
         self.root_class("""
@@ -3518,8 +3615,9 @@ class InvariantTailRegression(_CheckerToyCase):
 
 
 class UseCaseQueryHeadRegression(_CheckerToyCase):
-    """F4-32 — #191 명사 접미 후보는 묻는 동사 머리(get · find · list · count)로 시작하는 이름을 묻지 않는다. 바꾸는 동사 머리 ·
-    명사로도 읽히는 머리 · 그 밖 동사 머리는 그대로 묻는다(받아들인 한계)."""
+    """F4-32 — #191 명사 접미 후보는 묻는 동사 머리(get · find · list · count)로 시작하는 이름을 묻지 않는다. 현장 보고 밖 ③ C14 —
+    바꾸는 동사 머리(update · change · set · edit · cancel) 뒤에 목적어가 오는 세 낱말 이상 이름도 묻지 않는다(a678ba87 은 물었다).
+    두 낱말 바꾸는 동사 이름(`change_list` — 명사구로도 읽힘) · 명사로도 읽히는 머리 · 그 밖 동사 머리는 그대로 묻는다(받아들인 한계)."""
 
     AREA: str = "application/library/application_layer/book"
 
@@ -3540,9 +3638,13 @@ class UseCaseQueryHeadRegression(_CheckerToyCase):
         self.use_cases("get_book_detail", "list_book_status", "find_loan_info", "count_loan_list")
         self.assertEqual(self.lines("check-usecase-dto-placement.py", "191"), [])
 
+    def test_change_verb_heads_with_object_pass(self) -> None:
+        self.use_cases("update_book_status", "change_loan_status", "set_book_info", "edit_book_detail", "cancel_loan_list")
+        self.assertEqual(self.lines("check-usecase-dto-placement.py", "191"), [])
+
     def test_noun_phrases_and_other_heads_stay_questions(self) -> None:
         names = ("book_detail", "loan_list", "refund_status", "review_list", "record_detail", "schedule_info",
-                 "fetch_loan_status", "show_book_detail", "update_book_status", "change_loan_status", "set_book_info")
+                 "fetch_loan_status", "show_book_detail", "change_list", "set_list", "update_info")
         self.use_cases(*names, "book")
         self.assertEqual(self.lines("check-usecase-dto-placement.py", "191"), [
             f"[ⓓ#191] {self.AREA}/book: 폴더 이름 `book` 이 애그리거트 이름이다{_Q191}",
@@ -12141,8 +12243,8 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
          '    """`self.<a>` · `self.<a>.<b>` · `self.<a>[k]` — self 에서 속성 · 첨자로 닿는 식."""\n    return True\n'),),
      _IT_CLASS),
     ("F4-32 #191 묻는 동사 머리 뺌", "check-usecase-dto-placement.py", (
-        ("    elif first not in QUERY_VERB_HEADS and any(", "    elif any("),), _UQ_CLASS),
-    ("F4-32 #191 묻는 동사 머리 넓힘(바꾸는 · 그 밖 동사 머리)", "check-usecase-dto-placement.py", (
+        ("verb_phrase: bool = first in QUERY_VERB_HEADS or (", "verb_phrase: bool = False or ("),), _UQ_CLASS),
+    ("F4-32 #191 묻는 동사 머리 넓힘(그 밖 동사 머리)", "check-usecase-dto-placement.py", (
         ('QUERY_VERB_HEADS = frozenset({"get", "find", "list", "count"})',
          'QUERY_VERB_HEADS = frozenset({"get", "find", "list", "count", "fetch", "update"})'),), _UQ_CLASS),
     ("F4-95 #485 원시 값 · Enum 반환 건너뛰기 걷음", _PA_FILE, (
@@ -12361,6 +12463,27 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
     ("③ C17 domain_layer 표적 빼기 걷음(M2)", _PA_FILE, (
         ('                "domain_layer" not in name.split(".")\n                and ', "                "),), _PU_CLASS),
     ("③ C13 새 동사 줄 걷음", _PA_FILE, ((_C13_VERBS, '"rank"}'),), _PV_CLASS),
+    # 현장 보고 밖 ③-2 — C14 · C15(+ 검토 M1). C14 가 바꾼 줄에 걸렸던 «F4-32 #191 묻는 동사 머리 뺌» 은 새 줄로 다시 걸었다(검토 M4).
+    ("③ C14 바꾸는 동사 머리 뺌", "check-usecase-dto-placement.py", (
+        ("verb_phrase: bool = first in QUERY_VERB_HEADS or (first in CHANGE_VERB_HEADS and len(tokens) >= 3)",
+         "verb_phrase: bool = first in QUERY_VERB_HEADS"),), _UQ_CLASS),
+    ("③ C14 세 낱말 조건 뺌", "check-usecase-dto-placement.py", (
+        ("first in CHANGE_VERB_HEADS and len(tokens) >= 3", "first in CHANGE_VERB_HEADS"),), _UQ_CLASS),
+    ("③ C15 덧셈 대입 셈 뺌", _DM_FILE, (
+        ("(isinstance(n, (ast.AnnAssign, ast.AugAssign)) and _self_target(n.target))",
+         "(isinstance(n, ast.AnnAssign) and _self_target(n.target))"),), _IT_CLASS),
+    ("③ C15 끝 if 늘 확인", _DM_FILE, (("(isinstance(last, ast.If) and _guard_if(last))", "isinstance(last, ast.If)"),), _IT_CLASS),
+    ("③ C15 self 씀 조건 뺌", _DM_FILE, (
+        ("    return not any(_branch_writes(x) for x in [*st.body, *st.orelse]) and any(\n", "    return any(\n"),), _IT_CLASS),
+    ("③ C15 확인 호출 인정 뺌", _DM_FILE, (
+        ("isinstance(n, ast.Raise) or (isinstance(n, ast.stmt) and _is_check_word_call(n)) for n in ast.walk(st))",
+         "isinstance(n, ast.Raise) for n in ast.walk(st))"),), _IT_CLASS),
+    ("③ C15 조건식도 씀으로 셈(M1)", _DM_FILE, (
+        ("    return not any(_branch_writes(x) for x in [*st.body, *st.orelse]) and any(\n",
+         "    return not _writes_self([st]) and any(\n"),), _IT_CLASS),
+    ("③ C15 elif 조건식도 씀으로 셈(M1)", _DM_FILE, (
+        ("    return any(_branch_writes(x) for x in [*st.body, *st.orelse]) if isinstance(st, ast.If) else _writes_self([st])\n",
+         "    return _writes_self([st])\n"),), _IT_CLASS),
 )
 
 

@@ -587,7 +587,7 @@ def _check_port_data(root: Path, py: Path, mod: ast.Module, f: Findings, cand: C
         if len(fields) == 1:
             cand.add("#227", _rel(root, py, cls.lineno),
                      f"`{cls.name}` 필드가 하나 — 원시값·값 객체로 되면 만들지 않는다",
-                     "이 자료를 원시값 인자로 «펴서» 넘길 수 있나")
+                     "이 자료를 원시값 인자로 넘길 수 있나")
 
 
 # ── domain_bypass_query — #229~#239 · #465 ─────────────────────────────────

@@ -126,7 +126,7 @@ human 158  →  path 11 · ast 63 · ast+ 57 · human 27
 | 178 | ast | **독립 위반 주체 0** — #179 ∧ #509 ∧ #490 의 합. 검사기를 새로 만들지 않는다(D30) |
 | 179 | ast | task 함수 본문 = `build_<use_case>()` 1회 + 유스케이스 1회 호출 + (선택)command 생성. 그 밖 문장이 있으면 위반. 파일당 task 하나 |
 | 181 | ast+ | 확정: `cron_job/**` 에 「이미 했나」 판정(조회 후 조기 반환·`get_or_create`·중복 키·락) / 후보: **바깥이 부르는 입구 전부**(`cron_job/`·`webhook/**/*_controller.py`·`event_subscription/`) → 도달 유스케이스 중 리포지토리 읽기 0 + `save()` 만 있는 것 / 물음: 「두 번 와도 결과가 같나」 ← **멱등 물음의 소유자**(08-11 · C8 에 #513 에서 이관) |
-| 191 | ast+ | 후보: 이름 전체가 애그리거트 이름이거나, 묻는 동사 머리(`get`·`find`·`list`·`count`)로 시작하지 않으면서 `_list`·`_info`·`_detail`·`_status` 로 끝나는 것(루트 공개 메서드 첫 토큰 자동 통과는 두지 않는다 — 수집 비용) / 물음: **Q1** |
+| 191 | ast+ | 후보: 이름 전체가 애그리거트 이름이거나, 묻는 동사 머리(`get`·`find`·`list`·`count`)로 시작하지 않고 바꾸는 동사 머리(`update`·`change`·`set`·`edit`·`cancel`) 뒤에 목적어가 오는 세 낱말 이상 이름도 아니면서 `_list`·`_info`·`_detail`·`_status` 로 끝나는 것(루트 공개 메서드 첫 토큰 자동 통과는 두지 않는다 — 수집 비용) / 물음: **Q1** |
 | 194 | ast+ | 후보: `<use_case>_use_case.py` 의 `If`/`Match`/`Assert` 중 피연산자가 도메인 타입 속성 접근·값 객체 비교인 것 (제외: `Is None` 존재 확인 · 포트 실패 필드 확인) / 물음: **Q2** |
 | 195 | ast | `repository.save/remove` 인자가 «같은 함수 안에서 루트 메서드 호출을 받은» 객체가 아니면 위반 — 같은 BC `domain_layer/domain_service/**` 에 한 번 넘겨 그 몸 안에서 파라미터가 `p.m(…)` 루트 메서드 호출을 받고 파라미터 너머 바꿈 · 다시 묶임 · 다른 호출로 다시 넘김(읽기 전용 내장 여덟 밖)이 없으면 «받은» 것으로 본다(유스케이스 안에서 그 인자가 같은 꼴의 바꿈을 받았으면 가리지 않는다 · 한 홉만). `unit_of_work` 를 받았는데 루트 메서드 호출 0이어도 위반. 면제 셋(조회 전용·순수 위임·외부 조회)이 전부 기계로 보인다 |
 | 196 | ast | `application_layer/**` 에 ①`port/` 밖 `ABC`/`Protocol` 상속 ②이름 `*Presenter`·`*InputBoundary`·`*OutputBoundary` ③진입 함수 반환이 `None` 인데 결과를 다른 객체에 넘김 |
@@ -135,13 +135,13 @@ human 158  →  path 11 · ast 63 · ast+ 57 · human 27
 | 207 | ast | `<use_case>_command.py` 필드 타입이 ①애그리거트 루트 ②`entity/` 클래스 ③ORM 모델이면 위반. 값 객체는 통과 |
 | 210 | ast | `schema_out` 생성 인자가 참조하는 이름이 그 메서드의 `<use_case>_result`·요청 스키마 밖에서 오면 위반 |
 | 213 | path | `*_query.py`(클래스 접미사 `…DomainBypassQuery`)가 `port/domain_bypass_query/<capability>/` 밖에 있으면 위반 |
-| 227 | ast+ | 확정: 필드 타입이 `domain_layer/**` 면 위반(#228) / 후보: 필드가 하나뿐이거나 전부 표준 타입인 `<data>_*` 클래스 / 물음: 「이 자료를 원시값 인자로 «펴서» 넘길 수 있나」 |
+| 227 | ast+ | 확정: 필드 타입이 `domain_layer/**` 면 위반(#228) / 후보: 필드가 하나뿐이거나 전부 표준 타입인 `<data>_*` 클래스 / 물음: 「이 자료를 원시값 인자로 넘길 수 있나」 |
 | 228 | ast | ①import 에 `domain_layer` ②필드 애너테이션이 가리키는 심볼의 «정의 파일»이 `domain_layer/**` ③`<use_case>_{command,query,result}` 참조 — 하나라도 있으면 위반. **★ 토큰 검사를 쓰지 않는다**(`child_id` 오탐) |
 | 231 | ast | `<A>_repository.py` 메서드 중 파라미터·반환에 그 애그리거트가 0회이고 반환형이 `bool`/`int` 도 아니면 위반 |
 | 233 | ast+ | 확정: 폴더 이름 토큰 ∩ ({기술 이름}∪{BC 이름}∪{모델 표 이름}) ≠ ∅ / 후보: 이름이 명사 하나뿐 / 물음: **Q1** |
 | 241 | ast | `<capability>_port.py` 클래스가 `__enter__`/`__exit__`/`commit`/`rollback`/`after_commit` 을 가지면 위반. 거꾸로 `*_unit_of_work.py` 가 셋(#245) 밖 메서드를 가지면 위반 |
 | 254 | **human** | **Q4** — 기계는 «너무 갈린 쪽»(#546)만 보고 «너무 묶인 쪽»에 신호가 0이다 |
-| 257 | ast+ | 확정: 응용·입구에서 리포지토리 객체에 «속성 접근 후 메서드 호출»(`order.line.change(...)`) / 후보: 루트 공개 메서드 중 자기 속성에 대입하면서 마지막 문장이 검증 호출·`raise`·`if` 가 아닌 것 — 마지막이 값만 돌려주는 return 이고 그 앞이 `_` 낱말로 확인 호출(assert·check·ensure·valid·validate·verify)이며 self 에 쓴(속성 · 첨자 대입 · `del` · self 속성의 메서드 호출 · 그런 return 식) 뒤 확인 없이 빠져나가는 다른 return 이 없으면 확인으로 끝난 것 / 물음: **Q4** |
+| 257 | ast+ | 확정: 응용·입구에서 리포지토리 객체에 «속성 접근 후 메서드 호출»(`order.line.change(...)`) / 후보: 루트 공개 메서드 중 자기 속성에 대입(덧셈 대입 포함)하면서 마지막 문장이 검증 호출·`raise`·지키는 `if`(갈래 몸통이 self 에 쓰지 않고 `raise` · `_` 낱말 확인 호출이 듦 — 조건식은 보지 않는다)가 아닌 것 — 마지막이 값만 돌려주는 return 이고 그 앞이 `_` 낱말로 확인 호출(assert·check·ensure·valid·validate·verify)이며 self 에 쓴(속성 · 첨자 대입 · `del` · self 속성의 메서드 호출 · 그런 return 식) 뒤 확인 없이 빠져나가는 다른 return 이 없으면 확인으로 끝난 것 / 물음: **Q4** |
 | 259 | ast+ | 확정: `entity/` 클래스에 식별자 필드 0(#260) / 후보: ①`value_object/` 인데 `id`·`*_id` 를 가진 것 ②`entity/` 인데 `__eq__` 를 «전 필드»로 정의 / 물음: **Q4** |
 | 268 | ast+ | 허용: 출처가 확인된 닫힌 표준 Enum/StrEnum/IntEnum의 생성 검증 / 후보: 일반 값 객체의 생성자 raise 부재 또는 custom/open Enum(raise 유무와 별개; 동적 멤버·추가 base/metaclass·생성 hook·변경된 출처는 닫힌 증명이 아님) / 물음: **Q2**(이 타입 조합만으로 잘못된 값이 «불가능»한가) |
 | 269 | ast | `domain_layer/<A>/event/<E>.py` 클래스가 같은 BC 안에서 한 번도 참조되지 않으면 위반 |

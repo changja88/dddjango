@@ -15,6 +15,8 @@
   #257 [ast+] 상태 변경은 루트를 지난다 — 확정: 응용·입구의 «속성 접근 후 메서드 호출»
               (order.line.change(...)) / 후보: 끝에 불변식 확인 없는 루트 메서드(Q4) — 확인 호출 뒤
               값만 돌려주는 return 은 self 에 쓴 뒤 확인 없이 빠져나가는 다른 return 이 없으면 확인으로 끝난 것이다.
+              끝 `if` 는 갈래 몸통이 self 에 쓰지 않고 raise · 확인 호출이 든 조건문만 확인이다(조건식은 보지 않는다) ·
+              self 속성 덧셈 대입(`self.n += 1`)도 상태 변경이다.
               응용 쪽 #257 확정 · #546 · #550 은 유스케이스 본체와 그 칸 승격 폴더(트리 42행)의
               부품 파일을 함께 본다(파일 집합 = `checker_target.joint_use_case` — 표준 밖 자리
               유스케이스 포함 · G2 함께 커밋 대조와 한 출처).
@@ -497,6 +499,18 @@ def _writes_self(block: "list[ast.stmt]") -> bool:
     return any(_self_store(n) for st in block for n in ast.walk(st))
 
 
+def _branch_writes(st: ast.stmt) -> bool:
+    """#257 끝 `if` 의 갈래 — 갈래 몸통이 self 에 쓰나. `elif` 는 그 몸통 · orelse 로 내려간다(조건식은 보지 않는다 —
+    `if self._balance.is_negative():` 의 self 속성 메서드 호출은 확인이지 쓰기가 아니다)."""
+    return any(_branch_writes(x) for x in [*st.body, *st.orelse]) if isinstance(st, ast.If) else _writes_self([st])
+
+
+def _guard_if(st: ast.If) -> bool:
+    """#257 끝 `if` — 갈래 몸통이 self 에 쓰지 않고 안에 `raise` 나 확인 호출(`_` 낱말)이 있는 조건문만 불변식 확인이다."""
+    return not any(_branch_writes(x) for x in [*st.body, *st.orelse]) and any(
+        isinstance(n, ast.Raise) or (isinstance(n, ast.stmt) and _is_check_word_call(n)) for n in ast.walk(st))
+
+
 def _unchecked_exit(body: "list[ast.stmt]", final: ast.Return) -> bool:
     """#257 — 끝 return 말고, self 에 쓴 뒤 확인 호출 없이 닿는 return(그 return 식이 self 를 바꾸는 것 포함)이 있나
     (문장 차례대로 길을 따라 읽는다)."""
@@ -624,18 +638,20 @@ def _check_root_class(root: Path, py: Path, cls: ast.ClassDef, f: Findings, cand
                 (isinstance(d, ast.Name) and d.id == "property") for d in m.decorator_list):
             f.add("#543", _rel(root, py, m.lineno),
                   "`events` 프로퍼티 — «안 비우고 읽는» 길을 두면 위반이다(창구는 pull_events 하나)")
-        # #257 후보 — 상태를 바꾸는 공개 메서드 끝의 불변식 확인.
+        # #257 후보 — 상태를 바꾸는 공개 메서드(self 속성 대입 · 주석 대입 · 덧셈 대입) 끝의 불변식 확인.
         if not m.name.startswith("_") and m.name != "pull_events":
             def _self_target(t: ast.AST) -> bool:
                 return isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) \
                     and t.value.id == "self"
             assigns_self = any(
                 (isinstance(n, ast.Assign) and any(_self_target(t) for t in n.targets))
-                or (isinstance(n, ast.AnnAssign) and _self_target(n.target))
+                or (isinstance(n, (ast.AnnAssign, ast.AugAssign)) and _self_target(n.target))
                 for n in ast.walk(m))
             if assigns_self and m.body:
                 last = m.body[-1]
-                ends_with_check = isinstance(last, (ast.Raise, ast.If)) or _is_check_call(last)
+                # 끝 `if` 는 지키는 조건문(`_guard_if`)일 때만 확인이다.
+                ends_with_check = isinstance(last, ast.Raise) or (isinstance(last, ast.If) and _guard_if(last)) \
+                    or _is_check_call(last)
                 # 끝이 «확인 호출 + 값만 돌려주는 return» 이고 self 에 쓴 뒤 확인 없이 빠져나가는 다른 return 이 없으면
                 # 확인으로 끝난 것이다. 건너뛴 return 앞 `if` 는 확인으로 치지 않는다.
                 if isinstance(last, ast.Return) and len(m.body) > 1 \
