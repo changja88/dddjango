@@ -349,12 +349,10 @@
     },
     "codex": {
       "checked": 35,
-      "mismatch": [
-        "codex-dddjango/.codex-plugin/plugin.json"
-      ],
+      "mismatch": [],
       "missing": [],
-      "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.7",
-      "status": "drift"
+      "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8",
+      "status": "ok"
     }
   },
   "claude_install": {
@@ -851,7 +849,7 @@
     "protocol": {
       "files": {
         "Makefile": "bd33e8e3fa9fe94350fe94239034851943766c6f8c3cc85be6890c60aaa74a02",
-        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "5527ef6400d1605a991e315f5b40bfc15c4c893a0821fe9a4f75ccbe0674c36d",
+        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "d6ba9d8c8f91c6267674aa7948324692c085e0ef1b1c50b5eb58e4092b430023",
         "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a1e7f8bad155639a73040b99ece36dbea18bc1e6d90c43fc01619bb28b36fb7f",
         "workspace/plan/templates/request-template.md": "91e36658afbe86279053f2da2f66ea310f50439bf0121ba86fa6ade164441c0f",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
@@ -866,7 +864,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "27cbab263468951a4f4e12289e32df4d8772315b594214738ea5480956917642",
+      "tree_sha256": "ceacf946f179a3843a7d356b279c38f5e54242e7944c37f8dccf7a6dbe6d6325",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -1001,13 +999,13 @@
   "script_trees": {
     "cache-claude": "8d94a1e5ef7a2d1b6c4d22ae2c0c657b5ac40a401490a1f721bcdc0c2f2693e7",
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
-    "cache-codex": "8d94a1e5ef7a2d1b6c4d22ae2c0c657b5ac40a401490a1f721bcdc0c2f2693e7",
-    "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.7/skills/dddjango/scripts",
+    "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
+    "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
     "source-claude": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "source-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76"
   },
-  "sealed_commit": "abad17f0a60b48409408a62a68718bc11e11f16f",
-  "self_sha256": "f7c3a8cb59f953f6a5e50c92c12f3ccaeeb9c424eb651fb23be79a74eac3d550",
+  "sealed_commit": "15b485f82e13cf7c2056b8c5c59003a629e7eea0",
+  "self_sha256": "681bafc51ef64451c1cdadcfff96a9cc9b7a457fb81aa871fd1c9793f7f787b5",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
