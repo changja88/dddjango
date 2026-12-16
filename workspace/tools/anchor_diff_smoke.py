@@ -3697,6 +3697,20 @@ class BaselineLadderHoldsRegression(unittest.TestCase):
         import api_error_backstop_matrix as matrix
         self.matrix = matrix
 
+    def test_B9_skeleton_rung_keeps_trailing_slash_folder_lines(self) -> None:
+        """B9 곁 효과(현장 보고 밖 ② 구현 검토 S5) — 빈 골격 칸(②)이 서고 positional 이 무너진 때, 조정 기준선이 주어가 끝 `/` 인
+        폴더 줄도 싣는다(옛 판은 «주어 못 읽음» 으로 버려 그 줄이 신규로 떴다) · 걷은 영역 아래 줄은 지금처럼 뺀다."""
+        sys.path.insert(0, str(S))
+        import anchor_diff as ad
+        kept: str = "  [#121] application/accounts/driving_layer/api/tidee/: 영역 이름은 안쪽과 같아야 한다"
+        dropped: str = "  [#121] application/ghost/driving_layer/api/x/: 걷은 영역 아래"
+        runs = iter([(1, ["selector 렌더 불능"]), (1, ["positional 불능"]), (2, [kept, dropped])])
+        with patch.object(ad, "_run_lines", side_effect=lambda argv: next(runs)), \
+                patch.object(ad, "_skeleton_error_bcs", return_value=["ghost"]):
+            got = ad._baseline_lines(CONTRACT, self.td, ["--scope-bc", "accounts"], frozenset())
+        self.assertEqual(got.used, "selector 렌더 재실행(빈 골격 --error-bc 걷음: ghost · 그 영역 아래 줄 제외)")
+        self.assertEqual(got.lines, [kept])
+
     @staticmethod
     def _renamed(source: str) -> str:
         return source.replace("lesson", "relay").replace("Lesson", "Relay")

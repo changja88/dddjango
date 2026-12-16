@@ -1561,8 +1561,8 @@ _RELEASED_2468_COMMIT: str = "ca2b08ad"
 
 
 class DanglingLinkSnapshotRegression(unittest.TestCase):
-    """B10(현장 보고 밖 ②) — 지금 쪽 사본은 끊어진 링크를 링크 그대로 옮기고(앵커 `git archive` 와 같은 꼴) FIFO · 소켓은
-    옮기지 않는다(두 쪽 대칭 · traceback 0). 그 밖 복사 실패(읽기 권한 없는 파일)는 원인 줄 하나 · exit 1."""
+    """B10(현장 보고 밖 ②) — 지금 쪽 사본은 끊어진 링크 · 고리 링크를 링크 그대로 옮기고(앵커 `git archive` 와 같은 꼴) FIFO ·
+    소켓은 옮기지 않는다(두 쪽 대칭 · traceback 0). 그 밖 복사 실패(읽기 권한 없는 파일)는 원인 줄 하나 · exit 1."""
 
     def setUp(self) -> None:
         self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-dangling-")
@@ -1588,6 +1588,7 @@ class DanglingLinkSnapshotRegression(unittest.TestCase):
         cases: "dict[str, tuple[dict[str, str], bool]]" = {
             "untracked": ({"application/ghost": "../nowhere_dir", "docs/ghost": "../nowhere_dir",
                            "docs/a_link": "b_link", "docs/b_link": "nowhere"}, False),
+            "loop": ({"docs/a_loop": "b_loop", "docs/b_loop": "a_loop"}, False),
             "tracked-dir": ({"application/orders/legacy_link": "../../nowhere_dir"}, True),
             "tracked-py": ({"application/orders/domain_layer/legacy_link.py": "gone.py"}, True),
         }
@@ -1644,8 +1645,9 @@ class DanglingLinkSnapshotRegression(unittest.TestCase):
         code, out = _gate(repo, anchor)
         self.assertEqual(code, 1, out)
         self.assertNotIn("Traceback", out)
-        self.assertIn("계측 실패: 지금 작업 트리 사본을 만들지 못했다 — docs/locked_note.md: ", out)
-        self.assertIn("지우거나 바꾸지 말고 사용자에게 알린다", out)
+        self.assertIn("계측 실패: 지금 작업 트리 사본을 만들지 못했다 — docs/locked_note.md: [Errno 13] Permission denied: "
+                      "'docs/locked_note.md' — 대상 저장소의 파일을 지우거나 바꾸지 말고 이 줄을 사용자에게 알린다", out)
+        self.assertNotIn(str(repo), out)   # 사유 칸에 절대 경로를 다시 찍지 않는다
 
     def test_tracked_absolute_link_and_untracked_py_link_keep_their_verdicts(self) -> None:
         """S3 — 고치기 전에는 사본 복사에서 죽던 두 꼴: 추적된 절대 경로 끊어진 링크는 앵커 사본 밖 링크(기준선 불능 · 전량 귀속) ·
@@ -1660,6 +1662,50 @@ class DanglingLinkSnapshotRegression(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertNotIn("Traceback", out)
         self.assertIn("check-layer-skeleton.py :: [#490] application/orders/domain_layer/ghost.py: ", _section(out, "귀속(N∖L)"))
+
+
+class LeftoverHintGateRegression(unittest.TestCase):
+    """B13 · B14 구현 검토 K1 — 빈 폴더 처방은 `[#N]` 줄 밖 안내 줄이라 게이트 차분 열쇠에 들지 않는다: 폴더의 실파일 여부만
+    앵커 · 지금 사이에 달라지는 장면에서 판정 · 출력이 옛 판(2.46.8 scripts 트리 통째)과 글자 같다(줄 안에 넣으면 legacy 줄이
+    «해소 k + 귀속 k» 로 뒤집혔다)."""
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-leftover-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+
+    def test_folder_state_changes_do_not_flip_legacy_lines(self) -> None:
+        keep: str = "application/foo/django_foo/.gitkeep"   # `.gitkeep` 뼈대 BC(guard_zero_django 꼴)
+        stray: str = "application/orders/domain_layer/order/stale_group/"
+
+        def link(repo: Path) -> None:
+            _write(repo, "shared_empty/.gitkeep", "")
+            (repo / "application/linked").mkdir(parents=True)
+            os.symlink("../../shared_empty", repo / "application/linked/alias")
+
+        # (이름, 앵커에 넣을 것, 레인 변경) — 레인 변경 없는 장면은 무해한 `lane_note.md` 만 더한다.
+        scenes: "list[tuple[str, Callable[[Path], None], Callable[[Path], None]]]" = [
+            ("keep-add-init", lambda r: _write(r, keep, ""), lambda r: _write(r, "application/foo/__init__.py", "")),
+            ("keep-untouched", lambda r: _write(r, keep, ""), lambda r: None),
+            ("keep-ignored-local", lambda r: (_write(r, ".gitignore", "*.local.md\n"), _write(r, keep, "")),
+             lambda r: _write(r, "application/foo/django_foo/notes.local.md", "dev\n")),
+            ("stray-add-file", lambda r: _write(r, stray + ".gitkeep", ""), lambda r: _write(r, stray + "notes.md", "x\n")),
+            ("bc-lose-last-file", lambda r: (_write(r, "application/bar/README.md", "x\n"), _write(r, "application/bar/domain_layer/.gitkeep", "")),
+             lambda r: (r / "application/bar/README.md").unlink()),
+            ("link-to-empty-folder", link, lambda r: None),
+        ]
+        old: Path = _released_gate(self.td, _RELEASED_2468_COMMIT)
+        for name, anchor_step, lane_step in scenes:
+            with self.subTest(scene=name):
+                repo, _pre = _make_repo(self.td, name)
+                anchor_step(repo)
+                anchor: str = _commit_all(repo, "anchor")
+                lane_step(repo)
+                _write(repo, "lane_note.md", "lane\n")
+                code, out = _gate(repo, anchor)
+                old_code, old_out = _gate(repo, anchor, gate=old)
+                self.assertEqual(code, 0, out)
+                self.assertEqual((code, _mask(out)), (old_code, _mask(old_out)))
 
 
 _CRASH_MARK: str = "config/legacy_shape.txt"
@@ -4299,14 +4345,14 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "registry_gate_smoke.py", (_FOLDER_IN, _FOLDER_KEPT)),
     ("B9 scope 렌더 폴더 주어 끝 / 걷음 빠짐", "anchor_diff.py", (
         ("    if plain.endswith(\"/\"):\n        plain = plain[:-1]\n", ""),),
-     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_B9_scope_render_folder_subject_with_trailing_slash",)),
-    ("B10 끊어진 링크를 링크로 옮기지 않음(copy_function 걷음)", "registry_gate.py", (
-        ("shutil.copytree(root, dest, ignore=ignore_current, copy_function=copy_entry)",
-         "shutil.copytree(root, dest, ignore=ignore_current)"),),
+     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_B9_scope_render_folder_subject_with_trailing_slash",
+                              _LADDER + "test_B9_skeleton_rung_keeps_trailing_slash_folder_lines")),
+    ("B10 끊어진 · 고리 링크를 링크로 옮기지 않음(copytree 가 따라감)", "registry_gate.py", (
+        ("            if name not in skipped and os.path.islink(src) and not os.path.exists(src):", "            if False:"),),
      "registry_gate_smoke.py", (_DANGLING + "test_dangling_links_are_measured_like_the_anchor",)),
     ("B10 ignore_dangling_symlinks 로 바꿈", "registry_gate.py", (
         ("shutil.copytree(root, dest, ignore=ignore_current, copy_function=copy_entry)",
-         "shutil.copytree(root, dest, ignore=ignore_current, ignore_dangling_symlinks=True)"),),
+         "shutil.copytree(root, dest, ignore=ignore, copy_function=copy_entry, ignore_dangling_symlinks=True)"),),
      "registry_gate_smoke.py", (_DANGLING + "test_valid_relative_link_content_stays_and_dangling_link_stays_a_link",)),
     ("B10 파싱 훑기가 파일 아닌 것을 읽음", "registry_gate.py", (
         ("        if not p.is_file():\n            continue  # 끊어진 `.py` 링크", "        if False:\n            continue  # 끊어진 `.py` 링크"),),
@@ -4314,6 +4360,9 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
     ("B10 특수 파일도 옮김", "registry_gate.py", (
         ("        if not stat.S_ISREG(os.stat(src).st_mode):\n            return dst\n", ""),),
      "registry_gate_smoke.py", (_DANGLING + "test_fifo_and_socket_are_left_out_like_the_anchor",)),
+    ("B10 사본 실패 사유 칸의 대상 절대 경로를 그대로 둠", "registry_gate.py", (
+        ('(str(root) + "/", "")', '(str(root) + "/", str(root) + "/")'),),
+     "registry_gate_smoke.py", (_DANGLING + "test_unreadable_file_is_a_measurement_failure_without_traceback",)),
     ("B10 사본 실패 원인 줄 걷음(traceback)", "registry_gate.py", (
         ("        try:\n            _snapshot_current(root, cur)\n        except OSError as exc:",
          "        _snapshot_current(root, cur)\n        if False:\n            exc = OSError()"),),
@@ -4347,10 +4396,10 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_B15_subfolder_target_double_cause_stays_attributed",)),
     ("S5 BC 뿌리 목록 ./ 걷음", "anchor_diff.py", (('f"{rev}:./application")', 'f"{rev}:application")'),),
      "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
-    ("B13 빈 폴더 처방을 점 이름까지 실파일로 셈(앵커 사본의 `.gitkeep` 이 두 쪽 줄을 가름)", "check-layer-skeleton.py", (
-        ('if p.name.startswith(".") or p.name in _NOT_REAL_NAMES', "if p.name in _NOT_REAL_NAMES"),),
-     "registry_gate_smoke.py", ("HiddenAnchorGateRegression.test_A1_committed_records_leave_the_verdict_and_sidecar_unchanged",
-                                _BC_GATE + "test_places_with_real_files_or_empty_read_like_without_the_cache_rule")),
+    ("K1 빈 폴더 처방을 `[#N]` 줄 글에 다시 붙임(게이트 두 쪽 줄이 갈림)", "check-layer-skeleton.py", (
+        ("비어도 `__init__.py` 로 만든다 (트리 {crow.r}행)\")",
+         "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if _no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
+     "registry_gate_smoke.py", ("LeftoverHintGateRegression.test_folder_state_changes_do_not_flip_legacy_lines",)),
     ("S5 BC 뿌리 목록 --full-tree 걷음", "anchor_diff.py", (('"ls-tree", "--full-tree", "-d", "--name-only"', '"ls-tree", "-d", "--name-only"'),),
      "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
 )
@@ -4448,7 +4497,8 @@ def _main() -> int:
                                             ApprovedDomainFileRegression, CountShrinkRegression,
                                             SubfolderProjectRegression, ApprovedCandidateRegression,
                                             BcFolderGateRegression, IsolatedToolRegression,
-                                            DanglingLinkSnapshotRegression, UnmeasuredResidualRegression) + _GROUP_CASES)
+                                            DanglingLinkSnapshotRegression, UnmeasuredResidualRegression,
+                                            LeftoverHintGateRegression) + _GROUP_CASES)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful():
         return 2

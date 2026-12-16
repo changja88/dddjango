@@ -28,9 +28,10 @@ legacy 위반이 상존해 「루트 registry 전체 green」이 문자 그대�
 - **임시 사본**: 사본은 `<기본 임시 폴더>/dddjango/` 아래 주인 표식이 붙은 폴더에 둔다. 실행을 시작할 때 주인이 죽은
   폴더(끊긴 실행이 남긴 사본)를 지우고, 지운 것이 있을 때만 stderr 에 `정리:` 한 줄을 낸다(표준 출력 · sidecar 무변).
   `--temp-report` 는 판정 없이 남은 사본 · keep 사본 · 옛 판 꼴 사본의 개수 · 크기 한 줄만 낸다(지우지 않는다).
-  지금 쪽 사본은 끊어진 링크를 링크 그대로 옮기고(앵커 `git archive` 와 같은 꼴 — 검사기가 읽을 내용이 없다) FIFO · 소켓 ·
-  장치 파일은 옮기지 않는다(git 이 담지 못하고 검사기도 읽지 못한다 — 두 쪽 대칭). 그 밖 복사 실패(읽기 권한 없는 파일 등)는
-  stderr `계측 실패: 지금 작업 트리 사본을 만들지 못했다 — <경로>: <사유> …` · exit 1 이다(판정 · sidecar 없음).
+  지금 쪽 사본은 끊어진 링크 · 고리 링크를 링크 그대로 옮기고(앵커 `git archive` 와 같은 꼴 — 검사기가 읽을 내용이 없다)
+  FIFO · 소켓 · 장치 파일은 옮기지 않는다(git 이 담지 못하고 검사기도 읽지 못한다 — 두 쪽 대칭). 그 밖 복사 실패(읽기 권한
+  없는 파일 · 임시 폴더 공간 등)는 stderr `계측 실패: 지금 작업 트리 사본을 만들지 못했다 — <경로>: <사유> …` · exit 1 이다
+  (판정 · sidecar 없음).
 
 - **앵커는 actor 가 고르지 않는다** — 라운드에선 대장의 앵커 커밋, 파이프라인에선
   Phase 2 진입 직전 기록되는 build-start 앵커(`commands/dddjango.md` 절차 소유)를
@@ -244,21 +245,29 @@ def _snapshot_current(root: Path, dest: Path) -> None:
     omitted = _snapshot_cache_instances(root)
     ignore = shutil.ignore_patterns(*_IGNORE_COPY)
 
+    # 끊어진 링크 · 고리 링크(따라가면 닿는 곳이 없다)는 copytree 가 따라가다 실패하므로 거기서 빼 두었다가 링크 그대로 옮긴다 —
+    # 앵커 `git archive` 가 품는 꼴과 같다(`ignore_dangling_symlinks` 는 상대 링크를 작업 폴더 기준으로 재 성한 링크까지 버린다).
+    unreachable: "list[tuple[Path, str]]" = []
+
     def ignore_current(directory: str, names: list[str]) -> set[str]:
         parent = Path(directory).relative_to(root)
-        return ignore(directory, names) | {name for name in names if parent / name in omitted}
+        skipped: "set[str]" = ignore(directory, names) | {name for name in names if parent / name in omitted}
+        for name in names:
+            src: str = os.path.join(directory, name)
+            if name not in skipped and os.path.islink(src) and not os.path.exists(src):
+                unreachable.append((dest / parent / name, os.readlink(src)))
+                skipped.add(name)
+        return skipped
 
     def copy_entry(src: str, dst: str) -> str:
-        # 끊어진 링크는 링크 그대로 — 앵커 `git archive` 가 품는 꼴과 같다(`ignore_dangling_symlinks` 는 상대 링크를 작업
-        # 폴더 기준으로 재 성한 링크까지 버린다). FIFO · 소켓 · 장치 파일은 옮기지 않는다 — git 이 담지 못하는 항목(두 쪽 대칭).
-        if os.path.islink(src) and not os.path.exists(src):
-            os.symlink(os.readlink(src), dst)
-            return dst
+        # FIFO · 소켓 · 장치 파일은 옮기지 않는다 — git 이 담지 못하는 항목(두 쪽 대칭).
         if not stat.S_ISREG(os.stat(src).st_mode):
             return dst
         return shutil.copy2(src, dst)
 
     shutil.copytree(root, dest, ignore=ignore_current, copy_function=copy_entry)
+    for link, text in unreachable:
+        os.symlink(text, link)
     for name in anchor_diff.DOC_INPUTS:
         for source in sorted((root / ".dddjango").glob(f"*/{name}")):
             if source.is_file():
@@ -267,16 +276,20 @@ def _snapshot_current(root: Path, dest: Path) -> None:
                 shutil.copy2(source, target)
 
 
-def _copy_failure(root: Path, exc: OSError) -> str:
-    """사본 실패의 첫 항목 — `<대상 상대 경로>: <사유>`(`shutil.Error` 는 항목 목록 · 나머지는 수만)."""
+def _copy_failure(root: Path, temp: Path, exc: OSError) -> str:
+    """사본 실패의 첫 항목 — `<대상 상대 경로>: <사유>`(`shutil.Error` 는 항목 목록 · 나머지는 수만). 사유 칸의 대상 경로는 상대
+    경로로, 임시 폴더 경로는 `<임시>` 로 바꾼다(같은 절대 경로를 두 번 찍지 않는다)."""
     items: "list[object]" = list(exc.args[0]) if isinstance(exc, shutil.Error) and exc.args \
         and isinstance(exc.args[0], list) else []
-    if not items:
+    if items:
+        first: object = items[0]
+        src, why = (str(first[0]), str(first[2])) if isinstance(first, tuple) and len(first) == 3 else ("(경로 모름)", str(first))
+        more: str = f" 외 {len(items) - 1}건" if len(items) > 1 else ""
+    else:
         where: object = getattr(exc, "filename", None)
-        return f"{_rel_to(root, str(where)) if where else '(경로 모름)'}: {exc.strerror or exc}"
-    first: object = items[0]
-    src, why = (str(first[0]), str(first[2])) if isinstance(first, tuple) and len(first) == 3 else ("(경로 모름)", str(first))
-    more: str = f" 외 {len(items) - 1}건" if len(items) > 1 else ""
+        src, why, more = (str(where) if where else "(경로 모름)"), (exc.strerror or str(exc)), ""
+    for base, shown in ((str(temp), "<임시>"), (str(root) + "/", "")):
+        why = why.replace(base, shown)
     return f"{_rel_to(root, src)}: {why}{more}"
 
 
@@ -1590,8 +1603,9 @@ def main(argv: "list[str]") -> int:
         try:
             _snapshot_current(root, cur)
         except OSError as exc:  # shutil.Error 도 OSError 다 — 항목별 실패 목록을 싣는다
-            print(f"계측 실패: 지금 작업 트리 사본을 만들지 못했다 — {_copy_failure(root, exc)} — 그 항목은 대상 저장소의 "
-                  "파일이니 지우거나 바꾸지 말고 사용자에게 알린다(판정 · sidecar 없음)", file=sys.stderr)
+            print(f"계측 실패: 지금 작업 트리 사본을 만들지 못했다 — {_copy_failure(root, Path(td), exc)} — 대상 저장소의 파일을 "
+                  "지우거나 바꾸지 말고 이 줄을 사용자에게 알린다(대상 파일 읽기 · 임시 폴더 쓰기 어느 쪽 실패인지는 사유 칸이 "
+                  "말한다 · 판정 · sidecar 없음)", file=sys.stderr)
             return 1
         # L/N 을 **다른 파일**로 받는다 — 한 sink 에 누적하면 legacy 와 신규가 섞인다.
         sink_n: Path = Path(td) / "records-current.jsonl"
