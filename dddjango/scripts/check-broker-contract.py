@@ -10,8 +10,8 @@
               기본값으로는 driving_layer/cron_job 에 닿지 못한다.
   #444 [ast]  packages 는 목록이 아니라 규칙 — 식에 BC 이름 문자열이 나오면 위반.
   #518 [ast]  framework/broker/** 에 어느 BC 의 업무 어휘도 없다(#628 합집합 교집합 0).
-  #520 [ast+] 사실을 보내 놓고 결과를 «걱정»하면 후보 — 발행이 try 안·반환값 바인딩·
-              발행 뒤 ACL/OHS 호출(passive-aggressive command).
+  #520 [ast+] 사실을 보내 놓고 결과를 «걱정»하면 후보 — 발행이 try 안·반환값 바인딩(주석 대입 ·
+              `:=` 포함)·발행 뒤 ACL/OHS 호출(passive-aggressive command).
   #521 [ast]  broker/internal/ 은 바깥 미들웨어 «없이» 배달 — 네트워크·저장·별도
               프로세스 라이브러리 import 면 위반.
   #523 [ast]  구독 등록은 «메모리에만» — import_module/import_string 되살리기·
@@ -344,9 +344,9 @@ def _check_publish_sites(root: Path, broker: Path, f: Findings, cand: Candidates
                         cand.add("#520", _rel(root, py, n.lineno),
                                  "발행이 try 안에 있다 — 사실을 보내 놓고 결과를 «걱정»하고 있다"
                                  "(passive-aggressive command)", "이 사실이 안 나가면 내가 할 일이 있나")
-            # #520 ㉡ — 반환값 바인딩.
+            # #520 ㉡ — 반환값 바인딩(주석 대입 `x: T = …` · `:=` 도 — 하우스룰 #493 이 첫 대입에 타입을 건다).
             for n in ast.walk(fn):
-                if isinstance(n, ast.Assign) and n.value in publishes:
+                if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value in publishes:
                     cand.add("#520", _rel(root, py, n.lineno),
                              "발행 반환값을 바인딩한다 — 사실이면 결과가 없어야 한다",
                              "이 사실이 안 나가면 내가 할 일이 있나")

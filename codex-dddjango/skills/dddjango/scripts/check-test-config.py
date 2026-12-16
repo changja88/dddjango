@@ -39,7 +39,8 @@
   #388 `test/unit/` 은 `factories/` 를 import 하지 않는다(가짜 구현은 `fake/`).
   #389 `test/integration/` 은 진짜 DB 를 켠다 — DB 신호가 하나도 없는 test 파일은 위반.
   #390 `test/e2e/` 는 입구를 거친다 — TestClient/Client·cron_job 신호가 없으면 위반
-       (자기 BC `driving_layer.cron_job` import 는 입구라 구현 칸 import 로 세지 않는다). 자기 BC
+       (자기 BC `driving_layer.cron_job` import 는 입구라 구현 칸 import 로 세지 않는다 · 구현 칸 import 는 상대 import ·
+       `from application.<bc> import <층>` 꼴도 푼다). 자기 BC
        `test/e2e/` · `driving_layer/cron_job/` 모듈이나 저장소 뿌리 기동 모듈(`application/` · `framework/` · 뿌리
        시험 폴더 밖 · `manage` 아님)을 `sys.executable -m <모듈>` 로 띄운 별도 프로세스도 입구다 — 띄운 `test/e2e/`
        모듈이 상대 import 로 자기 BC 구현 칸에 닿으면 아니다(2026-12-15 F4-224).
@@ -456,6 +457,38 @@ def _own_impl(parts: "tuple[str, ...]", bc: Path) -> bool:
             and list(parts[2:4]) != CRON_JOB_ENTRANCE)
 
 
+def _from_import_base(node: ast.ImportFrom, pkg: "tuple[str, ...]") -> "tuple[str, ...] | None":
+    """`from X import …` 의 X 점 이름 마디 — 상대 import 는 그 파일의 꾸러미 자리(`pkg`)에서 절대 이름으로 푼다(뿌리를 벗어나면 None)."""
+    if node.level - 1 > len(pkg):
+        return None
+    return ((pkg[:len(pkg) - node.level + 1] if node.level else ())
+            + (tuple(node.module.split(".")) if node.module else ()))
+
+
+def _impl_hits(base: "tuple[str, ...]", node: ast.ImportFrom, bc: Path) -> "list[tuple[str, ...]]":
+    """`from X import n …`(X = `base`)이 닿는 자기 BC 구현 칸 — X 가 구현 칸이면 X 하나, 아니면 구현 칸인 `X.n` 마다.
+    입구의 앞마디(`application.<bc>.driving_layer`)는 이름마다 가른다 — `from … driving_layer import cron_job` 은 입구다."""
+    if _own_impl(base, bc) and list(base[2:]) != CRON_JOB_ENTRANCE[:1]:
+        return [base]
+    return [t for t in ((*base, a.name) for a in node.names) if _own_impl(t, bc)]
+
+
+def _own_impl_imports(mod: ast.Module, module_file: Path, bc: Path) -> "list[str]":
+    """#390 둘째 갈래 — e2e 파일의 import 가운데 자기 BC 구현 칸(`_own_impl`)에 닿는 것의 점 이름(문장 · 들인 이름마다 하나).
+    `import a.b` 는 `a.b` · `from X import n` 은 `_impl_hits`(`from application.<bc> import driven_layer` 는 `X.n`).
+    상대 import 는 `_from_import_base` 로 푼다."""
+    pkg: "tuple[str, ...]" = module_file.relative_to(bc.parents[1]).parts[:-1]
+    out: "list[str]" = []
+    for node in ast.walk(mod):
+        if isinstance(node, ast.Import):
+            out.extend(a.name for a in node.names if _own_impl(tuple(a.name.split(".")), bc))
+            continue
+        base: "tuple[str, ...] | None" = _from_import_base(node, pkg) if isinstance(node, ast.ImportFrom) else None
+        if base is not None:
+            out.extend(".".join(t) for t in _impl_hits(base, node, bc))
+    return out
+
+
 def _own_e2e_module(parts: "tuple[str, ...]", bc: Path, root: Path) -> "Path | None":
     """점 이름 마디가 자기 BC `test/e2e/` 아래 모듈이면 그 파일(`<경로>.py` · `<경로>/__init__.py`)."""
     if len(parts) <= 4 or list(parts[:4]) != ["application", bc.name, "test", "e2e"]:
@@ -465,9 +498,10 @@ def _own_e2e_module(parts: "tuple[str, ...]", bc: Path, root: Path) -> "Path | N
 
 
 def _e2e_reaches_impl(module_file: Path, bc: Path, root: Path, seen: "set[Path]") -> bool:
-    """자기 BC `test/e2e/` 모듈이 상대 import 로 자기 BC 구현 칸에 닿나 — 둘째 갈래(`_imports_of`)는 절대 import 만 읽어 이 길을
-    못 본다. 그 모듈이 들인 자기 BC `test/e2e/` 모듈도 따라가 본다(절대 import 로 구현 칸에 닿는 도움 모듈은 둘째 갈래가 그 파일에
-    따로 낸다). 상대 import 는 그 파일의 꾸러미 자리에서 절대 이름으로 푼다. 못 읽는 파일은 닿는다고 본다."""
+    """자기 BC `test/e2e/` 모듈이 상대 import 로 자기 BC 구현 칸에 닿나 — 둘째 갈래(`_own_impl_imports`)는 그 파일 자신의 import 만
+    본다 · 띄운 모듈이 닿는지는 입구 판정이라 여기서 본다. 그 모듈이 들인 자기 BC `test/e2e/` 모듈도 따라가 본다(절대 import 로 구현
+    칸에 닿는 도움 모듈은 둘째 갈래가 그 파일에 따로 낸다). 상대 import 는 그 파일의 꾸러미 자리에서 절대 이름으로 푼다
+    (`_from_import_base` · 닿는 칸은 `_impl_hits`). 못 읽는 파일은 닿는다고 본다."""
     if module_file in seen:
         return False
     seen.add(module_file)
@@ -480,11 +514,12 @@ def _e2e_reaches_impl(module_file: Path, bc: Path, root: Path, seen: "set[Path]"
         targets: "list[tuple[str, ...]]" = []
         if isinstance(node, ast.Import):
             targets = [tuple(a.name.split(".")) for a in node.names]
-        elif isinstance(node, ast.ImportFrom) and node.level - 1 <= len(pkg):
-            base: "tuple[str, ...]" = ((pkg[:len(pkg) - node.level + 1] if node.level else ())
-                                       + (tuple(node.module.split(".")) if node.module else ()))
+        elif isinstance(node, ast.ImportFrom):
+            base: "tuple[str, ...] | None" = _from_import_base(node, pkg)
+            if base is None:
+                continue
             targets = [base, *(base + (a.name,) for a in node.names)]
-            if node.level and any(_own_impl(t, bc) for t in targets):
+            if node.level and _impl_hits(base, node, bc):
                 return True
         for t in targets:
             helper: "Path | None" = _own_e2e_module(t, bc, root)
@@ -578,14 +613,8 @@ def _check_bc_test(bc: Path, bc_rel: Path, out: Findings, root_pkgs: "frozenset[
             if not (_entrance_signals(mod) or _client_fixture_entrance(mod) or _process_entrance(mod, bc, bc.parents[1])):
                 out.add("#390", rel, "`test/e2e/` 는 입구에서 출구까지 본다 — 입구(TestClient·API·cron_job·client fixture 사용·자기 BC `test/e2e/` · `driving_layer/cron_job/` 모듈이나 저장소 뿌리 기동 모듈을 `sys.executable -m` 으로 띄운 별도 프로세스)를 안 거치면 위반이다")
         if top == "e2e":
-            for p in imports:
-                parts_own = p.split(".")
-                if (
-                    parts_own[0] == "application" and len(parts_own) > 2
-                    and parts_own[1] == bc.name and parts_own[2] in IMPL_LAYERS
-                    and parts_own[2:4] != CRON_JOB_ENTRANCE
-                ):
-                    out.add("#390", rel, f"`{p}` import — `test/e2e/` 는 blackbox 다(입구에서 출구까지 한 흐름 통째로): 자기 BC 구현 칸 import 는 입구 우회 신호다")
+            for p in _own_impl_imports(mod, f, bc):
+                out.add("#390", rel, f"`{p}` import — `test/e2e/` 는 blackbox 다(입구에서 출구까지 한 흐름 통째로): 자기 BC 구현 칸 import 는 입구 우회 신호다")
         if top == "factories" and f.name != "__init__.py":
             misfits: "list[str]" = _factories_misfits(mod)
             if misfits:

@@ -8,10 +8,11 @@
          #64 포트 예외는 도메인 예외 비상속(domain_layer 에서 들인 이름은 주석 자리에서만 쓰고 import 는
          값 객체 칸만 — #228 과 같은 import 판정 · 2026-12-15 F4-225) · #214 애그리거트 리포지토리 선언은 여기 금지 ·
          #227[ast+] 자료는 원시값으로 안 될 때만(후보) · #228 <data>_in/_out 에 유스케이스 DTO
-         금지 · domain_layer 에서는 값 객체 칸(`<aggregate>.value_object.<모듈…>` · `shared_value_object.<모듈…>`)의
+         금지(`_command` · `_query` · `_result` 로 끝나거나 `_use_case` 를 품은 모듈 — domain_layer 모듈은 이름이 같아도
+         값 객체 칸 판정 몫) · domain_layer 에서는 값 객체 칸(`<aggregate>.value_object.<모듈…>` · `shared_value_object.<모듈…>`)의
          것만(R-0589 — 애그리거트 · 엔티티 · 이벤트 · 저장소 · 예외 · 도메인 서비스 · 칸 꾸러미째 · 꾸러미 다시 내보내기 ✗ ·
-         `import` 꼴 · 상대 import · `from X import <하위 모듈>` 도 모듈 경로로 푼다 · 다른 BC 는 #12 몫 · 2026-11-20
-         F4-197 · 토큰 검사 ✗ — predicates ⓐ) · #573 방향(_in/_out) 이름 교차 ·
+         다른 BC 는 #12 몫 · 2026-11-20 F4-197 · 토큰 검사 ✗ — predicates ⓐ) — 두 갈래 모두 `import` 꼴 · 상대 import ·
+         `from X import <하위 모듈>` 도 모듈 경로로 푼다 · #573 방향(_in/_out) 이름 교차 ·
          #485[ast+] 메서드는 의도(확정: notify·handle·execute… / 후보: 아는 동사 · 묻는 꼴 밖이고
          원시 값 · Enum 반환 선언이 아니거나 모호 동사 머리) ·
          #594[ast+] 폴더 이름에 누가·언제·어떻게 금지(#595 확정: 기술 이름 정확 일치) ·
@@ -108,8 +109,9 @@ RETRY_LIBS = {"tenacity", "backoff", "retrying"}
 INTENT_DENY = {"notify", "handle", "execute", "process", "run", "do"}
 ASKING_PREFIX = ("has_", "is_", "can_", "current_", "get_", "find_", "list_", "count_", "exists_")
 # #485 후보 — 아는 동사(원형) 목록. 데이터라 닫지 않는다(#367 방식): 현장 포트 메서드에서 동사로 쓰인 낱말만 넣는다.
-# 명사로도 쓰는 낱말(wait · review · link …)이 섞여 있어 그 낱말이 머리인 명사구 이름(`wait_seconds`)은 묻지 않고 지나간다
-# — 같은 꼴 `timeout_seconds` 는 원시 값 · Enum 반환을 선언하지 않으면 묻는다(받아들인 한계). INTENT_DENY · VAGUE_HEADS 의
+# 명사로도 쓰는 낱말(wait · review · link · end · report · view · plan · claim · return · hold · preview · measure …)이 섞여 있어
+# 그 낱말이 머리인 명사구 이름(`wait_seconds` · 명령 `report_generation(x)`)은 묻지 않고 지나간다 — 같은 꼴 `timeout_seconds` 는
+# 원시 값 · Enum 반환을 선언하지 않으면 묻는다(받아들인 한계 · 명사 이름 명령은 설계 경량 점검 · 구현 감사가 본다). INTENT_DENY · VAGUE_HEADS 의
 # 모호 동사는 넣지 않는다(`run_x` · `invoke_x` 도 `process_x` 처럼 묻는다).
 VERB_HINTS = {"send", "issue", "revoke", "generate", "publish", "acquire", "release", "charge",
               "refund", "create", "delete", "save", "remove", "fetch", "resolve", "render",
@@ -120,7 +122,11 @@ VERB_HINTS = {"send", "issue", "revoke", "generate", "publish", "acquire", "rele
               "replace", "review", "stream", "ask", "confirm", "draw", "prepare", "reserve",
               "search", "validate", "wait", "choose", "compose", "consume", "decide", "hash",
               "inspect", "link", "locate", "parse", "phrase", "pull", "quote", "redact",
-              "require", "rewind", "store", "summarize", "classify", "proceed", "rank"}
+              "require", "rewind", "store", "summarize", "classify", "proceed", "rank",
+              # 현장 포트 메서드에서 본 동사(현장 보고 밖 C13) — 낱말만 쓴 묻는 동사(`get` · `find`)도
+              "advance", "approve", "begin", "claim", "clear", "complete", "discard", "end", "find", "finish",
+              "get", "hold", "judge", "measure", "pick", "plan", "preview", "protect", "put", "recount",
+              "report", "restart", "resume", "return", "revise", "start", "stop", "view"}
 # #485 — 무엇을 시키는지 말하지 않는 모호 동사 머리(INTENT_DENY 밖). 이 머리는 원시 값 · Enum 을 돌려줘도 묻는다.
 VAGUE_HEADS = {"invoke", "apply", "call", "perform", "trigger", "dispatch", "request", "exec", "operate", "manage"}
 # #485 — 반환 애너테이션이 원시 값(글 · 수 · 참거짓 · 바이트 · 날짜 · 시각 · Decimal · UUID)이나 Enum 과 그 목록 · 선택뿐이면
@@ -560,11 +566,13 @@ def _check_port_data(root: Path, py: Path, mod: ast.Module, f: Findings, cand: C
                   "<data> 파일이 domain_layer 의 값 객체 칸 밖(애그리거트 · 엔티티 · 이벤트 · 저장소 · 예외 · 도메인 "
                   "서비스)을 import 한다 — `domain_layer` 에서는 `value_object/` · `shared_value_object/` 의 것만 "
                   "싣는다(R-0589)")
-        if isinstance(node, ast.ImportFrom):
-            m = node.module or ""
-            if m.endswith(("_command", "_query", "_result")) or "_use_case" in m:
-                f.add("#228", _rel(root, py, node.lineno),
-                      "<data> 파일이 유스케이스 어휘를 참조한다 — 여기는 «이름 붙인 정적 타입»이다")
+        # 모듈째 · `import` 꼴 · 상대 import 도(적힌 모듈 이름 포함) — domain_layer 표적은 위 값 객체 칸 판정 몫이다(F4-197)
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and any(
+                "domain_layer" not in name.split(".")
+                and (name.endswith(("_command", "_query", "_result")) or "_use_case" in name)
+                for name in [*_import_targets(root, py, node), *([node.module or ""] if isinstance(node, ast.ImportFrom) else [])]):
+            f.add("#228", _rel(root, py, node.lineno),
+                  "<data> 파일이 유스케이스 어휘를 참조한다 — 여기는 «이름 붙인 정적 타입»이다")
     for cls in [n for n in mod.body if isinstance(n, ast.ClassDef)]:
         if py.stem.endswith("_out") and cls.name.endswith("In"):
             f.add("#573", _rel(root, py, cls.lineno),

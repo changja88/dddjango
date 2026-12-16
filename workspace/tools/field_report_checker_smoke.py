@@ -5535,7 +5535,8 @@ class JointCommitListRegression(unittest.TestCase):
 # 실어 나르기 · 표 · 예약 칸 · 꼬리표 · 글자 타입 · 꼴 C 다른 파일 · 창구 이름 읽기 · 허용 밖 부르기 · 별칭 안 클래스 — 대조 셋만 0) ·
 # 그다음 9 = 구현 재확인 장난감(R1 ~ R7 · 시험 파일 대조 둘 — 대조 둘만 0) · 그다음 14 = 셋째 고침 사례(꼴 C 사설 이름 · 같은 BC
 # 프로덕션 import · 표 고쳐짐 · staticmethod — 대조 둘만 0) · 끝 5 = 셋째 확인 장난감(H1 ~ H4 · H6 — `__config__` 옮김 ·
-# `__globals__` · `__self__` · 파일을 건넌 클래스 메서드 꺼냄 — 모두 붉음).
+# `__globals__` · `__self__` · 파일을 건넌 클래스 메서드 꺼냄 — 모두 붉음). 현장 보고 밖 ③ C11 — 모듈 자리 try 안 창구 import 도 세어
+# E1-m · 대조 K4 는 (1, 1) → (2, 2)(그 선택 import try 하나가 더 붉다 · 다시 묶기 판정은 그대로).
 F4_167_CASES: tuple[tuple[str, int, int, dict], ...] = (
     ('E1-a 순수 함수가 창구 생성기를 반복(기존 붉음 유지 «for 로 읽음» 을 감쌈)', 1, 1, {"slot": """\
         def _collect(responses):
@@ -5683,7 +5684,7 @@ F4_167_CASES: tuple[tuple[str, int, int, dict], ...] = (
             except ValueError:
                 return None
 """}),
-    ('E1-m 같은 이름을 뒤에서 창구 import 로 다시 묶음', 1, 1, {"slot": """\
+    ('E1-m 같은 이름을 뒤에서 창구 import 로 다시 묶음', 2, 2, {"slot": """\
         def _parse(text):
             return json.loads(text)
 
@@ -6786,7 +6787,7 @@ F4_167_CASES: tuple[tuple[str, int, int, dict], ...] = (
             except ValidationError:
                 return None
 """}),
-    ('대조 K4 짓기 함수 이름을 뒤에서 창구 import 로 다시 묶음', 1, 1, {"slot": """\
+    ('대조 K4 짓기 함수 이름을 뒤에서 창구 import 로 다시 묶음', 2, 2, {"slot": """\
         from pydantic import create_model
 
         def _output_type(names: frozenset[str]) -> type[BaseModel]:
@@ -8449,7 +8450,9 @@ class AclValidationTryRegression(unittest.TestCase):
     같은 BC 프로덕션 파일이 import 하지 않는 사설 함수의 `type[T]`(T 의 바운드 = pydantic 모델) 매개변수. 행렬 162 = 설계 검토
     장난감 67 + 운영자 사례 26 + 구현 검토 장난감 24 + 고침 사례 17 + 구현 재확인 장난감 9 + 셋째 고침 사례 14 + 셋째 확인
     장난감 5(`F4_167_CASES` 머리 주석). 기대 수는 2.37.0 배포판으로 잰 (슬롯 try 줄 · #473 줄 전체) 글자 값이고, 면제 열일곱만 0 으로 바꿨다(배포판도 0 인
-    사례 하나 · 행 18). 검증 부르기의 인자 안 창구 부르기(X13)는 면제해도 붉다.
+    사례 하나 · 행 18). 검증 부르기의 인자 안 창구 부르기(X13)는 면제해도 붉다. 현장 보고 밖 ③ C11 로 try 몸통의 창구 import 를
+    «돈다» 로 세어, 모듈 자리 선택 import try(`try: from <창구> import … as _x / except ImportError`)를 쓰는 두 사례(E1-m · 대조 K4)는
+    그 try 가 하나 더 붉어 (1, 1) → (2, 2) 로 올렸다.
     사례마다 새 임시 폴더에 짓는다(짝 폴더 판정이 폴더 전체를 읽는다).
     """
 
@@ -11178,6 +11181,376 @@ class EmptyFolderHintRegression(_RosterToyCase):
         self.assertEqual(notes, [])
 
 
+class PublishBindingRegression(_CheckerToyCase):
+    """현장 보고 밖 ③ C9 — ⓓ#520 ㉡(발행 반환값 바인딩)은 맨 대입만이 아니라 주석 대입(`x: T = publish(…)`)과 `:=` 도 센다.
+    하우스룰 #493 이 첫 대입에 타입을 걸어 지킨 코드는 늘 주석 대입이다(a678ba87 은 맨 대입만 셌다). 발행만 하는 줄 ·
+    주석만 다는 줄 · 다른 값을 주석 대입하는 줄은 그대로 묻지 않는다."""
+
+    PATH: str = "application/shop/application_layer/order/place_order.py"
+
+    def test_annotated_and_walrus_bindings_are_questions(self) -> None:
+        self.write("framework/broker/internal/internal_broker.py", """\
+            class InternalBroker:
+                def publish(self, fact: object) -> None:
+                    return None
+            """)
+        self.write(self.PATH, """\
+            from framework.broker.internal.internal_broker import broker
+
+
+            def place_plain(fact: object) -> None:
+                result = broker.publish(fact)
+                print(result)
+
+
+            def place_annotated(fact: object) -> None:
+                result: None = broker.publish(fact)
+                print(result)
+
+
+            def place_walrus(fact: object) -> None:
+                if (result := broker.publish(fact)) is None:
+                    print(result)
+
+
+            def place_bare(fact: object) -> None:
+                broker.publish(fact)
+
+
+            def place_declared_only(fact: object) -> None:
+                result: None
+                broker.publish(fact)
+
+
+            def place_other_annotated(fact: object) -> None:
+                count: int = len([fact])
+                broker.publish(fact)
+                print(count)
+            """)
+        self.assertEqual(self.lines("check-broker-contract.py", "520"), [
+            f"[ⓓ#520] {self.PATH}:{line}: 발행 반환값을 바인딩한다 — 사실이면 결과가 없어야 한다 — 물음: 이 사실이 안 나가면 내가 "
+            "할 일이 있나" for line in (5, 10, 15)])
+
+
+def _acl_473_owners(slot: str, outside: "dict[str, str] | None" = None) -> "set[str]":
+    """짝 ACL 슬롯 파일 하나(머리 import 는 `AclValidationTryRegression.HEAD`)로 `_check_acl` 을 돌려 #473 이 선 try 의 둘러싼
+    `클래스.함수`(모듈 자리면 `모듈`) 이름 집합을 낸다."""
+    files: "dict[str, str]" = {AclWindowTryRegression.SLOT: AclValidationTryRegression.HEAD + textwrap.dedent(slot)}
+    files.update(outside or {})
+    with tempfile.TemporaryDirectory(prefix="acl-473-owners-") as tmp:
+        root: Path = Path(tmp)
+        for rel, text in files.items():
+            path: Path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        bc: Path = root / "application/billing"
+        out = isolation.Findings(defer=True)
+        isolation._check_acl(bc / "driven_layer/adapter/anticorruption_layer", bc, Path("application/billing"), out)
+        return {e.line.rsplit("`", 2)[1] for e in out.entries if e.rule == "#473"}
+
+
+class WindowImportInTryRegression(unittest.TestCase):
+    """현장 보고 밖 ③ C11 — #473 은 기저를 안 잡는 try 몸통의 import 가 상대 창구 모듈(`open_host_service` 아래 · `contract` 밖)이나
+    짝 ACL 모듈(상대 import · `anticorruption_layer` 아래)을 들이면 그 모듈 맨 위 코드가 돈다고 본다 — 함수 안 늦은 import · 모듈 자리
+    선택 import 관용구 모두(a678ba87 은 import 문을 안 봐 0줄). `contract` · 표준 · 다른 BC domain import 와 기저를 잡는 try 안
+    import 는 그대로 0줄이다."""
+
+    OHS: str = AclWindowTryRegression.OHS
+
+    def test_window_and_partner_imports_in_try_need_base(self) -> None:
+        self.assertEqual(_acl_473_owners(f"""\
+            class OrdersOrderLookupAdapter:
+                def late_from(self) -> int:
+                    try:
+                        from {self.OHS}.order_lookup_service import get_order_query as late_query
+                        value: int = 1
+                    except ImportError:
+                        value = 0
+                    return value
+
+                def late_module(self) -> int:
+                    try:
+                        import {self.OHS}.order_lookup_service
+                        value: int = 1
+                    except ImportError:
+                        value = 0
+                    return value
+
+                def late_partner(self) -> int:
+                    try:
+                        from . import order_mapper
+                        value: int = 1
+                    except ImportError:
+                        value = 0
+                    return value
+
+                def late_contract(self) -> int:
+                    try:
+                        from {self.OHS}.contract.request.get_order_request import GetOrderRequest as LateRequest
+                        value: int = 1
+                    except ImportError:
+                        value = 0
+                    return value
+
+                def late_stdlib(self) -> int:
+                    try:
+                        import decimal
+                        value: int = 1
+                    except ImportError:
+                        value = 0
+                    return value
+
+                def late_other_domain(self) -> int:
+                    try:
+                        from application.orders.domain_layer.order.order import Order
+                        value: int = 1
+                    except ImportError:
+                        value = 0
+                    return value
+
+                def late_covered(self) -> int:
+                    try:
+                        from {self.OHS}.order_lookup_service import get_order_query as covered_query
+                        value: int = 1
+                    except OrderLookupPublishedError:
+                        value = 0
+                    return value
+
+            try:
+                from {self.OHS} import order_lookup_service as optional_service
+            except ImportError:
+                optional_service = None
+            """), {"OrdersOrderLookupAdapter.late_from", "OrdersOrderLookupAdapter.late_module",
+                   "OrdersOrderLookupAdapter.late_partner", "모듈"})
+
+
+class StarTryRegression(unittest.TestCase):
+    """현장 보고 밖 ③ C12 — #473 은 `except*`(TryStar)도 try 로 본다: 기저를 안 잡는 `except*` 둘레의 창구 부름은 붉고(a678ba87 은
+    try 를 못 봐 0줄), 안쪽 `except* <기저>` 로 이미 잡은 창구 부름은 바깥 try 에서 붉지 않다(a678ba87 거짓 red). 함수 자리
+    `except*` try 의 지역 주석은 안 돌고, 받은 글 검증 꼴 B(면제 ①′)도 `except*` 로 같게 면제된다."""
+
+    def test_star_try_is_a_try(self) -> None:
+        self.assertEqual(_acl_473_owners("""\
+            class OrdersOrderLookupAdapter:
+                def star_miss(self, order_id: int) -> object:
+                    try:
+                        value: object = get_order_query(order_id)
+                    except* ValueError:
+                        value = None
+                    return value
+
+                def star_covers(self, order_id: int) -> object:
+                    try:
+                        value: object = get_order_query(order_id)
+                    except* OrderLookupPublishedError:
+                        value = None
+                    return value
+
+                def star_inner_covers(self, order_id: int) -> object:
+                    try:
+                        try:
+                            value: object = get_order_query(order_id)
+                        except* OrderLookupPublishedError:
+                            value = None
+                    except ValueError:
+                        value = 1
+                    return value
+
+                def plain_inner_covers(self, order_id: int) -> object:
+                    try:
+                        try:
+                            value: object = get_order_query(order_id)
+                        except OrderLookupPublishedError:
+                            value = None
+                    except ValueError:
+                        value = 1
+                    return value
+
+                def star_data_only(self) -> int:
+                    try:
+                        value: int = int("3")
+                    except* ValueError:
+                        value = 0
+                    return value
+
+                def star_local_annotation(self) -> int:
+                    try:
+                        value: OrdersOrderLookupAdapter = 1
+                    except* ValueError:
+                        value = 0
+                    return 1
+            """), {"OrdersOrderLookupAdapter.star_miss"})
+
+    def test_validation_form_b_with_star_try_stays_allowlisted(self) -> None:
+        self.assertEqual(_acl_473_owners("""\
+            from types import EllipsisType
+            from typing import TypeAlias
+            from pydantic import create_model
+            from application.billing.domain_layer.order.value_object.line_kind import LineKind
+
+            _Field: TypeAlias = tuple[type[str], EllipsisType]
+
+            def _fields(kinds: tuple[LineKind, ...], names: frozenset[str]) -> dict[str, _Field]:
+                return {k.value: (str, ...) for k in kinds if k.value in names}
+
+            def _output_type(kinds: tuple[LineKind, ...], names: frozenset[str]) -> type[BaseModel]:
+                return create_model("Out", __base__=None, __module__=__name__, **_fields(kinds, names))
+
+            def read(text: str, kinds: tuple[LineKind, ...], names: frozenset[str]):
+                try:
+                    return _output_type(kinds, names).model_validate_json(text)
+                except* ValidationError:
+                    return None
+            """, {"application/billing/domain_layer/order/value_object/line_kind.py":
+                  "from enum import StrEnum\n\n\nclass LineKind(StrEnum):\n    A = 'a'\n"}), set())
+
+
+class E2eImplImportFormRegression(_CheckerToyCase):
+    """현장 보고 밖 ③ C2 — #390 둘째 갈래(e2e 의 자기 BC 구현 칸 import)는 상대 import 와 `from application.<bc> import <층>`
+    (꾸러미째) 꼴도 푼다(a678ba87 은 절대 `from X import` 의 X 와 `import X` 만 읽어 0줄). 입구 앞마디는 이름마다 갈라
+    `from … driving_layer import cron_job` 은 상대 · 절대 모두 입구다(a678ba87 은 절대 꼴을 `driving_layer` 로 붉혔다 — S1).
+    띄운 e2e 도움 모듈의 상대 import 판정(`_e2e_reaches_impl`)도 같은 잣대다. `importlib` 글자 꼴 · e2e 도움 모듈 import 는 0줄."""
+
+    E2E: str = "application/shop/test/e2e"
+    TAIL: str = '\n\ndef test_list(client):\n    client.get("/orders")\n'
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("application/shop/domain_layer/order/order.py", "class Order:\n    pass\n")
+        self.write("application/shop/driven_layer/django_shop/models.py", "class OrderModel:\n    pass\n")
+        self.write("application/shop/driving_layer/cron_job/__init__.py")
+        self.write("application/shop/driving_layer/cron_job/nightly_cron_job.py", "print('nightly')\n")
+
+    def test_relative_and_package_imports_reach_impl(self) -> None:
+        self.write(f"{self.E2E}/helpers.py", "def go() -> None:\n    return None\n")
+        for name, head in (
+            ("test_direct.py", "from application.shop.driven_layer.django_shop.models import OrderModel\n"),
+            ("test_package.py", "from application.shop import driven_layer\n"),
+            ("test_relative.py", "from ...driven_layer.django_shop.models import OrderModel\n"),
+            ("test_relative_package.py", "from ... import domain_layer\n"),
+            ("test_driving_package.py", "from application.shop.driving_layer import api\n"),
+            ("test_cron_relative.py", ("from ...driving_layer.cron_job import nightly_cron_job\n"
+                                       "from application.shop.driving_layer.cron_job import nightly_cron_job as again\n"
+                                       "from .helpers import go\n")),
+            ("test_cron_prefix.py", ("from ...driving_layer import cron_job\n"
+                                     "from application.shop.driving_layer import cron_job as again\n")),
+            ("test_importlib.py", "import importlib\n\nMODELS: str = \"application.shop.driven_layer.django_shop.models\"\n"),
+        ):
+            self.write(f"{self.E2E}/{name}", head + self.TAIL)
+        self.assertEqual(self.lines("check-test-config.py", "390"), [
+            f"[#390] {self.E2E}/{name}: `{dotted}` import — `test/e2e/` 는 blackbox 다(입구에서 출구까지 한 흐름 통째로): 자기 BC "
+            "구현 칸 import 는 입구 우회 신호다"
+            for name, dotted in (("test_direct.py", "application.shop.driven_layer.django_shop.models"),
+                                 ("test_driving_package.py", "application.shop.driving_layer.api"),
+                                 ("test_package.py", "application.shop.driven_layer"),
+                                 ("test_relative.py", "application.shop.driven_layer.django_shop.models"),
+                                 ("test_relative_package.py", "application.shop.domain_layer"))])
+
+    def test_launched_helper_importing_cron_job_through_prefix_is_an_entrance(self) -> None:
+        self.write(f"{self.E2E}/run_nightly_prefix.py", "from ...driving_layer import cron_job\n\nprint(cron_job)\n")
+        self.write(f"{self.E2E}/run_models_rel.py", "from ...driven_layer.django_shop import models\n\nprint(models)\n")
+        for name, module in (("test_nightly_process.py", "run_nightly_prefix"), ("test_models_process.py", "run_models_rel")):
+            self.write(f"{self.E2E}/{name}", (
+                "import subprocess\nimport sys\n\n\ndef test_exits_cleanly() -> None:\n"
+                f"    assert subprocess.run([sys.executable, \"-m\", \"application.shop.test.e2e.{module}\"]).returncode == 0\n"))
+        self.assertEqual({line.split("] ", 1)[1].split(": ", 1)[0].rsplit("/", 1)[1]
+                          for line in self.lines("check-test-config.py", "390") if "입구에서 출구까지 본다" in line},
+                         {"test_models_process.py"})
+
+
+class PortDataUseCaseImportRegression(_CheckerToyCase):
+    """현장 보고 밖 ③ C17 — #228 DTO 갈래(포트 자료가 유스케이스 입출력을 싣지 않음 · R-0589)는 `from X import <하위 모듈>`(모듈째) ·
+    `import` 꼴 · 상대 import 도 모듈 경로로 푼다(a678ba87 은 `from` 의 적힌 모듈 글자만 봤다). 적힌 모듈 글자도 그대로 보아 승격
+    폴더 부품(`…_command import <부품>`)은 계속 붉다. domain_layer 표적은 이름이 `_result` · `_query` 로 끝나도 값 객체 칸 판정
+    몫이다(검토 M2 · F4-197 — a678ba87 은 `…value_object.exam_result` 를 거짓으로 붉혔다)."""
+
+    PORT: str = "application/shop/application_layer/port/payment"
+    ORDER: str = "application/shop/application_layer/order"
+    VO: str = "application/shop/domain_layer/order/value_object"
+
+    def test_module_import_forms_of_use_case_dto_are_red(self) -> None:
+        self.write(f"{self.ORDER}/place_order/place_order_command.py", "class PlaceOrderCommand: ...\n")
+        self.write(f"{self.ORDER}/place_order/place_order_result.py", "class PlaceOrderResult: ...\n")
+        self.write(f"{self.ORDER}/place_order/place_order_use_case.py", "class PlaceOrderUseCase: ...\n")
+        self.write(f"{self.ORDER}/promoted/promoted_command/part.py", "X = 1\n")
+        self.write(f"{self.VO}/money.py", "class Money: ...\n")
+        self.write(f"{self.VO}/exam_result.py", "class ExamResult: ...\n")
+        self.write(f"{self.VO}/search_query.py", "class SearchQuery: ...\n")
+        self.write("application/shop/application_layer/port/domain_bypass_query/stock/stock_out.py", "class StockOut: ...\n")
+        self.write(f"{self.PORT}/payment_out.py", "class PaymentOut: ...\n")
+        self.write(f"{self.PORT}/payment_in.py", """\
+            from dataclasses import dataclass
+
+            from application.shop.application_layer.order.place_order import place_order_command
+            from application.shop.application_layer.order.place_order.place_order_command import PlaceOrderCommand
+            import application.shop.application_layer.order.place_order.place_order_result as result_module
+            from ...order.place_order import place_order_use_case
+            from ...order.place_order.place_order_result import PlaceOrderResult
+            from application.shop.application_layer.order.promoted.promoted_command import part
+            from application.shop.domain_layer.order.value_object.money import Money
+            from application.shop.application_layer.port.domain_bypass_query.stock.stock_out import StockOut
+            from .payment_out import PaymentOut
+            from application.shop.domain_layer.order.value_object.exam_result import ExamResult
+            from application.shop.domain_layer.order.value_object import search_query
+            import application.shop.domain_layer.order.value_object.exam_result as exam_module
+
+
+            @dataclass(frozen=True)
+            class PaymentIn:
+                money: Money
+            """)
+        self.assertEqual(self.lines("check-port-adapter-pairing.py", "228"), [
+            f"[#228] {self.PORT}/payment_in.py:{line}: <data> 파일이 유스케이스 어휘를 참조한다 — 여기는 «이름 붙인 정적 타입»이다"
+            for line in range(3, 9)])
+
+
+class PortVerbHintRegression(_CheckerToyCase):
+    """현장 보고 밖 ③ C13 — #485 아는 동사 목록(데이터 · #367 방식)에 현장 포트 메서드에서 동사로 쓰인 낱말을 더했다 — 낱말만 쓴 묻는
+    동사(`get`)와 `clear` · `approve` · `start` 머리 동사구는 묻지 않는다(a678ba87 은 «목록에도 묻는 꼴에도 없다» 로 물었다). 명사구
+    (`answer_format`) · 모호 동사 머리(`run` · `request`)는 그대로 묻는다."""
+
+    BASE: str = "application/shop/application_layer/port/job_queue"
+
+    def test_field_verbs_pass_and_noun_or_vague_heads_stay_questions(self) -> None:
+        self.write(f"{self.BASE}/exception.py", "class JobQueueError(Exception): ...\n")
+        self.write(f"{self.BASE}/job_queue_port.py", """\
+            from abc import ABC, abstractmethod
+
+
+            class Job: ...
+
+
+            class JobQueuePort(ABC):
+                @abstractmethod
+                def clear_job_text(self, job: Job) -> Job: ...
+
+                @abstractmethod
+                def approve(self, job: Job) -> None: ...
+
+                @abstractmethod
+                def get(self, key: str) -> Job: ...
+
+                @abstractmethod
+                def start_viewing(self, job: Job) -> Job: ...
+
+                @abstractmethod
+                def answer_format(self) -> Job: ...
+
+                @abstractmethod
+                def run_select(self) -> Job: ...
+
+                @abstractmethod
+                def request_stop(self) -> None: ...
+
+                @abstractmethod
+                def send_job(self, job: Job) -> None: ...
+            """)
+        path: str = f"{self.BASE}/job_queue_port.py"
+        self.assertEqual(self.lines("check-port-adapter-pairing.py", "485"), [
+            f"[ⓓ#485] {path}:{line}: 포트 메서드 `{name}` 의 첫 토큰 `{first}` 이 아는 동사 목록에도 묻는 꼴에도 없다{_Q485}"
+            for line, name, first in ((21, "answer_format", "answer"), (24, "run_select", "run"), (27, "request_stop", "request"))])
+
+
 # 변이 — (이름, 검사기 파일, ((옛 글, 새 글), …), 붉어야 할 시험 클래스). 옛 글은 그 파일에 정확히 한 번 있어야 한다.
 # 고침을 옛 코드로 되돌린 것 하나씩과, 설계 검토 · 구현 검토가 짚은 조건을 하나씩 무른 것.
 _CI_FILE: str = "check-context-isolation.py"
@@ -11217,6 +11590,19 @@ _PD_PORT: str = 'parts[:4] == ["application", bc, "application_layer", "port"]'
 _PD_ALIAS: str = "            return alias and self.pydantic.get(ann.id) in _PYDANTIC_ALIAS_DATA"
 _PD_AGAIN: tuple[str, ...] = ("AclPortDataValidationRegression.test_each_check_reads_the_files_again",)
 _PD_CACHES: str = "    for cache in (_PARTNER_ALTERED, _DOMAIN_DATA, _PORT_DATA):"
+_BK_FILE: str = "check-broker-contract.py"
+_PB_CLASS: tuple[str, ...] = ("PublishBindingRegression",)
+_WI_CLASS: tuple[str, ...] = ("WindowImportInTryRegression",)
+_ST_CLASS: tuple[str, ...] = ("StarTryRegression",)
+_EI_CLASS: tuple[str, ...] = ("E2eImplImportFormRegression",)
+_PU_CLASS: tuple[str, ...] = ("PortDataUseCaseImportRegression",)
+_PV_CLASS: tuple[str, ...] = ("PortVerbHintRegression",)
+_C13_VERBS: str = (
+    '"rank",\n'
+    "              # 현장 포트 메서드에서 본 동사(현장 보고 밖 C13) — 낱말만 쓴 묻는 동사(`get` · `find`)도\n"
+    '              "advance", "approve", "begin", "claim", "clear", "complete", "discard", "end", "find", "finish",\n'
+    '              "get", "hold", "judge", "measure", "pick", "plan", "preview", "protect", "put", "recount",\n'
+    '              "report", "restart", "resume", "return", "revise", "start", "stop", "view"}')
 _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]], ...] = (
     ("F4-182 캐시만 남음 조건 뺌", "business_vocab.py", (
         ("    return not checker_target.cache_only_instance(p)\n", "    return True\n"),),
@@ -11837,7 +12223,7 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
     ("F4-224 들인 e2e 도움 모듈 따라가기 뺌", _TC_FILE, (
         ("            if helper is not None and _e2e_reaches_impl(helper, bc, root, seen):", "            if False:"),), _PE_RED),
     ("F4-224 상대 import 의 cron_job 입구도 구현 칸으로", _TC_FILE, (
-        ("            and list(parts[2:4]) != CRON_JOB_ENTRANCE)", "            )"),), _PE_GREEN),
+        ("            and list(parts[2:4]) != CRON_JOB_ENTRANCE)", "            )"),), (*_PE_GREEN, *_EI_CLASS)),
     ("F4-224 sys.executable 아니어도", _TC_FILE, (
         ("            if not seq or not executable(seq[0]):", "            if not seq:"),), _PE_RED),
     ("F4-224 옵션 글자 안 건너뜀", _TC_FILE, (
@@ -11939,6 +12325,42 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ("비어도 `__init__.py` 로 만든다 (트리 {crow.r}행)\")",
          "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if _no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
      ("EmptyFolderHintRegression",)),
+    # 현장 보고 밖 ③-1 — C9 · C11 · C12 · C2(+ 검토 S1) · C17(+ 검토 M2) · C13: 고침을 되돌린 것과 설계 · 검토가 «변이를 죽인다» 고 적은 넓힘.
+    ("③ C9 주석 대입 걷음", _BK_FILE, (("(ast.Assign, ast.AnnAssign, ast.NamedExpr)", "(ast.Assign, ast.NamedExpr)"),), _PB_CLASS),
+    ("③ C9 := 걷음", _BK_FILE, (("(ast.Assign, ast.AnnAssign, ast.NamedExpr)", "(ast.Assign, ast.AnnAssign)"),), _PB_CLASS),
+    ("③ C11 try 안 import 걷음", _CI_FILE, (("            return _imports_window(n)\n", "            return False\n"),), _WI_CLASS),
+    ("③ C11 짝 ACL 상대 import 뺌", _CI_FILE, (
+        ('    if node.level > 0 or "anticorruption_layer" in (node.module or "").split("."):\n        return True\n', ""),),
+     _WI_CLASS),
+    ("③ C11 contract 도 창구로", _CI_FILE, (
+        ('return any("open_host_service" in parts and "contract" not in parts', 'return any("open_host_service" in parts'),),
+     _WI_CLASS),
+    ("③ C11 모든 import 를 돈다로", _CI_FILE, (("            return _imports_window(n)\n", "            return True\n"),), _WI_CLASS),
+    ("③ C12 _tries 옛 판", _CI_FILE, (
+        ("        if isinstance(child, _TRY_NODES) and child.handlers:", "        if isinstance(child, ast.Try) and child.handlers:"),),
+     _ST_CLASS),
+    ("③ C12 안쪽 try 덮음 옛 판", _CI_FILE, (
+        ("            if isinstance(n, _TRY_NODES) and _covers_base(", "            if isinstance(n, ast.Try) and _covers_base("),),
+     _ST_CLASS),
+    ("③ C12 함수 자리 try 옛 판", _CI_FILE, (
+        ("if local and isinstance(n, _TRY_NODES)}", "if local and isinstance(n, ast.Try)}"),), _ST_CLASS),
+    ("③ C12 둘러싼 함수 옛 판", _CI_FILE, (
+        ("            if isinstance(child, _TRY_NODES) and fn is not None:", "            if isinstance(child, ast.Try) and fn is not None:"),),
+     _ST_CLASS),
+    ("③ C2 모듈째 import 걷음", _TC_FILE, (
+        ("    return [t for t in ((*base, a.name) for a in node.names) if _own_impl(t, bc)]\n", "    return []\n"),), _EI_CLASS),
+    ("③ C2 상대 import 걷음", _TC_FILE, (
+        ("= _from_import_base(node, pkg) if isinstance(node, ast.ImportFrom) else None",
+         "= _from_import_base(node, pkg) if isinstance(node, ast.ImportFrom) and node.level == 0 else None"),), _EI_CLASS),
+    ("③ C2 입구 앞마디 이름마다 가름 걷음(S1)", _TC_FILE, ((" and list(base[2:]) != CRON_JOB_ENTRANCE[:1]:", ":"),), _EI_CLASS),
+    ("③ C17 Import 꼴 · 표적 걷음", _PA_FILE, (
+        ('for name in [*_import_targets(root, py, node), *([node.module or ""] if isinstance(node, ast.ImportFrom) else [])]):',
+         'for name in ([node.module or ""] if isinstance(node, ast.ImportFrom) else [])):'),), _PU_CLASS),
+    ("③ C17 적힌 모듈 이름 뺌", _PA_FILE, ((', *([node.module or ""] if isinstance(node, ast.ImportFrom) else [])]', "]"),),
+     _PU_CLASS),
+    ("③ C17 domain_layer 표적 빼기 걷음(M2)", _PA_FILE, (
+        ('                "domain_layer" not in name.split(".")\n                and ', "                "),), _PU_CLASS),
+    ("③ C13 새 동사 줄 걷음", _PA_FILE, ((_C13_VERBS, '"rank"}'),), _PV_CLASS),
 )
 
 

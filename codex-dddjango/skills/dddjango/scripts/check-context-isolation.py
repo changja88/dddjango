@@ -1069,12 +1069,16 @@ _CONSUMING_BUILTINS: frozenset[str] = frozenset({
     "any", "all", "enumerate", "zip", "map", "filter"})
 
 
-def _covers_base(node: ast.Try, base_names: set[str]) -> bool:
+# #473 — `except*`(TryStar · 3.11+)도 try 다.
+_TRY_NODES: "tuple[type, ...]" = tuple(t for t in (ast.Try, getattr(ast, "TryStar", None)) if t is not None)
+
+
+def _covers_base(node: ast.Try | ast.TryStar, base_names: set[str]) -> bool:
     """마지막 except 가 상대 창구의 기저 예외를 잡나."""
     return bool(node.handlers) and bool(_ann_idents(node.handlers[-1].type) & base_names)
 
 
-def _reraises(node: ast.Try) -> bool:
+def _reraises(node: ast.Try | ast.TryStar) -> bool:
     """처리기 안에 잡은 예외를 그대로 다시 던지는 `raise` · `raise <잡은 이름>` 이 있나."""
     return any(
         isinstance(r, ast.Raise) and (r.exc is None or (isinstance(r.exc, ast.Name) and r.exc.id == h.name))
@@ -1088,7 +1092,7 @@ def _tries(node: ast.AST, owner: str):
         if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             yield from _tries(child, f"{owner}.{child.name}" if owner else child.name)
             continue
-        if isinstance(child, ast.Try) and child.handlers:
+        if isinstance(child, _TRY_NODES) and child.handlers:
             yield child, owner
         yield from _tries(child, owner)
 
@@ -1098,6 +1102,17 @@ def _root(expr: ast.expr) -> str | None:
     while isinstance(expr, (ast.Attribute, ast.Subscript, ast.Call)):
         expr = expr.func if isinstance(expr, ast.Call) else expr.value
     return expr.id if isinstance(expr, ast.Name) else None
+
+
+def _imports_window(node: "ast.Import | ast.ImportFrom") -> bool:
+    """#473 — 이 import 가 창구 모듈(`open_host_service` 아래 · `contract` 밖)이나 짝 ACL 모듈(상대 import ·
+    `anticorruption_layer` 아래)을 들이나 — `_WindowTry` 가 이름을 «안» 으로 나누는 잣대와 같다."""
+    if isinstance(node, ast.Import):
+        return any("open_host_service" in a.name.split(".") and "contract" not in a.name.split(".") for a in node.names)
+    if node.level > 0 or "anticorruption_layer" in (node.module or "").split("."):
+        return True
+    return any("open_host_service" in parts and "contract" not in parts
+               for parts in (f"{node.module}.{a.name}".split(".") for a in node.names))
 
 
 # ── #473 받은 글 검증 — `model_validate_json` 받는 쪽의 허용 목록(2026-11-14 F4-167) ────────────────
@@ -1765,7 +1780,7 @@ def _enclosing_functions(mod: ast.Module) -> dict[int, ast.FunctionDef | ast.Asy
 
     def visit(node: ast.AST, fn: ast.FunctionDef | ast.AsyncFunctionDef | None) -> None:
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, ast.Try) and fn is not None:
+            if isinstance(child, _TRY_NODES) and fn is not None:
                 out[id(child)] = fn
             inner: ast.FunctionDef | ast.AsyncFunctionDef | None = (
                 child if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else fn)
@@ -1808,6 +1823,10 @@ class _WindowTry:
       ③ self · cls 의 속성 · 같은 파일 함수 이름의 속성 · 같은 파일에서 값을 담는 속성을 읽지 않고
       ④ 넘긴 값을 읽거나 넘긴 함수를 부르는 내장에 바깥 아닌 맨 이름을 넘기지 않을 때뿐이다.
     알려진 바깥 함수는 넘겨받은 맨 이름(지역 · 매개변수)과 그 칸을 자료로 쓴다고 본다 — 이 판정의 한계다.
+    몸통의 import 문(`import` · `from … import`)이 창구 모듈(`open_host_service` 아래 · `contract` 밖)이나 짝 ACL 모듈(상대 import ·
+    `anticorruption_layer` 아래)을 들이면 돈다고 본다 — 그 모듈 맨 위 코드가 돈다(`contract` · 표준 · 창구 밖 import 는 안 돈다 ·
+    이름 분류와 같은 잣대). 짝 폴더 상대 import 는 들이는 모듈을 가리지 않고 돈다로 센다(선언만 있는 wire 모듈도 — 받아들인 한계).
+    거꾸로 `contract` 아래 모듈 import 도 창구 꾸러미의 `__init__` 을 돌리지만 안 돈다로 둔다. `except*`(TryStar)도 try 다.
 
     받은 글 검증(2026-11-14 F4-167): 몸통의 `model_validate_json` 부르기는 받는 쪽이 아래 셋 가운데 하나일 때만 그 부르기와
     받는 쪽 마디를 «안 돈다» 로 본다. 인자와 몸통의 다른 마디는 위 판정 그대로다(검증 말고 같은 파일 함수를 함께 부르면 붉다 —
@@ -1849,7 +1868,7 @@ class _WindowTry:
                  bc_imports: _BcImports | None = None) -> None:
         self.base_names: set[str] = base_names
         self._bc_imports: _BcImports | None = bc_imports
-        self._local_tries: set[int] = {id(n) for n, local in _scoped_nodes(mod) if local and isinstance(n, ast.Try)}
+        self._local_tries: set[int] = {id(n) for n, local in _scoped_nodes(mod) if local and isinstance(n, _TRY_NODES)}
         self.defs: set[str] = set()
         self.holders: set[str] = set()  # 파일 안에서 값을 담는 속성 이름(`x.a = …` · 클래스 몸통 `a = …`) — 창구를 담았을 수 있다
         self.inside: set[str] = set()
@@ -2567,13 +2586,13 @@ class _WindowTry:
                 out |= {id(n), id(receiver), id(receiver.func)}
         return out
 
-    def may_run_window(self, node: ast.Try, encl: ast.FunctionDef | ast.AsyncFunctionDef | None = None) -> bool:
+    def may_run_window(self, node: ast.Try | ast.TryStar, encl: ast.FunctionDef | ast.AsyncFunctionDef | None = None) -> bool:
         approved: set[int] = self._validation_nodes(node, encl)
         start_local: bool = id(node) in self._local_tries  # try 가 함수 몸통 자리(클래스 몸통 · 모듈 아님)에 놓였나
         stack: list[tuple[ast.AST, bool]] = [(n, start_local) for n in node.body]
         while stack:
             n, local = stack.pop()
-            if isinstance(n, ast.Try) and _covers_base(n, self.base_names) and not _reraises(n):
+            if isinstance(n, _TRY_NODES) and _covers_base(n, self.base_names) and not _reraises(n):
                 stack.extend((x, local) for x in [*n.handlers, *n.orelse, *n.finalbody])  # 몸통의 창구 예외는 안쪽 try 에서 끝난다
                 continue
             if id(n) in approved:  # 받은 글 검증 부르기 · 그 받는 쪽 — 인자와 받는 쪽 안만 더 본다
@@ -2593,6 +2612,8 @@ class _WindowTry:
         """이 마디에서 «알려진 바깥» 밖의 코드가 돌 수 있나 — 이름은 읽을 때만(대입 · 지움 대상 이름은 코드를 부르지 않는다)."""
         if isinstance(n, ast.Name):
             return isinstance(n.ctx, ast.Load) and n.id in self.inside
+        if isinstance(n, (ast.Import, ast.ImportFrom)):  # 들이면 그 모듈 맨 위 코드가 돈다 — 창구 · 짝 ACL 모듈(이름 분류와 같은 잣대)
+            return _imports_window(n)
         if isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name) and n.target.id in self.inside:
             return True  # `x += …` 는 대상 이름을 읽는다
         if isinstance(n, ast.Attribute):  # 메서드 · property · 담아 둔 창구(콜백) — 매개변수 · 지역 · 받은 값의 칸은 자료로 본다

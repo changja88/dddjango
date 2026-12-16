@@ -339,9 +339,12 @@
       "mismatch": [
         "dddjango/.claude-plugin/plugin.json",
         "dddjango/scripts/anchor_diff.py",
+        "dddjango/scripts/check-broker-contract.py",
         "dddjango/scripts/check-composition-root.py",
+        "dddjango/scripts/check-context-isolation.py",
         "dddjango/scripts/check-layer-skeleton.py",
         "dddjango/scripts/check-port-adapter-pairing.py",
+        "dddjango/scripts/check-test-config.py",
         "dddjango/scripts/check-transaction-boundary.py",
         "dddjango/scripts/pregate_symbol_kinds.json",
         "dddjango/scripts/registry_gate.py"
@@ -650,7 +653,7 @@
         "workspace/eval/fixtures/bounce_counter/expected.json": "2de2acde68dd4a255db02dc5316e1263bbb5fbb93b39b86e3b458007626189b9",
         "workspace/tools/collect_violations.py": "b1376af5cab3714a89f4a0b464e8d7c7d3b78ad42b1bfbd1dc74cfce0eff93de",
         "workspace/tools/construct_drift_report.py": "89eea8a362aefcfe865f1c0f48a273f7190e68960d88d99a27a28f4a7960da47",
-        "workspace/tools/field_report_checker_smoke.py": "9fae92055f7a223f7811dfed91f40c3821359938e80dc0ed87cc76c10c003744",
+        "workspace/tools/field_report_checker_smoke.py": "6d5c3eda6a0c7404e3f5db958ebabcc4e32296d03d75d99ad437df5a0ca3cc25",
         "workspace/tools/findings_count_matrix.py": "481366b9dcb5667c12482e27c575b04267ac3a779c4b6cbb93b4563770a9a9f0",
         "workspace/tools/firing_probe.py": "09994ac306dbb06dfce46429bdd8701cdd39bf6964f515e596dbae3dbd918003",
         "workspace/tools/manifest_seal.py": "8020dbf4e1fbcb82922a5454f157754aa57ac63af7d9753b542c3ba1227bd609",
@@ -687,7 +690,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "a35e6078b9bc630093e319075c80cf77dc082e27996dc167465b757efe05fa60",
+      "tree_sha256": "96857d6c423994aa92d450fa6cd43a5f2591b530296fac5ce6725016d5792865",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -711,7 +714,7 @@
     },
     "packs": {
       "files": {
-        "dddjango/scripts/pregate_symbol_kinds.json": "c0b19213a0ad789f404512afd5cd595b33906fdb3d5f15d9045aa38e6ec5dba4",
+        "dddjango/scripts/pregate_symbol_kinds.json": "bc3160e524acb5185fcd8a5a58d5d33b5a91dc25df26a3945f2b8d9d66f5d6ec",
         "dddjango/scripts/rulepack.json": "56a4c1e0b206ec203ed0617134dc751c325110b6b798d3b5e00e32d61149d19a",
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md": "103521f8cda1808f5d1edf6f74b5fc47644862b5d9708aca527d965ecf912954"
       },
@@ -721,7 +724,7 @@
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md"
       ],
       "n_files": 3,
-      "tree_sha256": "060839bd22d543e36090e3906412bdb4b184e69f476d8678a094f6408dea0aba",
+      "tree_sha256": "b25e3aeb37f59ffc85d9ffa85fd82bdd0f28a5016f99cc28339af5dbbd2c4a56",
       "why": "C암 규칙 팩과 B암 재료. 팩이 바뀌면 처치 자체가 바뀐다."
     },
     "pipeline": {
@@ -898,12 +901,12 @@
         "dddjango/scripts/business_vocab.py": "a77eca53774248c1d5dfe07bc04fbc6ad5c05d1ec3a474f0818543bcc3b6c242",
         "dddjango/scripts/check-api-error-controller-contract.py": "ddb8541c79e40a4a55fdd01e81a780a1562d104300cc72fa5c08229ca095d0ef",
         "dddjango/scripts/check-app-container.py": "16bf60febfdd410e02daccc3aa36d250bfea3de31c8dd2e930c5db27601633b1",
-        "dddjango/scripts/check-broker-contract.py": "900cad81f40409d38ca530df03dfc5517bcf2bd85dd01be51a010797be9b9043",
+        "dddjango/scripts/check-broker-contract.py": "82d70e9e41a185c71525c3794c6f6b7b65abdd37792032df5272d37fae6830f8",
         "dddjango/scripts/check-business-vocabulary.py": "82b426dfa06ca9250310b2b40c20e2ed21a482b4c6e942fecf675b30fd216c66",
         "dddjango/scripts/check-choices-literal-consumption.py": "53c247fb70df2c999e9345ce6ed61152c6bd6d7ce03de4a430e3c86a4c70f59d",
         "dddjango/scripts/check-common-container.py": "62806727094cd74a25b85adf42f45df7c89ef28886117b63c8f8827d25681735",
         "dddjango/scripts/check-composition-root.py": "9d7cfe2332bcbd8056d5a56a9f2ac750366569e5b1610dd42082e731b7175c66",
-        "dddjango/scripts/check-context-isolation.py": "f23c910e16703b08b3ffa1571c7f66f565bf6106eaec2ce6a40a7e235b0dbf99",
+        "dddjango/scripts/check-context-isolation.py": "55d862ec5cd734163ed5c58404ba23e27a9b00049f1de005c625a26a86c9b8bc",
         "dddjango/scripts/check-db-table.py": "23163a9162e50b679504a4087ff4b737522b66efe41dfd1b9f50e495b2c7b0cb",
         "dddjango/scripts/check-domain-model.py": "1d91a0508ea1834aa9a20b2e03e43ed59e49be607542f2336209d4b737d5b99e",
         "dddjango/scripts/check-error-centralization.py": "378c2368320a4931a8a6bb66387c92958c39c1494539525cbf8ece2ccfdb9d77",
@@ -915,11 +918,11 @@
         "dddjango/scripts/check-naming.py": "b4ccb27c38c9b5b73d854205abbb657e6d841f0da7be751e019e09160c90e0a7",
         "dddjango/scripts/check-ninja-boundary-middleware.py": "6e1e7055bc50ae90859974d0b339b49b788387c6d6dc075cf90b2f3dfb49fe0d",
         "dddjango/scripts/check-openapi-error-declaration.py": "86c08e7dd355a1584ec4361c20c8055d4f445e6f6ad50f0bc23a9edec0b00bc4",
-        "dddjango/scripts/check-port-adapter-pairing.py": "e04cfc6187db233d0814b65a933781008621be1b408af7ef991a1c376020645a",
+        "dddjango/scripts/check-port-adapter-pairing.py": "aef1982b3b580e05e82a3aa722c4ce51b4c2f53497589daa42c2757f8c8ef7be",
         "dddjango/scripts/check-public-surface-annotation.py": "52deb64334ab00e67cc19b691d00fb7a9efdc66669c5f374c821a41e9d5d17bf",
         "dddjango/scripts/check-response-schema-bypass.py": "8460a45d829b8516782fe98acbf80f4eaa8cf84abba89097034ea77aa67bbd17",
         "dddjango/scripts/check-synthetic-infra-exc.py": "6f50f3b6a770d596c8411ed45c0b456a9bfe5f46ab4def3014d9f7e2fb0c6713",
-        "dddjango/scripts/check-test-config.py": "47211dddaee7b388e906f838a42d4bed5c17986bc531f429f65d6d3fb8c91677",
+        "dddjango/scripts/check-test-config.py": "3a82c1406ac3a91b5462c15b3c4ce1f396487b1fab23c85096513e685e319663",
         "dddjango/scripts/check-transaction-boundary.py": "bc3a43dcc0fc44940935bb9a163baba89eebd09a9ee2d806d464046eb6e1f4d3",
         "dddjango/scripts/check-transient-overmapping.py": "52d2952074543bf2d84c006ab16f9fd5d863c872b2302fe87fd26ca7748e908b",
         "dddjango/scripts/check-usecase-dto-placement.py": "61c3af31eadfa355658e4faa7a4247974d46e92b778d081a763f3e39e4965d38",
@@ -956,7 +959,7 @@
         "workspace/tools/ab_score.py"
       ],
       "n_files": 43,
-      "tree_sha256": "524783500b1fab4fd663d21a4f2cf51a509ce99aa0aa6d2fd0cff38dbacef54b",
+      "tree_sha256": "ccbc6722824326115ce220b52890fd5fd15619585a8b043b374427f45528f306",
       "why": "판정 스칼라(결정적 검사기 위반 수)를 만드는 전부. 발주·암 산출물을 보기 전에 동결한다 — 산출물을 본 뒤 채점기를 만지면 판정 교락(L-M #4)."
     }
   },
@@ -1004,11 +1007,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
-    "source-claude": "9cd24af98f6e2c2385f936efc54e52132c55eeabb5c90027f030d16f4ba36c34",
-    "source-codex": "9cd24af98f6e2c2385f936efc54e52132c55eeabb5c90027f030d16f4ba36c34"
+    "source-claude": "4b2609b16f6a1d5522f7e8e01919ddf52f712ea579635a15bdd306d5b5916ec9",
+    "source-codex": "4b2609b16f6a1d5522f7e8e01919ddf52f712ea579635a15bdd306d5b5916ec9"
   },
-  "sealed_commit": "2098c1abc4581eb259ea82f64ec69d4ba6bc7f6b",
-  "self_sha256": "60dc54311e7fab77069d4336be353a09a855387b6a8b0421718ba21b8eb0de5f",
+  "sealed_commit": "a678ba87dbdcf1b1431e6e7d9337cf7638cf0af9",
+  "self_sha256": "fd1205090a2aa9dc4cd3a17d83c7b1a4e6efc7fed0b1d9ac68c364ef39055cab",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
