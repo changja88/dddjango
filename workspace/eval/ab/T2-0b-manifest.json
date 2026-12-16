@@ -741,7 +741,7 @@
         "dddjango/scripts/pytest_probe/dddjango_collect_probe.py": "b95dd1a5581b1dc3320a8d9f0f1ac29c1cee28a68c02244abe3705cdee51833b",
         "dddjango/scripts/refactor_audit.py": "90224160612d5e716931554db0d4a5ee8d1b7ccd04476f2d5c8f5daf72cdd1ec",
         "dddjango/scripts/regen_core.py": "eaf002957dc5e2346e9cb15f249c393a83f2b8feae74d00ba207e17594b5f9a0",
-        "dddjango/scripts/registry_gate.py": "7dd94bf239bbd164831e8454bb3557a3b5e2fe7c2480182a4768d4c5f3b7e70a",
+        "dddjango/scripts/registry_gate.py": "1a7c61ede8a37f51ff32b44e8f0e944789c8f4badef0ca5a9745756fbbd99781",
         "dddjango/scripts/rulepack.py": "f2144bc50f99cda8bc259a6250b642f605ffa7d1d5c1f8ebb57564cabce4abd3"
       },
       "globs": [
@@ -758,7 +758,7 @@
         "codex-dddjango/skills/dddjango/SKILL.md"
       ],
       "n_files": 11,
-      "tree_sha256": "dff240cfc3601dc0425dd1d069b2d8da695e62969c86f7fc97d3185368ab4a5e",
+      "tree_sha256": "ffdea616477da3ca0f3ef494e695e3b8dec097ac47fdea90aae0e31bb6653a0d",
       "why": "3암이 공유하는 실행 경로. 암 사이 차이는 스위치 둘뿐이어야 하고, 그 «둘뿐»을 성립시키는 것이 이 파일들의 동일성이다."
     },
     "plugin_payload": {
@@ -1010,11 +1010,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
-    "source-claude": "808020b9cae5a95627894f4c5027ac63ef7d54620abba1a1946646a9216ce920",
-    "source-codex": "808020b9cae5a95627894f4c5027ac63ef7d54620abba1a1946646a9216ce920"
+    "source-claude": "70d940c04b77f2d7172c26543b536d61e7773f7d0d4894bb52d076c19162e070",
+    "source-codex": "70d940c04b77f2d7172c26543b536d61e7773f7d0d4894bb52d076c19162e070"
   },
-  "sealed_commit": "b3bf95dc4129e9d9b55e9809df5d3bf5ed9f3e24",
-  "self_sha256": "89d37a06647ed16dfe57e82b4fec9776f867d41cd332790eb1c17936c4da2af4",
+  "sealed_commit": "d4cc5dabf3fd7baf794f0a04677f491bda7ca46c",
+  "self_sha256": "d19a58f856a3b7bec7f8f1f34e2ab4234e7ac2918749ce1574cefc8c8ec998c4",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

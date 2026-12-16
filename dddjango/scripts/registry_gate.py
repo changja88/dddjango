@@ -44,7 +44,9 @@ legacy 위반이 상존해 「루트 registry 전체 green」이 문자 그대�
   검사기의 새 위반을 이 실행이 보지 못한다. 잔존 절에 «측정 실패» 로 줄째 찍고(지금 사본 stderr 의 마지막 줄을 원인으로 ·
   반송 뒤 나갈 길과 함께) 판정 줄 머리를 `측정 실패(green 아님)` · 꼬리에 `측정 실패 잔존 k건` 을 단다(exit 무변). 두 쪽
   모두 그 검사기의 위반 레코드가 대상-0 가드(센티널 «대상0»)뿐인 exit 2 는 crash 가 아니라 판정이라 뺀다(ⓓ 후보 레코드는
-  보지 않는다 · 가드 앞에서 모은 위반 레코드가 함께 있으면 측정 실패다).
+  보지 않는다 · 가드 앞에서 모은 위반 레코드가 함께 있으면 측정 실패다). 두 쪽 다 이 인터프리터로 못 읽는 파일의 잔존
+  `[#parse-fail]` 줄도 이 실행이 그 파일 내용을 바꿨으면(앵커 사본과 byte 다름 · 모르면 바꿨다고 본다) 같은 측정 실패다 — 그
+  파일에 더한 위반을 어느 검사기도 보지 못한다(나갈 길은 crash 와 달리 그 파일을 이 인터프리터로 읽히게 하는 것).
 - **ⓓ 앵커 차분 채널**(2026-09-04 현장 보고 3 ⓔ2): `[ⓓ#N]` 후보 라인도 같은 정규화로 앵커 L′·현재 N′ 를 갈라
   «ⓓ 신규(N′∖L′)» 절(+검사기별 legacy 계수)에 인쇄하고 sidecar 에 `candidate_lines`·`candidate_records` 로
   싣는다 — exit 불산입 · `records`(위반)와 분리 · ⓓ 가 하나도 없는 저장소는 출력·sidecar byte 무변.
@@ -319,6 +321,12 @@ def _parse_fail_findings(target: Path) -> "set[str]":
             out.add(f"(pre-scan) :: [#parse-fail] {p.relative_to(target)}: 이 인터프리터"
                     f"({sys.version_info[0]}.{sys.version_info[1]})로 파싱 불가 — 검사기가 침묵 스킵하는 파일")
     return out
+
+
+def _parse_fail_path(line: str) -> "str | None":
+    """`(pre-scan) :: [#parse-fail] <경로>: …` 줄의 경로 — 그 꼴이 아니면 None."""
+    match: "re.Match[str] | None" = re.fullmatch(r"\(pre-scan\) :: \[#parse-fail\] (.+?): (.*)", line)
+    return match.group(1) if match is not None else None
 
 
 def _strip_snapshot(text: str, prefixes: "tuple[str, ...]") -> str:
@@ -608,17 +616,22 @@ def _harmonize_contract(l_set: "set[str]", n_set: "set[str]",
 
 
 def _unmeasured_residual(residual: "list[str]", exits_l: "dict[str, int]", exits_n: "dict[str, int]",
-                         l_records: "list[dict]", n_records: "list[dict]") -> "list[str]":
+                         l_records: "list[dict]", n_records: "list[dict]",
+                         changed_parse_fail: "frozenset[str] | set[str]" = frozenset()) -> "list[str]":
     """잔존 합성 줄 가운데 측정 실패 — 앵커 · 지금 두 쪽이 같은 exit 로 못 잰 검사기(그 검사기의 새 위반을 이 실행이 못 본다).
 
     두 쪽 exit 2 이고 그 검사기의 위반 레코드가 두 쪽 모두 대상-0 가드(센티널 «대상0»)뿐이면 crash 가 아니라 판정이라 뺀다 —
-    ⓓ 후보 레코드는 보지 않고, 가드 앞에서 모은 위반 레코드가 함께 있으면(줄로 찍지 않은 위반) 측정 실패로 둔다."""
+    ⓓ 후보 레코드는 보지 않고, 가드 앞에서 모은 위반 레코드가 함께 있으면(줄로 찍지 않은 위반) 측정 실패로 둔다.
+    잔존 `[#parse-fail]` 줄은 이 실행이 그 파일을 바꾼 것(`changed_parse_fail` — 사본이 있을 때 재 둔다)만 측정 실패다."""
     def guard_only(records: "list[dict]", script: str) -> bool:
         mine: "list[dict]" = [rec for rec in records
                               if rec.get("checker") == script and rec.get("severity") == "violation"]
         return bool(mine) and all(rec.get("sentinel") == "대상0" for rec in mine)
     out: "list[str]" = []
     for line in residual:
+        if line in changed_parse_fail:
+            out.append(line)
+            continue
         if _SYNTHETIC_MARK not in line:
             continue
         script: str = line.split(" :: ", 1)[0]
@@ -642,17 +655,26 @@ def _crash_cause(stderr: str, target: Path) -> str:
 
 
 def _print_unmeasured(unmeasured: "list[str]", causes: "dict[str, str]") -> None:
-    """잔존 절 끝의 측정 실패 줄 — 합성 줄 글자 그대로(R-0373 이 인용하는 글자) · 원인 · 반송 뒤 나갈 길."""
-    if not unmeasured:
-        return
-    print(f"  잔존으로 읽지 않는 측정 실패 {len(unmeasured)}건(앵커 · 지금이 같은 exit 로 못 잰 검사기 — 이 실행은 그 검사기의 "
-          "새 위반을 보지 못한다 · 레인이 고칠 것이 아니다 — G2 에서는 G2 를 내지 않고 `STOP_FOR_USER_APPROVAL`(플러그인 결함 — "
-          "근거: 이 줄 · 원인 줄 · 그 검사기 직접 실행 exit)로 올린다):")
-    for line in unmeasured:
-        print(f"    {line}")
-        cause: str = causes.get(line.split(" :: ", 1)[0], "")
-        if cause:
-            print(f"      ↳ 원인(지금 사본): {cause}")
+    """잔존 절 끝의 측정 실패 줄 — 합성 줄 글자 그대로(R-0373 이 인용하는 글자) · 원인 · 반송 뒤 나갈 길. 두 쪽 다 못 읽는
+    파일을 이 실행이 바꾼 `[#parse-fail]` 줄은 나갈 길이 달라 따로 묶는다."""
+    crashed: "list[str]" = [line for line in unmeasured if _parse_fail_path(line) is None]
+    unreadable: "list[str]" = [line for line in unmeasured if _parse_fail_path(line) is not None]
+    if crashed:
+        print(f"  잔존으로 읽지 않는 측정 실패 {len(crashed)}건(앵커 · 지금이 같은 exit 로 못 잰 검사기 — 이 실행은 그 검사기의 "
+              "새 위반을 보지 못한다 · 레인이 고칠 것이 아니다 — G2 에서는 G2 를 내지 않고 `STOP_FOR_USER_APPROVAL`(플러그인 결함 — "
+              "근거: 이 줄 · 원인 줄 · 그 검사기 직접 실행 exit)로 올린다):")
+        for line in crashed:
+            print(f"    {line}")
+            cause: str = causes.get(line.split(" :: ", 1)[0], "")
+            if cause:
+                print(f"      ↳ 원인(지금 사본): {cause}")
+    if unreadable:
+        print(f"  잔존으로 읽지 않는 측정 실패 {len(unreadable)}건(앵커 · 지금 두 쪽 다 이 인터프리터로 못 읽는데 이 실행이 내용을 "
+              "바꾼 파일 — 이 실행이 그 파일에 더한 위반은 어느 검사기도 보지 못한다 · 그 파일이 이 인터프리터로 읽히게 한 뒤(구문 "
+              "오류는 고친다 · 대상이 더 새 파이썬 문법이면 대상 저장소의 인터프리터로 게이트를 다시 돈다) 다시 잰다 — 그렇게 못 하면 "
+              "G2 에서는 G2 를 내지 않고 `STOP_FOR_USER_APPROVAL`(근거: 이 줄)로 올린다):")
+        for line in unreadable:
+            print(f"    {line}")
 
 
 def _verdict_line(attributed: int, tail: str, unmeasured: int) -> str:
@@ -1749,6 +1771,10 @@ def main(argv: "list[str]") -> int:
         attributed = [line for line in attributed if line not in contract_pairs]
         resolved = [line for line in resolved if line not in set(contract_pairs.values())]
         residual = sorted(set(residual) | set(contract_pairs))
+        # 두 쪽 다 못 읽는 파일을 이 실행이 바꿨으면 그 파일의 새 위반을 아무도 못 본다 — 잔존이지만 측정 실패다(사본이 있을 때 잰다).
+        changed_parse_fail: "set[str]" = {line for line in residual if pair_root is not None
+                                          and _parse_fail_path(line) is not None
+                                          and not _same_file(pair_root, cur, _parse_fail_path(line))}
         cand_new: "list[str]" = sorted((n_cands - l_cands) - set(cand_shrunk))      # ⓓ 신규(N′∖L′) — 감수자 입력
         cand_legacy: int = len(n_cands & l_cands) + len(cand_shrunk)               # ⓓ legacy — 보고만
         cand_resolved: int = len(l_cands - n_cands) - len(cand_shrunk)
@@ -1812,9 +1838,7 @@ def main(argv: "list[str]") -> int:
                 checker: str = line.split(" :: ", 1)[0]
                 path: "str | None" = paths[line]
                 if checker == "(pre-scan)":
-                    match: "re.Match[str] | None" = re.fullmatch(
-                        r"\(pre-scan\) :: \[#parse-fail\] (.+?): (.*)", line)
-                    path = match.group(1) if match is not None else None
+                    path = _parse_fail_path(line)
                 normal: bool = (checker not in invalid and not (
                     provenance is not None and anchor_diff.unmeasured(provenance.retained.get(line, ""))))
                 (sister if normal and anchor_diff.sister_path(path) else rest).append(line)
@@ -1859,7 +1883,8 @@ def main(argv: "list[str]") -> int:
     print(f"\n== legacy 잔존(L∩N) {len(residual)}건 · 해소(L∖N) {len(resolved)}건 ==")
     for script in sorted(by_checker):
         print(f"  {script}: {by_checker[script]}")
-    unmeasured_residual: "list[str]" = _unmeasured_residual(residual, exits_l, exits_n, l_records, n_records)
+    unmeasured_residual: "list[str]" = _unmeasured_residual(residual, exits_l, exits_n, l_records, n_records,
+                                                            changed_parse_fail)
     _print_unmeasured(unmeasured_residual, causes_n)
     if shrunk:
         print(f"  목록만 줄어 잔존으로 센 줄 {len(shrunk)}건(진단 글의 낱말 목록이 앵커 줄의 부분집합 — 늘린 위반이 아니다):")

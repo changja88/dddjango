@@ -1827,6 +1827,74 @@ class UnmeasuredResidualRegression(unittest.TestCase):
         self.assertEqual(f([two], exits, exits, [], []), [two])
 
 
+_BROKEN_REL: str = "application/orders/domain_layer/order/legacy_broken.py"
+_BROKEN_SRC: str = "_A: int = 1\n\ndef broken(:\n    pass\n"
+_PARSE_FAIL_UNMEASURED: str = "건(앵커 · 지금 두 쪽 다 이 인터프리터로 못 읽는데 이 실행이 내용을 바꾼 파일 — "
+
+
+class ParseFailResidualRegression(unittest.TestCase):
+    """현장 보고 밖 ③-4(C10 남은 틈) — 앵커 · 지금 두 쪽 다 이 인터프리터로 못 읽는 파일의 `[#parse-fail]` 잔존은, 이 실행이 그 파일
+    내용을 바꿨으면(앵커 사본과 byte 다름) legacy 가 아니라 측정 실패다 — 그 파일에 더한 위반을 어느 검사기도 보지 못한다. 잔존 절에
+    crash 와 따로 묶은 «측정 실패» 줄(나갈 길 = 그 파일을 이 인터프리터로 읽히게) · 판정 줄 머리 `측정 실패(green 아님)` · exit
+    무변(B12 와 같은 길). 안 바꾼 깨진 파일은 legacy 그대로 · 새로 깨진 파일은 귀속 그대로다."""
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-parse-fail-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+
+    def broken_anchor(self, name: str) -> "tuple[Path, str]":
+        repo, _base = _make_repo(self.td, name)
+        _write(repo, _BROKEN_REL, _BROKEN_SRC)
+        return repo, _commit_all(repo, "anchor with a file this interpreter cannot read")
+
+    def test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure(self) -> None:
+        repo, anchor = self.broken_anchor("changed")
+        _write(repo, _BROKEN_REL, _BROKEN_SRC + "\n_B: int = 2\n")
+        code, out = _gate(repo, anchor)
+        self.assertEqual(code, 0, out)  # exit 무변 — 귀속만 센다
+        residual: str = _section(out, "legacy 잔존")
+        self.assertIn(_UNMEASURED_HEAD + "1" + _PARSE_FAIL_UNMEASURED, residual, out)
+        self.assertIn("그 파일이 이 인터프리터로 읽히게 한 뒤(구문 오류는 고친다 · 대상이 더 새 파이썬 문법이면 대상 저장소의 "
+                      "인터프리터로 게이트를 다시 돈다) 다시 잰다", residual)
+        self.assertIn(f"    (pre-scan) :: [#parse-fail] {_BROKEN_REL}: 이 인터프리터(", residual)
+        self.assertNotIn("레인이 고칠 것이 아니다", residual)  # crash 의 처방(플러그인 결함)을 붙이지 않는다
+        self.assertIn("\n판정: 귀속 0건 → 측정 실패(green 아님)(측정 실패 잔존 1건 — 잔존 절)", out)
+        self.assertNotIn("green(신규 위반 없음)", out)
+
+    def test_b_untouched_unreadable_file_stays_legacy_and_new_one_is_attributed(self) -> None:
+        repo, anchor = self.broken_anchor("untouched")
+        _write(repo, "lane_note.md", "lane\n")
+        code, out = _gate(repo, anchor)
+        self.assertEqual(code, 0, out)
+        self.assertIn("  (pre-scan): 1\n", _section(out, "legacy 잔존"), out)
+        self.assertNotIn(_UNMEASURED_HEAD, out)
+        self.assertIn("\n판정: 귀속 0건 → green(신규 위반 없음)", out)
+        fresh, fresh_anchor = _make_repo(self.td, "fresh")
+        _write(fresh, _BROKEN_REL, _BROKEN_SRC)
+        code, out = _gate(fresh, fresh_anchor)
+        self.assertEqual(code, 2, out)
+        self.assertIn(f"(pre-scan) :: [#parse-fail] {_BROKEN_REL}: ", _section(out, "귀속(N∖L)"))
+        self.assertNotIn(_UNMEASURED_HEAD, out)
+
+    def test_c_rule_and_grouping(self) -> None:
+        """바뀐 `[#parse-fail]` 잔존만 측정 실패 · 합성 줄 규칙은 그대로 · 잔존 절은 crash 와 parse-fail 을 따로 묶어 센다."""
+        gate: ModuleType = _gate_module()
+        crash: str = "d.py :: [진단 미파싱 · exit 1] fail-closed 귀속"
+        changed: str = f"(pre-scan) :: [#parse-fail] {_BROKEN_REL}: 이 인터프리터(3.15)로 파싱 불가 — 검사기가 침묵 스킵하는 파일"
+        kept: str = changed.replace("legacy_broken", "kept_broken")
+        exits: "dict[str, int]" = {"d.py": 1}
+        self.assertEqual(gate._unmeasured_residual([changed, crash, kept], exits, exits, [], [], {changed}), [changed, crash])
+        self.assertEqual(gate._unmeasured_residual([changed, kept], exits, exits, [], []), [])
+        printed: io.StringIO = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            gate._print_unmeasured([changed, crash], {"d.py": "RuntimeError: x"})
+        text: str = printed.getvalue()
+        self.assertIn(_UNMEASURED_HEAD + "1건(앵커 · 지금이 같은 exit 로 못 잰 검사기 — ", text)
+        self.assertIn(_UNMEASURED_HEAD + "1" + _PARSE_FAIL_UNMEASURED, text)
+        self.assertLess(text.index(crash), text.index(_PARSE_FAIL_UNMEASURED), text)
+        self.assertGreater(text.index(changed), text.index(_PARSE_FAIL_UNMEASURED), text)
+
 class ListShrinkRegression(unittest.TestCase):
     """F4-99(2.23.1) — 줄 번호 없는 줄의 문자열 목록 칸만 줄었고 그 파일이 앵커와 바이트까지 같으면 잔존이다."""
 
@@ -4032,6 +4100,7 @@ _BC_GATE: str = "BcFolderGateRegression."
 _ISOLATED: str = "IsolatedToolRegression."
 _DANGLING: str = "DanglingLinkSnapshotRegression."
 _UNMEASURED: str = "UnmeasuredResidualRegression."
+_PARSE_FAIL: str = "ParseFailResidualRegression."
 _INFLOW_SCOPE: str = "ApprovedInflowPartitionRegression."
 _SELF_PATH_LINES: str = ("if str(Path(__file__).resolve().parent) not in sys.path:\n"
                          "    sys.path.insert(0, str(Path(__file__).resolve().parent))\n")
@@ -4402,6 +4471,25 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "registry_gate_smoke.py", ("LeftoverHintGateRegression.test_folder_state_changes_do_not_flip_legacy_lines",)),
     ("S5 BC 뿌리 목록 --full-tree 걷음", "anchor_diff.py", (('"ls-tree", "--full-tree", "-d", "--name-only"', '"ls-tree", "-d", "--name-only"'),),
      "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
+    # 현장 보고 밖 ③-4(C10 남은 틈) — 두 쪽 다 못 읽는 파일을 이 실행이 바꾼 `[#parse-fail]` 잔존 = 측정 실패.
+    ("③-4 바뀐 parse-fail 잔존 안 셈", "registry_gate.py", (
+        ("        if line in changed_parse_fail:\n            out.append(line)\n            continue\n", ""),),
+     "registry_gate_smoke.py", (_PARSE_FAIL + "test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure",
+                                _PARSE_FAIL + "test_c_rule_and_grouping")),
+    ("③-4 바뀜 대조 걷음(깨진 잔존이면 늘 측정 실패)", "registry_gate.py", (
+        ("                                          and not _same_file(pair_root, cur, _parse_fail_path(line))}",
+         "}"),),
+     "registry_gate_smoke.py", (_PARSE_FAIL + "test_b_untouched_unreadable_file_stays_legacy_and_new_one_is_attributed",)),
+    ("③-4 바뀐 parse-fail 잔존을 측정 실패 셈에 안 넘김", "registry_gate.py", (
+        ("    unmeasured_residual: \"list[str]\" = _unmeasured_residual(residual, exits_l, exits_n, l_records, n_records,\n"
+         "                                                            changed_parse_fail)\n",
+         "    unmeasured_residual: \"list[str]\" = _unmeasured_residual(residual, exits_l, exits_n, l_records, n_records)\n"),),
+     "registry_gate_smoke.py", (_PARSE_FAIL + "test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure",)),
+    ("③-4 parse-fail 줄을 crash 머리(플러그인 결함 처방)로 묶음", "registry_gate.py", (
+        ('    crashed: "list[str]" = [line for line in unmeasured if _parse_fail_path(line) is None]\n',
+         '    crashed: "list[str]" = list(unmeasured)\n'),),
+     "registry_gate_smoke.py", (_PARSE_FAIL + "test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure",
+                                _PARSE_FAIL + "test_c_rule_and_grouping")),
 )
 
 
