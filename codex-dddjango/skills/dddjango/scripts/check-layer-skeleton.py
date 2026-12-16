@@ -128,7 +128,7 @@ def _leftover_notes(target: Path, bcs: "list[Path]", findings: Findings) -> "lis
     """실파일 없는 폴더마다 안내 한 줄 — BC 뿌리 전체(그 BC 의 #488 줄) · `__init__.py` 없는 #655 묶음 폴더 · #490 폴더.
 
     `[#N]` 줄 밖에 낸다 — 줄 글은 게이트 차분의 열쇠라, 폴더 상태에 매인 글을 넣으면 위반은 그대로인데 앵커 · 지금 사이에
-    legacy 줄이 귀속으로 뒤집힌다. 실파일 있는 BC 안의 빈 고정 칸은 «비어도 만든다» 가 맞아 안내하지 않는다."""
+    앵커에도 있던 줄이 귀속으로 뒤집힌다. 실파일 있는 BC 안의 빈 고정 칸은 «비어도 만든다» 가 맞아 안내하지 않는다."""
     folders: "list[Path]" = [bc for bc in bcs if _no_real_files(bc)]
     for entry in findings.entries:
         where: Path = Path(entry.where)

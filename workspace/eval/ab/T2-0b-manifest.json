@@ -711,7 +711,7 @@
     },
     "packs": {
       "files": {
-        "dddjango/scripts/pregate_symbol_kinds.json": "0f37c2038b411389bab35eb3796e73e8538f510b00f56defce797f7f46fe38b9",
+        "dddjango/scripts/pregate_symbol_kinds.json": "c0b19213a0ad789f404512afd5cd595b33906fdb3d5f15d9045aa38e6ec5dba4",
         "dddjango/scripts/rulepack.json": "56a4c1e0b206ec203ed0617134dc751c325110b6b798d3b5e00e32d61149d19a",
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md": "103521f8cda1808f5d1edf6f74b5fc47644862b5d9708aca527d965ecf912954"
       },
@@ -721,7 +721,7 @@
         "workspace/eval/ab/T0-rule-owner-map-snapshot.md"
       ],
       "n_files": 3,
-      "tree_sha256": "14258b2c9fd14ff4364286905781c64b773af67fea75a790b0fb8cb184f3ff7f",
+      "tree_sha256": "060839bd22d543e36090e3906412bdb4b184e69f476d8678a094f6408dea0aba",
       "why": "C암 규칙 팩과 B암 재료. 팩이 바뀌면 처치 자체가 바뀐다."
     },
     "pipeline": {
@@ -909,7 +909,7 @@
         "dddjango/scripts/check-error-centralization.py": "378c2368320a4931a8a6bb66387c92958c39c1494539525cbf8ece2ccfdb9d77",
         "dddjango/scripts/check-event-publish.py": "12ed62bd891cb67c3e5435da2c88b63fef8e636477becb9cfd954be67ba4836c",
         "dddjango/scripts/check-idempotency-scope-creep.py": "e525488df33dab5c693e7a7804af940a10c9d61104cad488bda2cd3bd145d6f0",
-        "dddjango/scripts/check-layer-skeleton.py": "c4273395143c370ad1a7c8609c6c632eb597822a9e26aabb69df448247689082",
+        "dddjango/scripts/check-layer-skeleton.py": "e86b22211267d8609161bf6e1a1c4d135a06014a9f08143dd4bd2aea59fb2c16",
         "dddjango/scripts/check-mechanism-ownership.py": "73c8698391b8cc8dec6206251161da9c783ead57bc3483b0d3689506a09ef3a7",
         "dddjango/scripts/check-missable-entrance.py": "23f9ee45d70e5ffe1cbcb27b0e4ad6a3e6b4d2415cfe0056900fdc876e0434db",
         "dddjango/scripts/check-naming.py": "b4ccb27c38c9b5b73d854205abbb657e6d841f0da7be751e019e09160c90e0a7",
@@ -956,7 +956,7 @@
         "workspace/tools/ab_score.py"
       ],
       "n_files": 43,
-      "tree_sha256": "370be547c2e8636d5ccaa6c9d6b7fdd45a86796bbf7deb529141f072194300c0",
+      "tree_sha256": "524783500b1fab4fd663d21a4f2cf51a509ce99aa0aa6d2fd0cff38dbacef54b",
       "why": "판정 스칼라(결정적 검사기 위반 수)를 만드는 전부. 발주·암 산출물을 보기 전에 동결한다 — 산출물을 본 뒤 채점기를 만지면 판정 교락(L-M #4)."
     }
   },
@@ -1004,11 +1004,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
-    "source-claude": "ebb351b604bd27429adbaf15d04cea8583d67b4f5606c10fc05a05e534b0c50b",
-    "source-codex": "ebb351b604bd27429adbaf15d04cea8583d67b4f5606c10fc05a05e534b0c50b"
+    "source-claude": "9cd24af98f6e2c2385f936efc54e52132c55eeabb5c90027f030d16f4ba36c34",
+    "source-codex": "9cd24af98f6e2c2385f936efc54e52132c55eeabb5c90027f030d16f4ba36c34"
   },
-  "sealed_commit": "f25ab446f1558d60ac94447843dc12f21f22a25d",
-  "self_sha256": "88e54412b9e427ff9fc7ac0a0b6b13fd586cc50691dd0621d21f87696dba04a1",
+  "sealed_commit": "2098c1abc4581eb259ea82f64ec69d4ba6bc7f6b",
+  "self_sha256": "60dc54311e7fab77069d4336be353a09a855387b6a8b0421718ba21b8eb0de5f",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
