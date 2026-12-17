@@ -1536,6 +1536,7 @@ APPROVED_AUDIT: str = "승인 변경 감사"
 RED: str = "red"
 MEANING_SAME: str = "기대 의미 그대로"
 APPROVED_SAME: str = "승인 후와 같음"
+WITHDRAW_KEY: str = "철회 "                    # 철회 창이 집행 창 기준 원문으로 되돌린 단위의 감사 키 앞머리(`철회 <단위>`)
 AUDIT_VERDICTS: "tuple[str, ...]" = (MEANING_SAME, APPROVED_SAME, "다름")
 MIGRATION_OPS: "frozenset[str]" = frozenset({
     "CreateModel", "DeleteModel", "RenameModel", "AlterModelTable", "AlterModelOptions", "AlterModelManagers",
@@ -5056,6 +5057,7 @@ class _CloseWindow(NamedTuple):
     group_listed: "frozenset[str]" = frozenset()  # 갈래 `묶음 import 치환` 줄로만 받은 대상 BC 밖 경로(0C — 내용 대조)
     framework_listed: "frozenset[str]" = frozenset()  # 갈래 `framework 새 모듈` 줄로만 받은 경로(0C — 앵커 판에 있으면 red)
     moved: "tuple[dict, ...]" = ()            # 이 창이 받은 옮김(창 기준 케이스 `옛 경로::단위…` 를 새 경로로 읽는다)
+    withdrawn_units: "frozenset[tuple[str, str]]" = frozenset()   # 이 철회 창이 원문으로 되돌린 (경로, 단위) — 케이스 증감 red 밖
 
 
 def _renamed_cases(path: str, names: "list[str]", renamed: "tuple[dict, ...]") -> "list[str]":
@@ -5183,6 +5185,10 @@ def _side_rules(w: _CloseWindow) -> "tuple[list[str], list[str], list[str], list
                                    for p, v in cases_then.items() for x in v)
     after_c = collections.Counter(f"{p}::{x}" for p, v in cases_now.items() for x in v)
     gone, came = before_c - after_c, after_c - before_c
+    if w.withdrawn_units:                                 # 철회가 되돌린 단위의 케이스 증감(뺀 add · remove V)은 그 창 몫
+        reverted = lambda k: any(_key_in_unit(k, p, u) for p, u in w.withdrawn_units)  # noqa: E731
+        gone = collections.Counter({k: c for k, c in gone.items() if not reverted(k)})
+        came = collections.Counter({k: c for k, c in came.items() if not reverted(k)})
     removed_ok: "list[str]" = []
     outside: "list[str]" = []
     reds += _moved_rename_reds(w, {x for v in cases_now.values() for x in v})
@@ -5365,12 +5371,276 @@ def _request_head(opened: dict, snap: dict) -> "list[str]":
             "까닭 창이면 까닭 밖)"]
 
 
+def _withdrawn_index(windows: "list[tuple[int, dict, list[dict]]]") -> "dict[int, dict]":
+    """철회 창(마지막 close 가 닫힘)이 걷은 앞 창 집행 원소 — 창 번호 → 옛 원문 · 기대 추가 · 케이스 증감. 집행을 세는 자리
+    (verify · 창 단위 미검출 · 앞 창 누계 · refactor_audit 닫힌 창 결속)가 `_live_last` 로 뺀다. 칸 꼴이 틀리면 실행 불능."""
+    out: "dict[int, dict]" = {}
+    for n, o, c in windows:
+        if o.get("reason") != "철회" or not c or c[-1].get("verdict") not in ("green", "audit"):
+            continue
+        try:
+            for e in c[-1].get("withdrawn", []):
+                slot: dict = out.setdefault(int(e["window"]), {"old": {}, "add": collections.Counter(),
+                                                               "cases_added": collections.Counter(),
+                                                               "cases_removed": collections.Counter()})
+                for case, texts in e.get("old", {}).items():
+                    slot["old"].setdefault(case, set()).update(texts)
+                slot["add"].update({k: int(v) for k, v in e.get("add", {}).items()})
+                slot["cases_added"].update(e.get("cases_added", []))
+                slot["cases_removed"].update(e.get("cases_removed", []))
+        except (KeyError, ValueError, TypeError, AttributeError):
+            raise RunError(f"철회 창 w{n} close 기록의 `withdrawn` 칸 꼴이 틀리다 — 걷은 집행 원소를 셀 수 없다") from None
+    return out
+
+
+def _live_last(n: int, last: dict, index: "dict[int, dict]") -> dict:
+    """창 n 마지막 close 에서 뒤 철회가 걷은 원소를 뺀 사본(걷은 것이 없으면 그대로)."""
+    gone: "dict | None" = index.get(n)
+    if not gone:
+        return last
+    hits: "dict[str, dict]" = {}
+    for case, hit in last.get("approved_hits", {}).items():
+        old: "list[str]" = [t for t in hit.get("old", []) if t not in gone["old"].get(case, set())]
+        add: int = max(0, int(hit.get("add", 0)) - gone["add"].get(case, 0))
+        if old or add:
+            hits[case] = {**hit, "old": old, "add": add}
+    return dict(last, approved_hits=hits,
+                cases_added=list((collections.Counter(last.get("cases_added", [])) - gone["cases_added"]).elements()),
+                cases_removed=list((collections.Counter(last.get("cases_removed", [])) - gone["cases_removed"]).elements()))
+
+
+def _live_windows(windows: "list[tuple[int, dict, list[dict]]]") -> "list[tuple[int, dict, list[dict]]]":
+    """창 목록 — 마지막 close 를 뒤 철회가 걷은 원소를 뺀 사본으로(집행 셈용)."""
+    index: "dict[int, dict]" = _withdrawn_index(windows)
+    return [(n, o, [*c[:-1], _live_last(n, c[-1], index)] if c else c) for n, o, c in windows]
+
+
+def _basis_items(basis: str) -> "set[str]":
+    """V 근거 칸 → 항목 번호(`M<k>` · `B<k>` · `C<k>` · `C<a>~C<b>` 범위 펼침) — refactor_audit 재상정 반영 대조와 같은 읽기."""
+    items: "set[str]" = set(re.findall(r"\b[MBC]\d+\b", basis))
+    for lo, hi in re.findall(r"C(\d+)\s*~\s*C(\d+)", basis):
+        items |= {f"C{k}" for k in range(int(lo), int(hi) + 1)}
+    return items
+
+
+def _bound_v(folder: Path, label: str, opened: dict) -> "dict[str, dict]":
+    """그 창이 결속한 확정 후보의 V — id → V(근거 칸 · 시험 줄). 결속 확정 · 후보를 못 읽으면 실행 불능(쓰려던 증거)."""
+    ra = _audit_module()
+    for conf in reversed(list(_external("refactor_audit.g1_confirmations", ra.g1_confirmations, folder))):
+        if conf.digest != opened.get("g1_digest") or (opened.get("g1_sha") and conf.spec_sha
+                                                     and conf.spec_sha != opened["g1_sha"]):
+            continue
+        try:
+            cand: dict = _external("refactor_audit.load_candidate", ra.load_candidate, folder, conf.candidate)
+        except RunError as exc:
+            raise RunError(f"{label} 이 결속한 확정 후보를 읽지 못했다 — 뺀 항목 대조 실행 불능({exc})") from None
+        return {v["id"]: v for v in cand.get("V", [])}
+    raise RunError(f"{label} 이 결속한 G1 확정(`{opened.get('g1_digest')}`)이 확정 줄에 없다 — 뺀 항목 대조 실행 불능")
+
+
+class _RemovedHits(NamedTuple):
+    """창 하나의 집행 가운데 뺀 항목 V 몫 — mine = 케이스 → {old: 뺀 V 의 옛 원문, add: 뺀 V 의 기대 추가 몫} · kept = 남은 V 몫
+    집행도 있는 케이스 · why = 케이스 → 뺀 항목 · other = 케이스 → 지금 확정에 없지만 근거 항목이 살아 있는 V(«빠짐은 결속만 옮김»)."""
+    mine: "dict[str, dict]"
+    kept: "set[str]"
+    why: "dict[str, list[str]]"
+    other: "dict[str, list[str]]"
+
+
+def _removed_hits(folder: Path, label: str, opened: dict, last: dict, now_v: "set[str]", removed: "set[str]") -> _RemovedHits:
+    """집행 원소를 (케이스, 옛 원문) · 기대 추가 몫으로 가른다 — 뺀 항목 V = 그 창이 결속한 확정 후보의 V 가운데 지금 확정에
+    없고 근거 항목이 `ⓐ 재상정` · 보탬 `바꿈` 으로 빠진 것. 같은 케이스에 남은 V 몫이 함께 있어도 뺀 V 몫은 따로 센다."""
+    bound: "dict[str, dict]" = _bound_v(folder, label, opened)
+    gone: "dict[str, tuple[set[str], list[dict]]]" = {}
+    other: "dict[str, list[str]]" = {}
+    for vid, v in bound.items():
+        if vid in now_v:
+            continue
+        items: "set[str]" = _basis_items(str(v.get("basis", ""))) & removed
+        if items:
+            gone[vid] = (items, list(v.get("tests", [])))
+        else:
+            for t in v.get("tests", []):
+                other.setdefault(str(t.get("case")), []).append(f"{vid}(근거 {v.get('basis', '')})")
+    mine: "dict[str, dict]" = {}
+    kept: "set[str]" = set()
+    why: "dict[str, list[str]]" = {}
+    for case, hit in last.get("approved_hits", {}).items():
+        tests: "list[tuple[str, dict]]" = [(vid, t) for vid, (_i, ts) in gone.items() for t in ts if t.get("case") == case]
+        texts: "set[str]" = {x for _vid, t in tests for x in t.get("expect_old", [])}
+        old: "list[str]" = [x for x in hit.get("old", []) if x in texts]
+        add: int = min(int(hit.get("add", 0)), sum(int(t.get("expect_add", 0) or 0) for _vid, t in tests))
+        if old or add:
+            mine[case] = {"old": old, "add": add}
+            why[case] = sorted(set().union(*(gone[vid][0] for vid, _t in tests)))
+        if len(old) < len(hit.get("old", [])) or add < int(hit.get("add", 0)):
+            kept.add(case)
+    return _RemovedHits(mine, kept, why, other)
+
+
+def _window_reader(repo: Path, opened: dict) -> Reader:
+    """창 기준 판 읽기(open 기록의 head · 미커밋 원문)."""
+    dirty: "dict[str, dict]" = _record_dirty(repo, opened)
+
+    def read(p: str) -> "bytes | None":
+        if p in dirty:
+            b64 = dirty[p].get("b64")
+            return base64.b64decode(b64) if b64 is not None else None
+        return _git_bytes(repo, opened["head"], p)
+    return read
+
+
+class _Units(NamedTuple):
+    """시험 파일 단위 — 최상위 정의 원문 · 정의 밖 줄 · 클래스마다 (머리 = 메서드 뺀 원문, 메서드 원문)."""
+    defs: "dict[str, bytes]"
+    plain: "list[str]"
+    classes: "dict[str, tuple[bytes, dict[str, bytes]]]"
+
+
+def _split_units(data: "bytes | None") -> "_Units | None":
+    """철회 원문 대조 단위로 가른 시험 파일(없는 파일은 빈 단위 · 파싱 못 하면 None)."""
+    if data is None:
+        return _Units({}, [], {})
+    split, _why = audit_split(data)
+    text: "str | None" = _py_source(data)
+    tree = _parse(text)
+    if split is None or tree is None or text is None:
+        return None
+    lines: "list[str]" = text.splitlines(keepends=True)
+    classes: "dict[str, tuple[bytes, dict[str, bytes]]]" = {}
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        start: int = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+        taken: "set[int]" = set()
+        methods: "dict[str, bytes]" = {}
+        for m in node.body:
+            if isinstance(m, _FUNCS):
+                lo: int = min([m.lineno, *(d.lineno for d in m.decorator_list)])
+                taken |= set(range(lo, (m.end_lineno or m.lineno) + 1))
+                methods[m.name] = "".join(lines[lo - 1:m.end_lineno]).encode("utf-8", "surrogateescape")
+        head: str = "".join(ln for i, ln in enumerate(lines[start - 1:node.end_lineno], start) if i not in taken)
+        classes[node.name] = (head.encode("utf-8", "surrogateescape"), methods)
+    return _Units(split.defs, [x for x in split.module if isinstance(x, str)], classes)
+
+
+def _restored_units(a: "bytes | None", b: "bytes | None", base: "bytes | None", after: "bytes | None"
+                    ) -> "tuple[list[str], str]":
+    """이 창에서 바뀐 단위가 모두 «집행 창 기준 원문으로 복귀»(b = base) 이고 «집행 창 뒤로 다른 창이 안 바꿈»(a = after)이면
+    그 단위들 · 아니면 ([], 까닭). 클래스 머리 · 메서드 밖 줄이 이 창에서 그대로면 메서드(`클래스::메서드`)를 단위로 본다. 정의 밖
+    줄은 줄 단위 — 이 창이 지운 줄은 집행 창이 더한 줄 · 되살린 줄은 집행 창이 지운 줄이어야 한다(차례만 바꿈은 받지 않음)."""
+    sa, sb, sx, sf = (_split_units(x) for x in (a, b, base, after))
+    if sa is None or sb is None or sx is None or sf is None:
+        return [], "파싱하지 못한 판이 있다"
+    units: "list[str]" = []
+    for u in sorted(set(sa.defs) | set(sb.defs)):
+        if sa.defs.get(u) == sb.defs.get(u):
+            continue
+        ca, cb = sa.classes.get(u), sb.classes.get(u)
+        if ca is not None and cb is not None and ca[0] == cb[0]:
+            cx, cf = sx.classes.get(u), sf.classes.get(u)
+            if cx is None or cf is None:
+                return [], f"집행 창 기준 판에 클래스 `{u}` 가 없다"
+            for m in sorted(set(ca[1]) | set(cb[1])):
+                if ca[1].get(m) == cb[1].get(m):
+                    continue
+                if cb[1].get(m) != cx[1].get(m):
+                    return [], f"`{u}::{m}` 이 집행 창 기준 원문과 다르다"
+                if ca[1].get(m) != cf[1].get(m):
+                    return [], f"`{u}::{m}` 을 집행 창 뒤 다른 창이 바꿨다"
+                units.append(f"{u}::{m}")
+            continue
+        if sb.defs.get(u) != sx.defs.get(u):
+            return [], f"`{u}` 이 집행 창 기준 원문과 다르다"
+        if sa.defs.get(u) != sf.defs.get(u):
+            return [], f"`{u}` 를 집행 창 뒤 다른 창이 바꿨다"
+        units.append(u)
+    if sa.plain != sb.plain:
+        now_a, now_b, was, then = (collections.Counter(s.plain) for s in (sa, sb, sx, sf))
+        if now_a == now_b:
+            return [], "정의 밖 줄의 차례만 바뀌었다"
+        if (now_a - now_b) - (then - was) or (now_b - now_a) - (was - then):
+            return [], "정의 밖 줄 되돌림이 집행 창이 더하거나 지운 줄만이 아니다"
+        units.append("<module>")
+    return units, ""
+
+
+def _key_in_unit(key: str, path: str, unit: str) -> bool:
+    """케이스 키 `경로::[클래스::]케이스` 가 그 파일의 단위(최상위 정의 · `클래스::메서드`) 안인가."""
+    kp, _sep, rest = key.partition("::")
+    return kp == path and (rest == unit or rest.startswith(unit + "::"))
+
+
+def _withdraw_unit_bytes(data: "bytes | None", unit: str) -> bytes:
+    """철회 단위 원문(감사 키 digest · 감사 요청 자료) — `<module>` 은 정의 밖 줄 · 없으면 빈 바이트."""
+    got: "_Units | None" = _split_units(data)
+    if got is None:
+        return b""
+    cls, _sep, method = unit.partition("::")
+    if method:
+        return (got.classes.get(cls) or (b"", {}))[1].get(method, b"")
+    return "".join(got.plain).encode("utf-8") if unit == "<module>" else got.defs.get(unit, b"")
+
+
+def _withdraw_sources(folder: Path, n: int, opened: dict, kind: str, windows: "list[tuple[int, dict, list[dict]]]",
+                      index: "dict[int, dict]", snap: dict) -> "tuple[dict[str, dict], dict[str, str]]":
+    """철회 창 n 의 되돌림 기준 — (지금 경로 → 집행 창 m 의 기준 판 · 바로 뒤 창 기준 판(없으면 철회 창 자신) · 뺀 항목 집행,
+    지금 경로 → 받지 못하는 까닭). 집행 창 = 같은 슬라이스 · 같은 종류 · 철회 창 아님 — 변경 창은 뺀 항목 V 를 그 파일에서 집행한
+    창, 0T · 0F 는 그 파일을 바꾼 창. 그 파일의 집행 창이 하나가 아니면 받지 않는다."""
+    ra = _audit_module()
+    sid: "str | None" = opened.get("slice")
+    removed: "set[str]" = set(_external("refactor_audit.scope_items", ra.scope_items, folder).removed)
+    now_v: "set[str]" = {v["id"] for v in snap.get("V", [])}
+    upto: "list[tuple[dict, dict]]" = [(o, c[-1]) for m, o, c in windows if m < n and c]
+    found: "dict[str, dict[int, dict]]" = {}
+    others: "dict[str, list[str]]" = {}
+    for i, (m, o, c) in enumerate(windows):
+        if m >= n or not c or o.get("reason") == "철회" or o.get("slice") != sid or o.get("kind") != kind:
+            continue
+        before: "list[tuple[dict, dict]]" = [(ow, cw[-1]) for mm, ow, cw in windows if mm < m and cw]
+        through: "list[tuple[dict, dict]]" = [*before, (o, c[-1])]
+        nxt: dict = windows[i + 1][1] if i + 1 < len(windows) and windows[i + 1][0] < n else opened
+        last: dict = _live_last(m, c[-1], index)
+        if kind == "change":
+            got: _RemovedHits = _removed_hits(folder, f"w{m}", o, last, now_v, removed)
+            for case, hit in got.mine.items():
+                then, after, now = (forward_key(case, x).partition("::")[0] for x in (before, through, upto))
+                slot: dict = found.setdefault(now, {}).setdefault(m, {"window": m, "opened": o, "next": nxt, "then": then,
+                                                                     "after": after, "hits": {}, "keys": {}, "kept": False,
+                                                                     "last": last})
+                slot["hits"][case] = hit
+                slot["keys"][case] = forward_key(case, upto)
+            for case in got.kept:
+                now = forward_key(case, upto).partition("::")[0]
+                if m in found.get(now, {}):
+                    found[now][m]["kept"] = True
+            for case, vs in got.other.items():
+                if case in last.get("approved_hits", {}):
+                    others.setdefault(forward_key(case, upto).partition("::")[0], []).extend(f"w{m} 이 집행한 {v}" for v in vs)
+        else:
+            for q in last.get("test_changed", []):
+                now = _moved_path(q, [p for p in upto if p not in before])
+                found.setdefault(now, {}).setdefault(m, {"window": m, "opened": o, "next": nxt, "then": q,
+                                                         "after": _moved_path(q, [(o, c[-1])]), "hits": {}, "keys": {},
+                                                         "kept": False, "last": last})
+    sources: "dict[str, dict]" = {path: next(iter(by.values())) for path, by in found.items() if len(by) == 1}
+    refused: "dict[str, str]" = {path: f"집행 창이 둘 이상({' · '.join(f'w{m}' for m in sorted(by))}) — 한 철회 창은 집행 창 하나의 "
+                                       "기준 원문으로만 되돌린다" for path, by in found.items() if len(by) > 1}
+    for path, vs in others.items():
+        if path not in found:
+            refused[path] = (f"{' · '.join(sorted(set(vs)))} — 근거 항목이 뺀 항목({', '.join(sorted(removed))})이 아니다"
+                             "(항목이 살아 있는 V 지움은 결속만 옮긴다)")
+    return sources, refused
+
+
 def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dict, closes: "list[dict]") -> int:
     """리팩토링 모드 close(§4-3 · §4-5) — 시험 쪽 처분 · 감사 요청 · 케이스 · 설정 · 마이그레이션 · 대상 BC 밖 경로 · 끝 지문.
     대상 BC 를 못 읽으면 어느 창이든 실행 불능이다(창마다 대상 BC 밖 경로를 본다). 0T · 0C 는 허용 표를 동결하지 않아 close 때
     G1 확정판 스냅숏을 읽고(승인판이 G1 확정과 다르면 실행 불능 · 0T 의 remove · update 예외는 이 스냅숏에서만), 0F · 변경은
     open · rebind 때 동결한 허용 표를 쓴다. 엄격 변경 창(open 기록에 슬라이스)은 그 슬라이스 몫으로 좁힌 표로 판정하고 창 단위 «승인 변경
-    미검출» 을 red 로 낸다 · 까닭 `재승인반영` 창은 동결한 확정 차분(open 기록 `diff`)의 더함 · 바뀜 몫만 받는다."""
+    미검출» 을 red 로 낸다 · 까닭 `재승인반영` 창은 동결한 확정 차분(open 기록 `diff`)의 더함 · 바뀜 몫만 받는다 · 까닭 `철회` 창은 집행 창
+    기준 원문으로 되돌린 시험 파일 단위를 감사 키 `철회 <단위>` 로 받고(못 받는 파일은 까닭 줄 · 지금 판정) 걷은 집행 원소를 `withdrawn` 에
+    적는다(창 단위 미검출 밖). 앞 창 누계는 뒤 철회가 걷은 원소를 뺀다."""
     kind: str = opened["kind"]
     label: str = KIND_LABELS[kind]
     head0: str = opened["head"]
@@ -5386,7 +5656,9 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
     judge_allow: "dict | None"
     listed: "set[str]"
     group_listed: "set[str]"
-    prior: "list[tuple[dict, dict]]" = [(o, c[-1]) for m, o, c in _windows(run_dir) if m < n and c]
+    every: "list[tuple[int, dict, list[dict]]]" = [w for w in _windows(run_dir) if w[0] < n]
+    gone_index: "dict[int, dict]" = _withdrawn_index(every)   # 뒤 철회 창이 걷은 앞 창 집행 원소(앞 창 누계 · 미검출 셈에서 뺀다)
+    prior: "list[tuple[dict, dict]]" = [(o, _live_last(m, c[-1], gone_index)) for m, o, c in every if c]
     sid: "str | None" = opened.get("slice")               # 엄격 실행의 창 슬라이스(옛 꼴 실행 · 첫 확정 전 창은 없음)
     diff: "dict | None" = opened.get("diff")              # 까닭 `재승인반영` — 그 확정 차분의 이 슬라이스 몫(더함 · 바뀜 칸만 받는다)
     snap: dict
@@ -5488,9 +5760,55 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
         cases_now: "dict[str, list[str]]" = _cases(files_now, read_now, config_now, lambda p: _is_test_refactor(p, test_dirs))
         judge_allow = dict(judge_allow, case_units=_case_units(opened["cases"], cases_now),  # type: ignore[arg-type]
                            **_slice_paths(allow, judge_allow["approved_cases"], prior))  # type: ignore[arg-type, index]
+    withdrawn: "list[dict]" = []
+    withdraw_notes: "list[str]" = []
+    back_units: "set[tuple[str, str]]" = set()
+    restored: "list[Disposition]" = []
+    if opened.get("reason") == "철회" and sid is not None:   # 철회 창 — 집행 창 기준 원문으로 되돌린 시험 파일
+        dirs_w: "set[str]" = _test_dirs(files_now) | _test_dirs(files_then)
+        sources, refused = _withdraw_sources(folder, n, opened, kind, every, gone_index, snap)
+        kept_keys: "set[str]" = {forward_key(case, prior) for case in allow_table(snap).get("approved_cases", {})}
+        for p, (a, b) in sorted(changed.items()):
+            if not p.endswith(".py") or not _is_test_refactor(p, dirs_w):
+                continue
+            src: "dict | None" = sources.get(p)
+            if src is None:                                   # 못 받는 파일은 늘 까닭 줄
+                no_source: str = ("이 파일에는 같은 슬라이스 앞 변경 창이 남긴 뺀 항목 V 의 집행 원소가 없다 — 재료 파일 되돌림은 받지 않는다"
+                                  if kind == "change"
+                                  else "같은 슬라이스 · 같은 종류의 앞 창이 이 파일을 바꾸지 않았다")
+                withdraw_notes.append(f"{p} — 철회 원문 복귀로 받지 않는다({refused.get(p) or no_source}) — 지금 판정")
+                continue
+            base: "bytes | None" = _window_reader(repo, src["opened"])(src["then"])
+            after: "bytes | None" = _window_reader(repo, src["next"])(src["after"])
+            units, why = _restored_units(a, b, base, after)
+            left: "list[str]" = sorted({u for k in kept_keys for u in units if _key_in_unit(k, p, u)})
+            hit_units: "set[str]" = {u for u in units for k in src["keys"].values() if _key_in_unit(k, p, u)}
+            why = why or (f"남은 V 의 케이스 단위 {', '.join(left)}" if left else "") or (
+                f"w{src['window']} 이 남은 V 도 집행한 파일의 재료 {', '.join(sorted(set(units) - hit_units))}"
+                if src["kept"] and set(units) - hit_units else "")
+            if why or not units:
+                withdraw_notes.append(f"{p} — 철회 원문 복귀로 받지 않는다(w{src['window']} 기준 · {why or '바뀐 단위 없음'}) — 지금 판정")
+                continue
+            m: int = src["window"]
+            for u in units:
+                old: "dict[str, list[str]]" = {c: list(h.get("old", [])) for c, h in src["hits"].items()
+                                               if _key_in_unit(src["keys"][c], p, u) and h.get("old")}
+                add: "dict[str, int]" = {c: int(h.get("add", 0)) for c, h in src["hits"].items()
+                                         if _key_in_unit(src["keys"][c], p, u) and int(h.get("add", 0))}
+                case_add: "list[str]" = [c for c in src["last"].get("cases_added", []) if _key_in_unit(forward_key(c, prior), p, u)]
+                case_rm: "list[str]" = [c for c in src["last"].get("cases_removed", []) if _key_in_unit(forward_key(c, prior), p, u)]
+                withdrawn.append({"window": m, "path": p, "unit": u, "old": old, "add": add, "cases_added": case_add,
+                                  "cases_removed": case_rm})
+                back_units.add((p, u))
+            unit_keys: "tuple[tuple[str, str, str], ...]" = tuple(
+                (f"{WITHDRAW_KEY}{u}", _digest(_withdraw_unit_bytes(a, u)), _digest(_withdraw_unit_bytes(b, u))) for u in units)
+            restored.append(Disposition(p, p, "수정", SINGLE_AUDIT, f"철회 — w{m} 기준 원문으로 되돌림 {', '.join(units)}", unit_keys,
+                                        "", (), False, {}, {}))
+        back_paths: "set[str]" = {d.path for d in restored}
+        changed = {p: v for p, v in changed.items() if p not in back_paths}
     judged: Judgement = judge_test_side(kind, changed, set(files_then), set(files_now), read_then, read_now, judge_allow,
                                         (opened["pytest"], config_now))
-    maps, disps = judged.maps, judged.dispositions
+    maps, disps = judged.maps, list(judged.dispositions) + restored
     if kind == "test":                                    # remove 행 옛 이름 → 개명 뒤 새 이름으로도(운영자 결정 10-24)
         alias_renamed(removable, [it for it in rename_items if it["done"]] + [u["item"] for u in judged.renamed])
         for key, count in list(removable.items()):        # 이 창 통째 이동의 새 경로로도
@@ -5500,9 +5818,10 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
     window = _CloseWindow(folder, repo, kind, opened, allow, inside, listed, removable, merged, changed, maps, judged.is_test,
                           files_now,
                           read_then, read_now, config_now, prior, judged.renamed, tuple(rename_items), frozenset(group_listed),
-                          frozenset(_framework_only(kind, edits)), judged.moved)
+                          frozenset(_framework_only(kind, edits)), judged.moved, frozenset(back_units))
     reds: "list[str]" = [f"{d.path} — {d.reason}" for d in disps if d.disposition == RED]
     notes: "list[str]" = [f"미승인 머지 {s} — 들여온 경로를 레인 편집으로 판정(approved-merges.txt 밖)" for s in unapproved]
+    notes += withdraw_notes
     side_reds, side_notes, removed_ok, cases_added, outside, removed_record = _side_rules(window)
     migration_reds, migration_notes, generated, existing_changed, migration_text = _migration_rules(window)
     reds += side_reds + migration_reds
@@ -5524,7 +5843,8 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
                 entry = hits.setdefault(g1, {"old": [], "add": 0})
                 entry["old"] += [t for t in h["old"] if t not in entry["old"]]
                 entry["add"] += h["add"]
-    unseen: "list[str]" = _window_unseen(sid, allow or {}, hits, generated, prior) if kind == "change" and sid is not None else []
+    unseen: "list[str]" = (_window_unseen(sid, allow or {}, hits, generated, prior)
+                           if kind == "change" and sid is not None and opened.get("reason") != "철회" else [])
     reds += unseen
     request: "str | None" = None
     for stale in run_dir.glob(f"w{n}-audit-spots-B*.txt") if run_dir.is_dir() else []:
@@ -5570,7 +5890,9 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
                    "g0_keep_exceptions": exceptions,
                    "approved_hits": hits, "ops": generated, "cases_added": cases_added, "cases_removed": removed_record,
                    "outside_bc": outside, "existing_migrations": existing_changed,
-                   "test_changed": sorted(p for p in changed if judged.is_test(p))})
+                   "test_changed": sorted([p for p in changed if judged.is_test(p)] + [d.path for d in restored])})
+    if withdrawn:
+        closes[-1]["withdrawn"] = withdrawn
     if sid is not None:                                   # 엄격 실행 — 창 슬라이스 · 까닭 · 창 단위 미검출
         closes[-1].update({"slice": sid, "reason": opened.get("reason"), "ref": opened.get("ref"), "unseen": unseen})
     if kind in ("follow", "change"):                      # 판정한 결속(verify · 다음 open 이 rebind 뒤 close 다시를 본다)
@@ -5589,7 +5911,7 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
     state_text: str = f"red {len(reds)}건" if reds else f"감사 요청 키 {len(keys)}" if keys else "시험 쪽 무변"
     print(f"요약: 창 w{n} close {state_text} · 종류 {label} · 모드 리팩토링{f' · 슬라이스 {sid}' if sid else ''} · 시험 쪽 바뀐 파일 {len(disps)}"
           f"(묶음 감사 {count[BUNDLE_AUDIT]} · 개별 감사 {count[SINGLE_AUDIT]} · 승인 변경 감사 {count[APPROVED_AUDIT]} · "
-          f"red {count[RED]}) · 자동 초록 0 · 바뀐 경로 {len(changed)} · 대응(쌍 {len(maps.pairs)} · 디렉터리 {len(maps.dirs)} · "
+          f"red {count[RED]}) · 자동 초록 0 · 바뀐 경로 {len(changed) + len(restored)} · 대응(쌍 {len(maps.pairs)} · 디렉터리 {len(maps.dirs)} · "
           f"모듈 {len(maps.mm)} · 정의 {len(maps.dm)} · 개명 {len(maps.rn)}) · "
           f"{f'개명 행 적용 {len(judged.renamed)} · ' if judged.renamed else ''}"
           f"{f'옮김 행 적용 {len(judged.moved)} · ' if judged.moved else ''}{migration_text} · "
@@ -5738,6 +6060,9 @@ def _audit_request_text(run: str, n: int, label: str, round_no: int, disps: "lis
                 sites: "list[int]" = pair.get("sites") or []  # 칸 개명 — 바꾼 자리 줄
                 note = (f"(개명 — 이름 뜻 · 이름 밖 편집 {'있음' if pair['outside'] else '없음'} · 옛 글자 {len(spots)}자리"
                         + (f" · 바꾼 자리 {len(sites)}(줄 {' · '.join(str(x) for x in sorted(set(sites)))})" if sites else "") + ")")
+            elif unit[0].startswith(WITHDRAW_KEY):          # 철회 — 집행 창 기준 원문 복귀 · 그 뒤 다른 창이 안 바꿈은 장치가 확인했다
+                note = ("(철회 — 집행 창 기준 원문 그대로 · 그 뒤 다른 창이 바꾸지 않음은 장치 확인 — 가리킨 뺀 항목의 편집을 되돌린 것인지 본다 · "
+                        "아니면 «다름»(까닭 밖))")
             elif d.update_rows:
                 note = "(0T update 행이 승인한 범위 안이면 승인 후와 같음) — " + " ; ".join(f"0T update 행 — {r}" for r in d.update_rows)
             elif allowed_verdicts == (APPROVED_SAME,):
@@ -5811,6 +6136,9 @@ def _audit_request_text(run: str, n: int, label: str, round_no: int, disps: "lis
             if unit in renamed:                           # 개명 키 — 옛 이름 단위(원래 기준 판) · 새 이름 단위
                 pair: dict = renamed[unit]
                 shown_before, shown_after = _show_unit(before, pair["before"]), _show_unit(after, pair["after"])
+            elif unit.startswith(WITHDRAW_KEY):           # 철회 키 — 그 단위(최상위 정의 · 메서드 · 정의 밖 줄)의 이 창 기준 판 · 지금 원문
+                shown_before, shown_after = (_withdraw_unit_bytes(x, unit[len(WITHDRAW_KEY):]).decode("utf-8", "surrogateescape")
+                                             or "(없음)" for x in (before, after))
             else:                                         # `<file>` 은 파일 원문 전체 · 개명 쌍이 있으면 «전»은 옛 → 새 를 적용한 기준 판
                 shown_before, shown_after = _show_unit(d.base if d.renames else before, unit), _show_unit(after, unit)
             fence = _fence(shown_before, shown_after)
@@ -6271,7 +6599,8 @@ def _verify_refactor(folder: Path, repo: Path) -> int:
         seen_add: "collections.Counter[str]" = collections.Counter()
         existing: int = 0
         outside: int = 0
-        for _n, o, closes in windows:
+        live: "list[tuple[int, dict, list[dict]]]" = _live_windows(windows)   # 걷은 원소를 뺀 집행 셈
+        for _n, o, closes in live:
             if not closes:
                 continue
             last = closes[-1]
@@ -6307,7 +6636,7 @@ def _verify_refactor(folder: Path, repo: Path) -> int:
         reds += [f"옮김 행인데 옮김 없음 — {x}(어느 창의 마지막 close 에도 적용되지 않았다)" for x in unmoved]
         slice_text: str = ""
         if strict:
-            slice_reds, slice_text = _slice_execution(snap, windows, [r.slice for r in _slice_plan(folder)])  # type: ignore[arg-type]
+            slice_reds, slice_text = _slice_execution(snap, live, [r.slice for r in _slice_plan(folder)])  # type: ignore[arg-type]
             reds += slice_reds
         carry: str = str(_external("refactor_audit.carry_tail", ra.carry_tail, folder))
         sha_text: str = f" · 명세 sha {confirmed.spec_sha}" if confirmed.spec_sha is not None else ""

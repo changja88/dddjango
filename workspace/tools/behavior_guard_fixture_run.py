@@ -5,8 +5,8 @@
 현장 재생(cobalt_ridge 5커밋 green · 계약 변경 7커밋 red)은 구현 리뷰 기록(scratch)이 맡고, 여기서는 규칙마다 양성·음성을 둔다.
 기능 모드 사례(`--mode feature`)는 지금 판정 그대로다(0C 이름 단서 짝 포함). 리팩토링 모드 사례(설계 v15.2 §4 · §8 B0 «+약 40»)는
 처분 · r4 · r5 · 보충 · 감사 단위 · 묶음 자료 · D · 감사 키 · DB · 창 · 개명 · 옮김(시험 파일 나누기 · 모으기) · 정규화 지도 · 엄격 실행(2.46.0 — 창
-차례 · 까닭 · 슬라이스 허용 · 창 단위 미검출 · 명세 sha 결속 · G2 원점)을 보고, 모든 사례에서 «바이트가 바뀐 시험 쪽 파일 수 = 감사 키 낸 파일 + red 파일»
-(자동 초록 0)을 따로 센다. G1 스냅숏(refactor_audit.changes_snapshot)은 사례가 정한 값을 돌려주는 대역으로 바꿔 끼운다(명세
+차례 · 까닭 · 슬라이스 허용 · 창 단위 미검출 · 명세 sha 결속 · G2 원점 · 2.46.10 철회 창 원문 복귀)을 보고, 모든 사례에서 «바이트가 바뀐 시험 쪽
+파일 수 = 감사 키 낸 파일 + red 파일»(자동 초록 0)을 따로 센다. G1 스냅숏(refactor_audit.changes_snapshot)은 사례가 정한 값을 돌려주는 대역으로 바꿔 끼운다(명세
 판형은 refactor_audit 픽스처 몫) — `--stub-support` 면 behavior_support 도 k0 서명 그대로의 대역을 쓴다.
 `--only-group`(묶음 창 사례) · `--only-new`(2.43.0 · 2.44.0 · 2.46.0 · 2.46.1 새 갈래 사례 — `slice#SW2+SW8` 꼴이면 그 묶음의 그 사례만)는 `--mutation-test` 가
 변이 scripts 사본에 대고 돈다.
@@ -5752,6 +5752,432 @@ def sv12e(td: str) -> "list[str]":
     return x.fails
 
 
+# 철회 창(2.46.10 ②-a) — 뺀 항목(`ⓐ 재상정` · 보탬 `바꿈`) V 의 시험 편집을 뒤 `철회` 창이 집행 창 기준 원문으로 되돌림 · 못 받으면 까닭 줄 ·
+# 되돌린 집행은 집행 셈(앞 창 누계 · 창 단위 미검출 · verify · 닫힌 창 기준선)에서 빠짐.
+SR_NOTE: str = "철회 원문 복귀로 받지 않는다("
+SR_CLS: str = ("from application.core.product import product\n\n\nclass TestCheck:\n"
+               "    def test_a(self):\n        \"\"\"가 확인.\"\"\"\n        assert product() == 9\n\n"
+               "    def test_b(self):\n        \"\"\"나 확인.\"\"\"\n        assert product() + 0 == 9\n")
+SR_HEAD: str = "from application.core.product import product\n"
+
+
+def _recon(td: str, item: str = "M1", snap: "dict | None" = None, now: "dict | None" = None, diff: "dict | None" = None,
+           files: "dict[str, str] | None" = None) -> _Lane:
+    """S1 · S2 변경 창이 닫힌 레인(w1 이 V1 test_a «== 9 → == 10» 집행) → 항목 `item` 을 뺀(V1 지운) 확정 — `now` 는 그 확정 스냅숏."""
+    x = _two_done(td, snap, files=files)
+    x.items(adopted=["M1", "M2"], boost=["B1"], removed=[item], boost_items={"B1": ["S1"]})
+    x.bind(now or _snap(SL_V2), 1, SL_PLAN, diff or {"S1": {"v_removed": ["V1"]}})
+    return x
+
+
+def _keys(record: dict) -> "list[tuple[str, list[str]]]":
+    return [(k.split(" · ")[2], d["요구 판정"]) for d in record.get("dispositions", []) for k in d["keys"]]
+
+
+def sr1(td: str) -> "list[str]":
+    """(A3) 재상정 M1 로 뺀 V1 의 집행(w1)을 뒤 `철회` 창이 w1 기준 원문으로 되돌림 → close 0 · 키 `철회 test_a`(기대 의미 그대로) · 기록
+    `withdrawn` · 감사 요청 철회 단락과 단위 원문 · verify green(까닭 철회 1)."""
+    x = _recon(td)
+    x.open("SR1", "change", "S1", 0, " · 슬라이스 S1 · 까닭 철회(M1)", reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR1", 0, "감사 요청 키 1", "개별 감사 1", "바뀐 경로 1", absent=(SR_NOTE,))
+    got: dict = x.last()
+    x.need("SR1 withdrawn", got.get("withdrawn") == [{"window": 1, "path": TP, "unit": "test_a", "old": {f"{TP}::test_a": [SL_A]},
+                                                      "add": {}, "cases_added": [], "cases_removed": []}], got.get("withdrawn"))
+    x.need("SR1 키", _keys(got) == [("철회 test_a", ["기대 의미 그대로"])], got.get("dispositions"))
+    text: str = _request(x.repo, 3)
+    unit: str = "\n\n```\ndef test_a():\n    \"\"\"가 확인.\"\"\"\n    assert product() == {}\n```\n"
+    for needle in ("· 개별 감사 · 철회 — w1 기준 원문으로 되돌림 test_a", "(철회 — 집행 창 기준 원문 그대로", "까닭 철회 — M1",
+                   "### 단위 `철회 test_a` 전" + unit.format(10), "### 단위 `철회 test_a` 후" + unit.format(9)):
+        x.need(f"SR1 감사 요청 «{needle.strip()}»", needle in text, text[-1500:])
+    x.audit(3)
+    x.verify("SR1", 0, "요약: 동작 보존 green", "까닭 1(철회 1)")
+    return x.fails
+
+
+def sr2(td: str) -> "list[str]":
+    """(A6) 보탬 B1(V1 근거 `B1 #1`)의 집행 → 답 `바꿈` 으로 B1 을 뺀 확정 → `철회 --ref B1` 창이 되돌림 → close 0 → verify green."""
+    x = _recon(td, "B1", _snap(dict(SL_V1, basis="B1 #1"), SL_V2))
+    x.win("SR2", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="B1")
+    x.need("SR2 키", _keys(x.last()) == [("철회 test_a", ["기대 의미 그대로"])], x.last().get("dispositions"))
+    x.verify("SR2", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sr3(td: str) -> "list[str]":
+    """0F 창이 retain 재조직 행(M3) 편집을 집행 · S1 까지 닫힘 → M3 행을 뺀 확정 → 0F `철회 --ref M3` 창(원 창 종류)이 되돌림 → close 0."""
+    plan = _plan("0T", "0C", "0F", "S1")
+    x = _Lane(td, _snap(SL_V1, retain=(SL_OTHER,)), plan=plan)
+    x.win("SR3", 1, "follow", "0F", (SL_OTHER, SL_BODY[0], SL_BODY[1]))
+    x.win("SR3", 2, "change", "S1", (TP, SL_A, "assert product() == 10"))
+    x.items(adopted=["M1", "M3"], removed=["M3"])
+    x.bind(_snap(SL_V1), 1, plan, {"0F": {"retain_removed": [SL_OTHER], "rows_removed": ["r"]}})
+    x.open("SR3", "follow", "0F", 0, reason="철회", ref="M3")
+    x.edit(SL_OTHER, SL_BODY[1], SL_BODY[0])
+    x.close("SR3", 0, "개별 감사 1", absent=(SR_NOTE,))
+    x.need("SR3 키", _keys(x.last()) == [("철회 test_o", ["기대 의미 그대로"])], x.last().get("dispositions"))
+    return x.fails
+
+
+def sr4(td: str) -> "list[str]":
+    """0T 창이 update 행(M3 · V 없음)의 기대 변화를 집행 · S1 까지 닫힘 → 그 행을 뺀 확정 → 0T `철회 --ref M3` 창이 되돌림 → close 0."""
+    plan = _plan("0T", "0C", "0F", "S1")
+    row = (f"{SL_THIRD}::test_t", None)
+    x = _Lane(td, _snap(SL_V1, update=(row,)), plan=plan)
+    x.win("SR4", 1, "test", "0T", (SL_THIRD, SL_A, "assert product() == 9.0"))
+    x.win("SR4", 2, "change", "S1", (TP, SL_A, "assert product() == 10"))
+    x.items(adopted=["M1", "M3"], removed=["M3"])
+    x.bind(_snap(SL_V1), 1, plan, {"0T": {"rows_removed": [row[0]]}})
+    x.open("SR4", "test", "0T", 0, reason="철회", ref="M3")
+    x.edit(SL_THIRD, "assert product() == 9.0", SL_A)
+    x.close("SR4", 0, "개별 감사 1", absent=(SR_NOTE,))
+    x.need("SR4 키", _keys(x.last()) == [("철회 test_t", ["기대 의미 그대로"])], x.last().get("dispositions"))
+    return x.fails
+
+
+def sr5(td: str) -> "list[str]":
+    """S1 에 뺀 V1(test_a) · 남은 V4(다른 파일 test_o · 근거 M2) — w1 이 둘 다 집행 → 철회가 test_a 만 되돌림 → close 0 → verify green."""
+    v4 = dict(_vs("V4", f"{SL_OTHER}::test_o", SL_A), basis="M2 #1")
+    x = _Lane(td, _snap(SL_V1, v4, SL_V2))
+    x.win("SR5", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (SL_OTHER, SL_A, "assert product() == 10"))
+    x.win("SR5", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(v4, SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.win("SR5", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="M1")
+    x.verify("SR5", 0, "요약: 동작 보존 green", "슬라이스별 집행 S1 1/1 · S2 1/1")
+    return x.fails
+
+
+def sr6(td: str) -> "list[str]":
+    """클래스 케이스 — TestCheck::test_a(뺀 V1 · S1) · ::test_b(남은 V2 · S2) → 철회가 test_a 메서드만 되돌림(머리 그대로 — 메서드 단위)
+    → close 0 · 키 `철회 TestCheck::test_a` → verify green."""
+    va = _vs("V1", f"{TP}::TestCheck::test_a", SL_A)
+    vb = _vs("V2", f"{TP}::TestCheck::test_b", SL_B, "S2")
+    x = _recon(td, snap=_snap(va, vb), now=_snap(vb), files={TP: SR_CLS})
+    x.win("SR6", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="M1")
+    x.need("SR6 키", _keys(x.last()) == [("철회 TestCheck::test_a", ["기대 의미 그대로"])], x.last().get("dispositions"))
+    x.verify("SR6", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sr7(td: str) -> "list[str]":
+    """집행 뒤 0T 편집고침 창이 시험 파일을 통째로 옮김 → 재상정 → 옮긴 파일에서 철회 → close 0(기록 경로 = 옮긴 경로) → verify green."""
+    moved: str = "application/core/test/test_check_moved.py"
+    x = _two_done(td)
+    x.open("SR7 옮김", "test", "0T", 0, reason="편집고침", ref="코디:파일 이름")
+    _git(x.repo, "mv", TP, moved)
+    x.close("SR7 옮김", 0)
+    x.audit(3)
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.win("SR7", 4, "change", "S1", (moved, "assert product() == 10", SL_A), reason="철회", ref="M1")
+    x.need("SR7 기록", [(e["window"], e["path"], e["unit"]) for e in x.last().get("withdrawn", [])] == [(1, moved, "test_a")],
+           x.last().get("withdrawn"))
+    x.verify("SR7", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sr8(td: str) -> "list[str]":
+    """기대 추가 V(V1 = test_a 기대 추가 1) 집행 → 재상정 → 철회가 더한 단언을 지움 → close 0(기록 add 1) → verify green."""
+    v1 = _vs("V1", f"{TP}::test_a", expect_add=1)
+    more: str = SL_A + "\n    assert product() > 0"
+    x = _Lane(td, _snap(v1, SL_V2))
+    x.win("SR8", 1, "change", "S1", (TP, SL_A, more))
+    x.win("SR8", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.win("SR8", 3, "change", "S1", (TP, more, SL_A), reason="철회", ref="M1")
+    x.need("SR8 기록", [(e["old"], e["add"]) for e in x.last().get("withdrawn", [])] == [({}, {f"{TP}::test_a": 1})],
+           x.last().get("withdrawn"))
+    x.verify("SR8", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sr9(td: str) -> "list[str]":
+    """집행 창(w1)과 철회 창 사이에 창이 없음 — 뒤 창 기준은 철회 창 자신의 기준 판 → close 0."""
+    x = _s1_done(td)
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR9", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR9", 0, "개별 감사 1", absent=(SR_NOTE,))
+    return x.fails
+
+
+def sr10(td: str) -> "list[str]":
+    """정의 밖 줄은 줄 단위 — w1(S1)이 test_a 기대와 `import os` · w2(S2)가 test_b 기대와 `import sys` → 철회가 test_a 와 `import os` 를
+    되돌림 → close 0 · 키 `철회 test_a` · `철회 <module>`."""
+    x = _Lane(td, _snap(SL_V1, SL_V2))
+    x.win("SR10", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (TP, SR_HEAD, "import os\n" + SR_HEAD))
+    x.win("SR10", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"), (TP, SR_HEAD, "import sys\n" + SR_HEAD))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.win("SR10", 3, "change", "S1", (TP, "assert product() == 10", SL_A), (TP, "import os\n", ""), reason="철회", ref="M1")
+    x.need("SR10 키", sorted(u for u, _v in _keys(x.last())) == ["철회 <module>", "철회 test_a"], x.last().get("dispositions"))
+    return x.fails
+
+
+def sr11(td: str) -> "list[str]":
+    """철회(w3) 뒤 0T 편집고침 창(w4)이 그 시험 파일을 통째로 옮김 → verify green(걷은 원소 키를 뒤 창 이동으로 접는다)."""
+    x = _recon(td)
+    x.win("SR11", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="M1")
+    x.open("SR11 옮김", "test", "0T", 0, reason="편집고침", ref="코디:파일 이름")
+    _git(x.repo, "mv", TP, "application/core/test/test_check_moved.py")
+    x.close("SR11 옮김", 0)
+    x.audit(4)
+    x.verify("SR11", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sr12(td: str) -> "list[str]":
+    """집행 창 기준 원문과 다른 되돌림(«== 9.0») → close 2 + 까닭 줄(원문과 다름)."""
+    x = _recon(td)
+    x.open("SR12", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", "assert product() == 9.0")
+    x.close("SR12", 2, f"{TP} — {SR_NOTE}w1 기준 · `test_a` 이 집행 창 기준 원문과 다르다) — 지금 판정")
+    return x.fails
+
+
+def sr13(td: str) -> "list[str]":
+    """남은 V 의 케이스 단위 — 같은 클래스 TestCheck 의 test_a(뺀 V1) · test_b(남은 V2 · 같은 S1)를 w1 이 집행 → 철회가 둘 다 되돌림 →
+    close 2 + 까닭 줄(남은 V 의 케이스 단위) / 지금 확정이 같은 케이스 test_a 에 새 V7(M2)을 둠 → 철회 close 2 + 같은 까닭."""
+    va = _vs("V1", f"{TP}::TestCheck::test_a", SL_A)
+    vb = dict(_vs("V2", f"{TP}::TestCheck::test_b", SL_B), basis="M2 #1")
+    plan = _plan("0T", "0C", "0F", "S1")
+    (Path(td) / "cls").mkdir()
+    x = _Lane(str(Path(td) / "cls"), _snap(va, vb), files={TP: SR_CLS}, plan=plan)
+    x.win("SR13", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(vb), 1, plan, {"S1": {"v_removed": ["V1"]}})
+    x.win("SR13 뒤 창", 2, "test", "0T", reason="편집고침", ref="코디:없음")
+    x.open("SR13", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(TP, "assert product() + 0 == 10", SL_B)
+    x.close("SR13", 2, f"{TP} — {SR_NOTE}w1 기준 · 남은 V 의 케이스 단위 TestCheck::test_b) — 지금 판정")
+    fails: "list[str]" = x.fails
+    (Path(td) / "new").mkdir()
+    v7 = dict(_vs("V7", f"{TP}::test_a", expect_add=1), basis="M2 #1")
+    y = _recon(str(Path(td) / "new"), now=_snap(v7, SL_V2), diff={"S1": {"v_removed": ["V1"], "v": ["V7"]}})
+    y.open("SR13 새 V", "change", "S1", 0, reason="철회", ref="M1")
+    y.edit(TP, "assert product() == 10", SL_A)
+    y.close("SR13 새 V", 2, f"{TP} — {SR_NOTE}w1 기준 · 남은 V 의 케이스 단위 test_a) — 지금 판정")
+    return fails + y.fails
+
+
+def sr14(td: str) -> "list[str]":
+    """집행 창 뒤 다른 창(0T 편집고침 w3)이 같은 단위(test_a 독스트링)를 바꿈 → 철회가 둘 다 되돌림 → close 2 + 까닭 줄(뒤 창이 바꿈)."""
+    x = _two_done(td)
+    x.win("SR14", 3, "test", "0T", (TP, '"""가 확인."""', '"""가 값 확인."""'), reason="편집고침", ref="코디:독스트링")
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR14", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(TP, '"""가 값 확인."""', '"""가 확인."""')
+    x.close("SR14", 2, f"{TP} — {SR_NOTE}w1 기준 · `test_a` 를 집행 창 뒤 다른 창이 바꿨다) — 지금 판정")
+    return x.fails
+
+
+def sr15(td: str) -> "list[str]":
+    """w1 이 뺀 V1(test_a)과 남은 V4(test_b · M2)를 함께 집행하며 도움 함수 `_expected` 를 고침 → 철회가 test_a 와 `_expected` 를 되돌림 →
+    close 2 + 까닭 줄(남은 V 도 집행한 파일의 재료)."""
+    v4 = dict(_vs("V4", f"{TP}::test_b", SL_B), basis="M2 #1")
+    plan = _plan("0T", "0C", "0F", "S1")
+    x = _Lane(td, _snap(SL_V1, v4), plan=plan)
+    x.win("SR15", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (TP, SL_B, "assert product() + 0 == 10"),
+          (TP, "    return 9\n", "    return 10\n"))
+    x.win("SR15 뒤 창", 2, "test", "0T", reason="편집고침", ref="코디:없음")
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(v4), 1, plan, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR15", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(TP, "    return 10\n", "    return 9\n")
+    x.close("SR15", 2, f"{TP} — {SR_NOTE}w1 기준 · w1 이 남은 V 도 집행한 파일의 재료 _expected) — 지금 판정")
+    return x.fails
+
+
+def sr16(td: str) -> "list[str]":
+    """근거 항목이 뺀 항목이 아님 — V1 근거 `M1 #1` · 뺀 항목 B1(보탬 `바꿈`) · V1 은 지금 확정에 없음 → `철회 --ref B1` 되돌림 → close 2 + 까닭
+    줄(항목이 살아 있는 V 지움은 결속만 옮김)."""
+    x = _recon(td, "B1")
+    x.open("SR16", "change", "S1", 0, reason="철회", ref="B1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR16", 2, f"{TP} — {SR_NOTE}w1 이 집행한 V1(근거 M1 #1) — 근거 항목이 뺀 항목(B1)이 아니다(항목이 살아 있는 V 지움은 결속만 "
+            "옮긴다)) — 지금 판정")
+    return x.fails
+
+
+def sr17(td: str) -> "list[str]":
+    """한 파일에 집행 창 둘 — w1 이 V1(test_a) · 확정 둘째가 S1 에 더한 V6(M1 · test_b)을 w3 재승인반영이 집행 → 재상정 M1(V1 · V6 뺌) →
+    철회가 둘 다 되돌림 → close 2 + 까닭 줄(집행 창이 둘 이상)."""
+    x = _two_done(td)
+    v6 = dict(_vs("V6", f"{TP}::test_b", "assert product() + 0 == 10"), basis="M1 #2")
+    x.bind(_snap(SL_V1, SL_V2, v6), 1, SL_PLAN, {"S1": {"v": ["V6"]}})
+    x.win("SR17", 3, "change", "S1", (TP, "assert product() + 0 == 10", "assert product() + 0 == 11"), reason="재승인반영", ref=SL_AT[1])
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 2, SL_PLAN, {"S1": {"v_removed": ["V1", "V6"]}})
+    x.open("SR17", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(TP, "assert product() + 0 == 11", "assert product() + 0 == 10")
+    x.close("SR17", 2, f"{TP} — {SR_NOTE}집행 창이 둘 이상(w1 · w3) — 한 철회 창은 집행 창 하나의 기준 원문으로만 되돌린다) — 지금 판정")
+    return x.fails
+
+
+def sr18(td: str) -> "list[str]":
+    """DB 구조 V 의 철회 — w1 이 V1 기대와 새 마이그레이션을 집행 → 재상정 → 철회 창이 기대를 되돌리고 마이그레이션을 지움 → close 2(기존
+    마이그레이션 삭제 — STOP) · 시험 쪽 되돌림은 받음."""
+    v1 = _vs("V1", f"{TP}::test_a", SL_A, ops=(("core", ADD_F),))
+    x = _Lane(td, _snap(v1, SL_V2))
+    x.open("SR18", "change", "S1", 0)
+    x.edit(TP, SL_A, "assert product() == 10")
+    x.write({MIG_PATH: MIG(ADD_F)})
+    x.close("SR18", 0)
+    x.audit(1)
+    x.win("SR18", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR18 철회", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.write({MIG_PATH: None})
+    x.close("SR18 철회", 2, "기존 마이그레이션 삭제 `", absent=(SR_NOTE,))
+    x.need("SR18 키", _keys(x.last()) == [("철회 test_a", ["기대 의미 그대로"])], x.last().get("dispositions"))
+    return x.fails
+
+
+def sr19(td: str) -> "list[str]":
+    """정의 밖 줄의 차례만 바꾼 되돌림(import 두 줄 맞바꿈)은 받지 않는다 → close 2 + 까닭 줄."""
+    x = _Lane(td, _snap(SL_V1, SL_V2))
+    x.win("SR19", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (TP, SR_HEAD, "import os\n" + SR_HEAD))
+    x.win("SR19", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"), (TP, SR_HEAD, "import sys\n" + SR_HEAD))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR19", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(TP, "import os\nimport sys\n", "import sys\nimport os\n")
+    x.close("SR19", 2, f"{TP} — {SR_NOTE}w1 기준 · 정의 밖 줄의 차례만 바뀌었다) — 지금 판정")
+    return x.fails
+
+
+def sr20(td: str) -> "list[str]":
+    """재료 파일 — w1 이 V1 과 S1 계획 산출 대역(`fake_port.py`)을 고침 → 재상정 → 철회가 둘 다 되돌림 → 시험 파일은 받고 대역은 까닭 줄
+    (집행 원소 없음 — 재료 파일 되돌림은 받지 않는다) · 지금 판정."""
+    x = _Lane(td, _snap(SL_V1, SL_V2), SL_S1_FAKE)
+    x.win("SR20", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (SL_FAKE, "return 1", "return 0 + 1"))
+    x.win("SR20", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_S1_FAKE, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR20", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(SL_FAKE, "return 0 + 1", "return 1")
+    x.close("SR20", 0, f"{SL_FAKE} — {SR_NOTE}이 파일에는 같은 슬라이스 앞 변경 창이 남긴 뺀 항목 V 의 집행 원소가 없다 — 재료 파일 되돌림은 받지 "
+            "않는다) — 지금 판정")
+    x.need("SR20 키", ("철회 test_a", ["기대 의미 그대로"]) in _keys(x.last()), x.last().get("dispositions"))
+    return x.fails
+
+
+def sr21(td: str) -> "list[str]":
+    """(B2) 철회 w3 → 0C 끝맞춤 w4 → M1 을 되살린 확정 → verify red(걷은 원소는 집행 아님) → 재승인반영 w5 편집 0 close red(창 단위
+    미검출) → 다시 집행 → close 0 → verify green."""
+    x = _recon(td)
+    x.win("SR21 철회", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="M1")
+    x.win("SR21 끝맞춤", 4, "code", "0C", reason="끝맞춤")
+    x.items(adopted=["M1", "M2"], removed=[])
+    x.bind(_snap(SL_V1, SL_V2), 2, SL_PLAN, {"S1": {"v": ["V1"]}})
+    x.verify("SR21 되살린 뒤", 2, "승인 기대 원소 2 중 변경 1 — 실행 흔적 없음 1", "슬라이스 S1 승인 원소 1 중 집행 0")
+    x.open("SR21 재승인반영", "change", "S1", 0, reason="재승인반영", ref=SL_AT[2])
+    x.close("SR21 편집 0", 2, f"승인 변경 미검출 — 슬라이스 S1 V1 `{TP}::test_a` «{SL_A}»(이 창 · 앞 창 집행 없음)")
+    x.edit(TP, SL_A, "assert product() == 10")
+    x.close("SR21 다시 집행", 0)
+    x.audit(5, round_no=2)
+    x.verify("SR21", 0, "요약: 동작 보존 green", "슬라이스별 집행 S1 1/1 · S2 1/1")
+    return x.fails
+
+
+def sr22(td: str) -> "list[str]":
+    """철회 창(w3)이 마지막 창 · 다시 보탬(V1 되살린 확정) → rebind w3 → close 다시 → red + 까닭 줄(뺀 항목 V 아님 — 되살린 V 의 몫은 그
+    창의 지금 판정)."""
+    x = _recon(td, "B1", _snap(dict(SL_V1, basis="B1 #1"), SL_V2))
+    x.win("SR22", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="B1")
+    x.items(adopted=["M2"], boost=["B1"], removed=[], boost_items={"B1": ["S1"]})
+    x.bind(_snap(dict(SL_V1, basis="B1 #1"), SL_V2), 2, SL_PLAN, {"S1": {"v": ["V1"]}})
+    x.check("SR22 rebind", _rguard(x.repo, "rebind"), 0)
+    x.close("SR22 다시", 2, f"{TP} — {SR_NOTE}이 파일에는 같은 슬라이스 앞 변경 창이 남긴 뺀 항목 V 의 집행 원소가 없다 — 재료 파일 되돌림은 "
+            "받지 않는다) — 지금 판정")
+    return x.fails
+
+
+def sr23(td: str) -> "list[str]":
+    """철회 창은 창 단위 «승인 변경 미검출» 을 걸지 않는다 — 재상정 확정이 S1 에 새 V5(M2 · test_o)를 더함 → 철회 close 0(V5 미집행 red 없음)
+    → 재승인반영 창이 V5 집행 → verify green."""
+    v5 = dict(_vs("V5", f"{SL_OTHER}::test_o", SL_A), basis="M2 #1")
+    x = _recon(td, now=_snap(SL_V2, v5), diff={"S1": {"v_removed": ["V1"], "v": ["V5"]}})
+    x.open("SR23", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR23", 0, absent=("승인 변경 미검출", SR_NOTE))
+    x.audit(3)
+    x.win("SR23 재승인반영", 4, "change", "S1", (SL_OTHER, SL_A, "assert product() == 10"), reason="재승인반영", ref=SL_AT[1])
+    x.verify("SR23", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sr24(td: str) -> "list[str]":
+    """읽기 실패 — 철회 창 close 기록의 `withdrawn` 칸 꼴이 틀리면 verify · 뒤 창 close 가 실행 불능 / 철회 close 가 앞 창이 결속한 확정
+    후보를 못 읽으면 실행 불능(창 번호 · 까닭)."""
+    (Path(td) / "a").mkdir()
+    x = _recon(str(Path(td) / "a"))
+    x.win("SR24", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="M1")
+    record: Path = _run_dir(x.repo) / "w3-close.json"
+    closes: list = json.loads(record.read_text(encoding="utf-8"))
+    closes[-1]["withdrawn"] = [{"old": {f"{TP}::test_a": [SL_A]}}]
+    record.write_text(json.dumps(closes, ensure_ascii=False), encoding="utf-8")
+    bad: str = "철회 창 w3 close 기록의 `withdrawn` 칸 꼴이 틀리다 — 걷은 집행 원소를 셀 수 없다"
+    x.verify("SR24 꼴 틀림", 1, bad)
+    x.open("SR24 뒤 창", "code", "0C", 0, reason="끝맞춤")
+    x.close("SR24 뒤 창", 1, bad)
+    (Path(td) / "b").mkdir()
+    y = _recon(str(Path(td) / "b"))
+    (y.folder / "stub-candidates" / f"{y.opened(1)['g1_digest']}.json").unlink()
+    y.open("SR24 후보 없음", "change", "S1", 0, reason="철회", ref="M1")
+    y.edit(TP, "assert product() == 10", SL_A)
+    y.close("SR24 후보 없음", 1, "w1 이 결속한 확정 후보를 읽지 못했다 — 뺀 항목 대조 실행 불능(")
+    return x.fails + y.fails
+
+
+def sr25(td: str) -> "list[str]":
+    """집행 창 고르기 — w1(S1)이 뺀 V1(test_a)을 · 확정 둘째가 S1 에 더한 남은 V4(같은 파일 test_b 기대 추가 · M2)를 w3 재승인반영이
+    집행 → 재상정 M1 → 철회가 test_a 만 되돌림 → close 0(그 파일에서 뺀 항목 V 를 집행한 창은 w1 하나)."""
+    v4 = dict(_vs("V4", f"{TP}::test_b", expect_add=1), basis="M2 #1")
+    x = _two_done(td)
+    x.bind(_snap(SL_V1, SL_V2, v4), 1, SL_PLAN, {"S1": {"v": ["V4"]}})
+    x.win("SR25", 3, "change", "S1", (TP, "assert product() + 0 == 10", "assert product() + 0 == 10\n    assert product() > 0"),
+          reason="재승인반영", ref=SL_AT[1])
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2, v4), 2, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR25", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR25", 0, "개별 감사 1", absent=(SR_NOTE,))
+    return x.fails
+
+
+def sr26(td: str) -> "list[str]":
+    """뺀 add V 의 철회 — V1 이 새 케이스 test_new 를 더함(w1) → 재상정 → 철회가 test_new 를 지움 → close 0(케이스 감소 red 없음 · 기록
+    cases_added) → verify green."""
+    v1 = _vs("V1", f"{TP}::test_new", expect_add=1, verb="add")
+    new: str = "\n\ndef test_new():\n    assert product() > 0\n"
+    x = _Lane(td, _snap(v1, SL_V2))
+    x.open("SR26", "change", "S1", 0)
+    x.write({TP: SL_BASE + new})
+    x.close("SR26", 0)
+    x.audit(1)
+    x.win("SR26", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.win("SR26 철회", 3, "change", "S1", (TP, new, ""), reason="철회", ref="M1")
+    x.need("SR26 기록", [(e["unit"], e["cases_added"]) for e in x.last().get("withdrawn", []) if e["unit"] != "<module>"]
+           == [("test_new", [f"{TP}::test_new"])], x.last().get("withdrawn"))
+    x.verify("SR26", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
 def _respec(x: _Lane, text: str) -> None:
     (x.folder / "design-spec.md").write_text(text, encoding="utf-8")
 
@@ -5904,7 +6330,9 @@ SLICE_CASES: "dict[str, Callable[[str], list[str]]]" = {
         sw1, sw2, sw3, sw4, sw5, sw6, sw7, sw8, sw8b, sw8c, sw9, sw10a, sw10b, sw10c, sw10d, sw10e, sw10f, sw10g, sw10h, sw10i, sw10j,
         sw10k, sw10l, sw11, sw11b, sw12, sw13, sw14, sw14b, sw15, sw16, sw17, sw17b, sw17c, sw17d, sw18, sw19, sw19b, sw20, sw20b, sw21a,
         sw21b, sw22, sw22b, sw22c, sw23, sw24, sw25, sw26, sw27, sw28, sw29, sw30, sw30b, sw31, sw32, sw33, sw34, sw34b, sw35, sw36, sw37,
-        sw38, sw39, sw40, sw41, sv1, sv2, sv3, sv4, sv5, sv6, sv7, sv8, sv9, sv10, sv11, sv12, sv12b, sv12c, sv12d, sv12e, sv12f, sv12g)}
+        sw38, sw39, sw40, sw41, sv1, sv2, sv3, sv4, sv5, sv6, sv7, sv8, sv9, sv10, sv11, sv12, sv12b, sv12c, sv12d, sv12e, sv12f, sv12g,
+        sr1, sr2, sr3, sr4, sr5, sr6, sr7, sr8, sr9, sr10, sr11, sr12, sr13, sr14, sr15, sr16, sr17, sr18, sr19, sr20, sr21, sr22, sr23,
+        sr24, sr25, sr26)}
 BIND_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (b1, b2, b3, b4, b5)}
 ORIGIN_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (o1, o2)}
 STRICT_GROUPS: "dict[str, dict[str, Callable[[str], list[str]]]]" = {"slice": SLICE_CASES, "bind": BIND_CASES, "origin": ORIGIN_CASES}
@@ -6517,6 +6945,46 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
         ("            elif qs:", "            elif len(ps) > 1 and len(qs) > 1:"),)),
     ("(1, m>1) · (k>1, 1) 무리는 경로 안 보고 정렬 첫 후보와 짝", "behavior_guard.py", "pair", (
         ("            elif qs:", "            elif len(ps) == 1 or len(qs) == 1:\n                maps.pair(ps[0], qs[0])\n            elif qs:"),)),
+# 철회 창(2.46.10 ②-a) — 원문 복귀 판정 · 까닭 줄 · 걷은 원소 집행 셈 · 읽기 실패
+    ("철회 — 집행 창 기준 원문 대조 끔", "behavior_guard.py", "slice#SR12", (("        if sb.defs.get(u) != sx.defs.get(u):", "        if False:"),)),
+    ("철회 — 집행 창 뒤 다른 창이 바꾼 단위 대조 끔", "behavior_guard.py", "slice#SR14", (
+        ("        if sa.defs.get(u) != sf.defs.get(u):", "        if False:"),)),
+    ("철회 — 바로 뒤 창이 없으면 집행 창에서 뺌(철회 창 자신의 기준 판 안 씀)", "behavior_guard.py", "slice#SR9", (
+        ('        if m >= n or not c or o.get("reason") == "철회" or o.get("slice") != sid or o.get("kind") != kind:',
+         '        if m >= n or not c or o.get("reason") == "철회" or o.get("slice") != sid or o.get("kind") != kind or i + 1 >= len(windows):'),)),
+    ("철회 — 남은 V 케이스 단위 막음 끔", "behavior_guard.py", "slice#SR13", (
+        ('            left: "list[str]" = sorted({u for k in kept_keys for u in units if _key_in_unit(k, p, u)})',
+         '            left: "list[str]" = []'),)),
+    ("철회 — 남은 V 도 집행한 파일의 재료 막음 끔", "behavior_guard.py", "slice#SR15", (
+        ('if src["kept"] and set(units) - hit_units else "")', 'if False else "")'),)),
+    ("철회 — 클래스를 메서드 단위로 안 봄", "behavior_guard.py", "slice#SR6", (
+        ("        if ca is not None and cb is not None and ca[0] == cb[0]:", "        if False:"),)),
+    ("철회 — 정의 밖 줄을 줄 단위 대신 통째로", "behavior_guard.py", "slice#SR10", (
+        ("        if (now_a - now_b) - (then - was) or (now_b - now_a) - (was - then):",
+         "        if sb.plain != sx.plain or sa.plain != sf.plain:"),)),
+    ("철회 — 정의 밖 줄 차례만 바뀜 거절 끔", "behavior_guard.py", "slice#SR19", (("        if now_a == now_b:\n", "        if False:\n"),)),
+    ("철회 — 집행 창을 뺀 항목 V 집행과 무관하게 고름", "behavior_guard.py", "slice#SR25", (
+        ("            for case, hit in got.mine.items():", '            for case, hit in last.get("approved_hits", {}).items():'),)),
+    ("철회 — 근거 항목 좁힘 끔(지금 확정에 없는 V 모두 뺀 V)", "behavior_guard.py", "slice#SR16", (
+        ('_basis_items(str(v.get("basis", ""))) & removed', "set(removed)"),)),
+    ("철회 — close 기록 withdrawn 안 적음", "behavior_guard.py", "slice#SR1+SR21", (('        closes[-1]["withdrawn"] = withdrawn', "        pass"),)),
+    ("철회 — close 앞 창 누계에서 걷은 원소 안 뺌", "behavior_guard.py", "slice#SR21", (
+        ('    prior: "list[tuple[dict, dict]]" = [(o, _live_last(m, c[-1], gone_index)) for m, o, c in every if c]',
+         '    prior: "list[tuple[dict, dict]]" = [(o, c[-1]) for m, o, c in every if c]'),)),
+    ("철회 — verify 집행 셈에서 걷은 원소 안 뺌", "behavior_guard.py", "slice#SR21", (
+        ('        live: "list[tuple[int, dict, list[dict]]]" = _live_windows(windows)', '        live: "list[tuple[int, dict, list[dict]]]" = windows'),)),
+    ("철회 — 철회 창에도 창 단위 미검출", "behavior_guard.py", "slice#SR23", (
+        ('if kind == "change" and sid is not None and opened.get("reason") != "철회" else [])',
+         'if kind == "change" and sid is not None else [])'),)),
+    ("철회 — 되돌린 단위의 케이스 증감을 red 로", "behavior_guard.py", "slice#SR26", (("    if w.withdrawn_units:", "    if False:"),)),
+    ("철회 — 감사 요청 철회 키 글 빠뜨림", "behavior_guard.py", "slice#SR1", (("            elif unit[0].startswith(WITHDRAW_KEY):", "            elif False:"),)),
+    ("철회 — 감사 요청 자료에 철회 단위 원문 빠뜨림", "behavior_guard.py", "slice#SR1", (
+        ("            elif unit.startswith(WITHDRAW_KEY):", "            elif False:"),)),
+    ("철회 — 결속 후보 못 읽으면 대조 밖(실행 불능 끔)", "behavior_guard.py", "slice#SR24", (
+        ('            raise RunError(f"{label} 이 결속한 확정 후보를 읽지 못했다 — 뺀 항목 대조 실행 불능({exc})") from None', "            return {}"),)),
+    ("철회 — 꼴 틀린 withdrawn 을 건너뜀(실행 불능 끔)", "behavior_guard.py", "slice#SR24", (
+        ('            raise RunError(f"철회 창 w{n} close 기록의 `withdrawn` 칸 꼴이 틀리다 — 걷은 집행 원소를 셀 수 없다") from None',
+         "            continue"),)),
 )
 
 
@@ -6628,7 +7096,7 @@ def main() -> int:
                               "raises 부르는 꼴 · V 원소 고정)", norm_checks),
                              ("창 절차(모드 동결 · digest · rebind · 옛 기록 · support/suite 위임)", window_checks),
                              ("verify(세 줄 · 감사 키 일대일 · r5 · 보충 · 승인 V 흔적 · suite 대조)", verify_checks),
-                             (f"엄격 실행 — 창 차례 · 까닭 · 슬라이스 허용 · 창 단위 미검출 · verify({len(SLICE_CASES)}사례)",
+                             (f"엄격 실행 — 창 차례 · 까닭 · 슬라이스 허용 · 창 단위 미검출 · 철회 · verify({len(SLICE_CASES)}사례)",
                               lambda: strict_checks("slice")),
                              (f"엄격 실행 — 명세 sha 결속({len(BIND_CASES)}사례)", lambda: strict_checks("bind")),
                              (f"G2 원점(F4-204 · {len(ORIGIN_CASES)}사례)", lambda: strict_checks("origin"))):

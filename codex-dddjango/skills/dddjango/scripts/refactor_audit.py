@@ -3672,7 +3672,8 @@ def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
     표 · G2 verify 와 같은 셈) · 기대 추가는 적은 V 가 하나면 그 창 추가 ≥ 1 · 여럿이면 그 창 추가 ≥ 덧값 합일 때 모두(못 채우거나
     한 V 가 두 줄로 적었으면 결속하지 않는다). 적은 V 의 슬라이스가 갈리면 가장 앞 슬라이스의 V 만 owner 로 본다(그 창이 먼저 집행한
     몫 — 뒤 슬라이스 V 의 같은 원소는 아직 안 한 원소로 남아 G1′ 에서 고친다 · 덧값 합도 그 V 들의 합) · 슬라이스를 못 읽는 V 가 끼면
-    결속하지 않는다. 증거로 쓰려던 open · close 가 JSON 이 아니거나 필수 칸 자료형이 틀리면 실행 불능이다."""
+    결속하지 않는다. 뒤 철회 창이 걷은 집행 원소(behavior_guard `_withdrawn_index` · `_live_last`)는 그 창 마지막 close 에서 빼고 센다.
+    증거로 쓰려던 open · close 가 JSON 이 아니거나 필수 칸 자료형이 틀리면(철회 창 `withdrawn` 칸 포함) 실행 불능이다."""
     m = re.search(r"실행 · G0 승인 (\S+)", _read(Path(folder) / "refactor-scope.md"))
     if not m:
         return []
@@ -3685,6 +3686,28 @@ def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
     confirmed: "list[tuple[str, str]]" = []
     out: "list[_PastWindow]" = []
     guard = None
+    index: "dict[int, dict]" = {}
+    records: "list[tuple[int, dict, list]]" = []
+    for n0, p0 in sorted(opens):                             # 뒤 철회 창이 걷은 집행 원소 — 증거에서 뺀다(같은 JSON 대조 · 같은 글)
+        if upto is not None and n0 >= upto:
+            break
+        got: list = []
+        for path0 in (p0, p0.with_name(f"w{n0}-close.json")):
+            if not path0.is_file():
+                got.append([])
+                continue
+            try:
+                got.append(json.loads(path0.read_text(encoding="utf-8")))
+            except (OSError, ValueError, UnicodeDecodeError):
+                raise ToolError(f"창 기록 `{path0.name}` 이 JSON 이 아니다 — 닫힌 창 기준선을 고를 수 없다") from None
+        if isinstance(got[0], dict) and isinstance(got[1], list) and all(isinstance(c, dict) for c in got[1]):
+            records.append((n0, got[0], got[1]))
+    if records:
+        guard = _guard_module()
+        try:
+            index = guard._withdrawn_index(records)
+        except guard.RunError as exc:
+            raise ToolError(f"{exc} — 닫힌 창 기준선을 고를 수 없다") from None
     for n, open_path in sorted(opens):
         if upto is not None and n >= upto:
             break
@@ -3748,6 +3771,8 @@ def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
                 break
         if snap is None:
             continue                                         # 결속 판을 되살리지 못함 — 증거로 쓰지 않는다
+        if guard is not None:
+            last = guard._live_last(n, last, index)
         hits: dict = last["approved_hits"]
         executed: "dict[tuple, object]" = {}
         slice_no: "dict[str, int | None]" = {}

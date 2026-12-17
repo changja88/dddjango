@@ -5131,6 +5131,38 @@ def join_flow_cases(fails: "list[str]", td: Path) -> None:
         expect(fails, f"{name} 옛 꼴 창은 지금 길(슬라이스 없는 허용 표) → changes green", old.ch(), 0, "닫힌 창 기준선 1(w1)", "red 0")
 
 
+def closed_window_withdraw_cases(fails: "list[str]", td: Path) -> None:
+    """이음(2.46.10 ②-a) — 진짜 behavior_guard 가 쓴 S1 창 기록(V1 «assert True» 집행) 뒤 `철회` 창 기록이 그 원소를 걷으면 진짜 refactor_audit
+    의 닫힌 창 결속에서 빠진다(behavior_guard `_withdrawn_index` · `_live_last` — 같은 셈): G1′ 이 V1 옛 원문을 다시 써도 «집행된 원소» 보존
+    red 가 서지 않는다 · `withdrawn` 칸 꼴이 틀리면 실행 불능(같은 글)."""
+    kept: str = f"닫힌 창 w1 에서 집행된 V1 원소({CW_POLICY}::test_rule · «assert True»)가 지금 명세에 없다"
+    lane = JoinLane(td, "jw")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    lane.decide("20261006-0950", PL_USER.format("0950"))
+    expect(fails, "JW1 C1 --gate → green", lane.confirm("20261006-0955"), 0, "red 0 · gate")
+    expect(fails, "JW2 S1 변경 창 open", lane.open("change", "--slice", "S1"), 0, " · 슬라이스 S1 · 차례")
+    lane.commit(CW_POLICY, JN_POLICY.replace("assert True", "assert 1 == 1"), "S1")
+    expect(fails, "JW3 S1 close → 감사 요청 키 1", lane.guard("close"), 0, "감사 요청 키 1")
+    _cb_audit(lane.f, JN_RUN, 1)
+    lane.plan(vs=V1_TEXT.replace("«assert True»", "«assert 1 == 1»") + JN_V2, edits="없음\n", adm=JN_ADM)
+    expect(fails, "JW4 G1′ 이 집행된 V1 옛 원문을 다시 씀 → red(보존)", lane.ch(), 2, kept)
+    closed: dict = json.loads((lane.run_dir / "w1-close.json").read_text(encoding="utf-8"))[-1]
+    opened: dict = lane.rec(1)
+    (lane.run_dir / "w2-open.json").write_text(json.dumps(dict(opened, window=2, reason="철회", ref="M1"), ensure_ascii=False),
+                                               encoding="utf-8")
+    gone: dict = {"window": 1, "path": CW_POLICY, "unit": "test_rule", "old": {f"{CW_POLICY}::test_rule": ["assert True"]}, "add": {},
+                  "cases_added": [], "cases_removed": []}
+    withdraw: dict = dict(closed, verdict="audit", closed="2026-10-06T15:01:00Z", approved_hits={}, keys=[], dispositions=[],
+                          withdrawn=[gone])
+    (lane.run_dir / "w2-close.json").write_text(json.dumps([withdraw], ensure_ascii=False), encoding="utf-8")
+    got = lane.ch()
+    expect(fails, "JW5 철회 창(w2)이 그 원소를 걷음 → 보존 red 없음 · green", (got[0] if kept not in got[1] else 9, got[1]), 0, "red 0")
+    (lane.run_dir / "w2-close.json").write_text(json.dumps([dict(withdraw, withdrawn=[{"old": gone["old"]}])], ensure_ascii=False),
+                                               encoding="utf-8")
+    expect(fails, "JW6 철회 창 기록 `withdrawn` 꼴 틀림 → 실행 불능(같은 글)", lane.ch(), 1,
+           "철회 창 w2 close 기록의 `withdrawn` 칸 꼴이 틀리다 — 걷은 집행 원소를 셀 수 없다 — 닫힌 창 기준선을 고를 수 없다")
+
+
 # ── 새-2 — 갈래 `framework 새 모듈` · `프로젝트 합성` 닫힌 목록 ───────────────────────────────────────
 FW_NEW: str = "framework/httpx/api_call.py"
 
@@ -8925,6 +8957,11 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
     ("열린 창 기록 dirty 꼴 틀림을 실행 불능 글로 안 받음(RD-C34c)",
      (("    except (ValueError, KeyError, TypeError, AttributeError):\n        raise ToolError(f\"창 open 기록",
        "    except (ValueError, KeyError, TypeError):\n        raise ToolError(f\"창 open 기록"),), "baseline_subdir_cases"),
+    # 철회 창(2.46.10 ②-a) — 뒤 철회가 걷은 집행 원소를 닫힌 창 결속에서 뺀다 · `withdrawn` 꼴 틀림은 실행 불능
+    ("철회가 걷은 원소를 닫힌 창 결속에 그대로 셈", (("            last = guard._live_last(n, last, index)", "            last = last"),),
+     "closed_window_withdraw_cases"),
+    ("꼴 틀린 `withdrawn` 을 실행 불능 대신 빈 색인으로", (('            raise ToolError(f"{exc} — 닫힌 창 기준선을 고를 수 없다") from None',
+                                                 "            index = {}"),), "closed_window_withdraw_cases"),
 )
 def _worker_cap() -> int:
     """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
@@ -9045,6 +9082,7 @@ def main() -> int:
         plan_expose_cases(fails, td)
         strict_window_cases(fails, td)
         join_flow_cases(fails, td)
+        closed_window_withdraw_cases(fails, td)
         framework_new_cases(fails, td)
         compose_closed_cases(fails, td)
         deps_cases(fails, td)
