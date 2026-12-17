@@ -106,17 +106,19 @@ def _git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
 
 
-def _project(td: Path, files: "dict[str, str] | None" = None) -> Path:
-    repo: Path = td / "proj"
-    repo.mkdir(parents=True)
-    _git(repo, "init", "-q", "-b", "main")
-    _git(repo, "config", "user.email", "t@t")
-    _git(repo, "config", "user.name", "t")
+def _project(td: Path, files: "dict[str, str] | None" = None, sub: str = "") -> Path:
+    """합성 git 저장소의 프로젝트 루트 — `sub`(`sub/` 꼴)를 주면 git 뿌리 아래 그 폴더가 프로젝트다(하위 폴더 프로젝트)."""
+    root: Path = td / "proj"
+    root.mkdir(parents=True)
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "t@t")
+    _git(root, "config", "user.name", "t")
+    repo: Path = root / sub if sub else root
     for rel, body in (files or FILES).items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(body, encoding="utf-8")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "base")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
     return repo
 
 
@@ -1435,8 +1437,8 @@ def _default_plan(vs: str) -> str:
 class ChangesLane:
     """changes 픽스처 — 합성 저장소 · G0 ⓐ M1 · M2 · 명세(V · 입장 표 · 다른 BC 편집 · 해소 표) · 지원 기록."""
 
-    def __init__(self, td: Path, name: str, files: "dict[str, str] | None" = None) -> None:
-        self.repo: Path = _project(td / name, files or DEPS_FILES)
+    def __init__(self, td: Path, name: str, files: "dict[str, str] | None" = None, sub: str = "") -> None:
+        self.repo: Path = _project(td / name, files or DEPS_FILES, sub)
         self.folder, self.anchor = _res_folder(self.repo, [row(1, V_B9, where=P_LOC), row(2, V_B9, where=C_LOC)],
                                                ["M1 | ddd-01#1 | 채택 | | ", "M2 | ddd-01#2 | 채택 | | "])
         self.scope_base: str = (f"실행 · G0 승인 20261004-1900 · 모드 리팩토링 · audit 20260927-0250 · build_anchor "
@@ -2292,6 +2294,55 @@ def closed_window_shared_cases(fails: "list[str]", td: Path) -> None:
     respec(cw, v1 + V2_TEXT + v3.replace("«assert True»", "«assert 1 == 1»"), "V1 · V3")
     check("RD-W26 같은 슬라이스(S1) V1 · V3 · G1′ 이 V3 만 지금 글로 → red(보존 줄 V3 · 현장 꼴)", cw.ch(), 2,
           lines=(kept("V3", "«assert True»"),), not_lines=(old_red("V1"),))
+
+
+def baseline_subdir_cases(fails: "list[str]", td: Path) -> None:
+    """하위 폴더 프로젝트의 창 기준선 읽기(현장 보고 밖 ④ 덧) — 같은 레인을 git 뿌리 = 프로젝트 · 뿌리 아래 `sub/` = 프로젝트로 두고
+    견준다. 창 open 기록은 진짜 behavior_guard `open`(기능 모드 0T)이 쓴다 — `dirty` 키는 git 뿌리 기준이다. 열린 창(`_baseline_reader` ·
+    `changes --baseline`)과 닫힌 창(`_past_reader`) 기준선은 head 블롭(지금 시험에 없는 원문) · dirty0(head 보다 먼저)를 뿌리 프로젝트와
+    같은 원문으로 읽는다 — 읽지 못하면 이미 있는 `add` 케이스를 놓치거나(거짓 green) 옛 원문을 head 에서 찾는다."""
+    def red_line(got: "tuple[int, str]", *parts: str) -> bool:
+        return any(all(p in ln for p in parts) for ln in got[1].splitlines() if ln.strip().startswith(("red:", "실행 불능")))
+
+    def check(label: str, got: "tuple[int, str]", code: int, must: "tuple[str, ...]" = (),
+              lines: "tuple[tuple[str, ...], ...]" = (), not_lines: "tuple[tuple[str, ...], ...]" = ()) -> None:
+        bad: "list[tuple[str, ...]]" = [g for g in lines if not red_line(got, *g)] + [g for g in not_lines if red_line(got, *g)]
+        expect(fails, label, (got[0] if not bad else 9, got[1] + (f"\n줄 단언 어긋남: {bad}" if bad else "")), code, *must)
+    gone: bytes = b"def test_gone() -> None:\n    assert 410\n"
+    rule_dirty: bytes = b"def test_rule() -> None:\n    assert 2 == 2\n"
+    add_red: "tuple[str, ...]" = (f"V2 시험 {CW_GONE} add 케이스가 기준 판에 이미 있다",)
+    old_red: "tuple[str, ...]" = (f"V1 시험 {CW_RULE} 바뀌는 기대 «assert True» 원문이 기준 판 케이스에 없다",)
+    no_case: "tuple[str, ...]" = ("케이스가 기준 판에 없다",)
+    for sub in ("", "sub/"):
+        for dirty_rule in (False, True):
+            tag: str = f"RD-C34{'b' if dirty_rule else ''} {'하위 폴더' if sub else '뿌리(대조)'} 프로젝트"
+            lane = ChangesLane(td, f"bsub{len(sub)}{int(dirty_rule)}", sub=sub)
+            (lane.repo / CW_API).write_bytes(gone)                       # 창 기준선의 미추적 add 케이스(dirty0)
+            if dirty_rule:
+                (lane.repo / CW_POLICY).write_bytes(rule_dirty)          # 창 기준선의 미커밋 원문(dirty0 ≠ head 블롭)
+            opened_got = _cb_guard(lane.repo, "open", str(lane.folder), "--kind", "test", "--mode", "feature")
+            rec: Path = lane.folder / "behavior" / "20261004-1900" / "w1-open.json"
+            opened: dict = json.loads(rec.read_text(encoding="utf-8")) if rec.is_file() else {}
+            keys: "list[str]" = sorted(opened.get("dirty", {}))
+            want_keys: "list[str]" = sorted(sub + p for p in [CW_API] + ([CW_POLICY] if dirty_rule else []))
+            expect(fails, f"{tag} · behavior_guard open 기록의 dirty 키 = git 뿌리 기준 {want_keys}",
+                   (opened_got[0] if keys == want_keys else 9, f"{opened_got[1]}\n키 {keys}"), 0)
+            (lane.repo / CW_API).unlink()                                # 창 뒤 지금 시험은 기준선과 다르게
+            (lane.repo / CW_POLICY).write_text("def test_rule() -> None:\n    assert 1 == 1\n", encoding="utf-8")
+            want: "dict[str, bytes]" = {CW_POLICY: rule_dirty if dirty_rule else DEPS_FILES[CW_POLICY].encode(), CW_API: gone}
+            for name, make in (("열린 창 `_baseline_reader`", lambda: ra._baseline_reader(lane.repo, rec)),
+                               ("닫힌 창 `_past_reader`", lambda: ra._past_reader(lane.repo, ra._PastWindow(1, opened, rec.name, {})))):
+                got_r = _tried(lambda: (lambda r: {p: _tried(lambda: r(p)) for p in want})(make()))
+                expect(fails, f"{tag} · {name} — head 블롭 · dirty0 를 뿌리 프로젝트와 같은 원문으로", (0 if got_r == want else 9, str(got_r)), 0)
+            check(f"{tag} · changes --baseline V1 · V2 → red(이미 있는 add 케이스{' · dirty0 에 없는 옛 원문' if dirty_rule else ''})",
+                  lane.ch("--baseline", str(rec)), 2, ("기준선 창 open 기록",), lines=(add_red,) + ((old_red,) if dirty_rule else ()),
+                  not_lines=(no_case,) + (() if dirty_rule else (old_red,)))
+            lane.spec(V2_TEXT, EDIT_LINE, CH_ROW_M2)
+            check(f"{tag} · changes --baseline V2(add) 만 → red(이미 있는 add 케이스)", lane.ch("--baseline", str(rec)), 2,
+                  ("기준선 창 open 기록 · red 1",), lines=(add_red,))
+    bad_rec: Path = td / "bsub-list-dirty.json"
+    bad_rec.write_text(json.dumps({"window": 1, "kind": "test", "head": "HEAD", "dirty": ["x"]}), encoding="utf-8")
+    check("RD-C34c 창 open 기록의 dirty 가 객체가 아님 → 실행 불능(기록 글)", lane.ch("--baseline", str(bad_rec)), 1, ("에 head · dirty 가 없다",))
 
 
 GP_ADM_KEPT: str = "".join(ln for ln in V_SPEC_ROWS.splitlines(keepends=True) if "컨트롤러 404 응답" not in ln)
@@ -8860,6 +8911,20 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
     ("묶음 머리 예 줄을 진짜 번호로(RR13)", (('"| M<n> | 해소 | application/<bc>/domain_layer', '"| M3 | 해소 | application/<bc>/domain_layer'),),
      "row_reading_cases"),
     ("해소 판정 표 앞 `|` 없는 행 알림 끔(RR12)", (("    bare: str = _bare_rows_tail(spec)", '    bare: str = ""'),), "row_reading_cases"),
+    ("열린 창 기준선 head 블롭을 git 뿌리 기준 경로로(RD-C34)",
+     (('"cat-file", "blob", f"{head}:./{rel}"], capture_output=True)\n        return p.stdout',
+       '"cat-file", "blob", f"{head}:{rel}"], capture_output=True)\n        return p.stdout'),), "baseline_subdir_cases"),
+    ("닫힌 창 기준선 head 블롭을 git 뿌리 기준 경로로(RD-C34)",
+     (('blob = subprocess.run(["git", "-C", str(project), "cat-file", "blob", f"{head}:./{rel}"]',
+       'blob = subprocess.run(["git", "-C", str(project), "cat-file", "blob", f"{head}:{rel}"]'),), "baseline_subdir_cases"),
+    ("열린 창 기준선 dirty 키를 안 깎음(RD-C34 · RD-C34b)",
+     (('dirty: dict = _project_dirty(project, opened.get("dirty") or {})', 'dirty: dict = opened.get("dirty") or {}'),),
+     "baseline_subdir_cases"),
+    ("닫힌 창 기준선 dirty 키를 안 깎음(RD-C34 · RD-C34b)",
+     (('dirty: dict = _project_dirty(project, w.opened["dirty"])', 'dirty: dict = w.opened["dirty"]'),), "baseline_subdir_cases"),
+    ("열린 창 기록 dirty 꼴 틀림을 실행 불능 글로 안 받음(RD-C34c)",
+     (("    except (ValueError, KeyError, TypeError, AttributeError):\n        raise ToolError(f\"창 open 기록",
+       "    except (ValueError, KeyError, TypeError):\n        raise ToolError(f\"창 open 기록"),), "baseline_subdir_cases"),
 )
 MUTATION_WORKERS: int = min(8, os.cpu_count() or 2)
 
@@ -8962,6 +9027,7 @@ def main() -> int:
         g1_partial_cases(fails, td)
         closed_window_cases(fails, td)
         closed_window_shared_cases(fails, td)
+        baseline_subdir_cases(fails, td)
         resolution_change_cases(fails, td)
         c_basis_cases(fails, td)
         c_basis_flow_cases(fails, td)

@@ -1231,7 +1231,8 @@ def cmd_open(folder: Path, repo: Path, kind: str, mode: str, slice_cell: "str | 
 # ── close ────────────────────────────────────────────────────────────────────
 
 def _record_dirty(repo: Path, opened: dict) -> "dict[str, dict]":
-    """open 기록의 미커밋 원문(키는 git 뿌리 기준)을 프로젝트 기준 경로로 — 프로젝트 밖 키는 뺀다(검토 B3)."""
+    """open 기록의 미커밋 원문(키는 git 뿌리 기준)을 프로젝트 기준 경로로 — 프로젝트 밖 키는 뺀다(검토 B3). refactor_audit 의 창
+    기준선 읽기(`_project_dirty`)도 이것을 부른다 — 기록 키 계약을 바꾸면 그쪽도 함께 본다."""
     pre: str = _prefix(repo)
     return {p[len(pre):]: e for p, e in opened["dirty"].items() if p.startswith(pre)}
 

@@ -3528,21 +3528,22 @@ def load_candidate(folder: Path, candidate_digest: str) -> dict:
 
 
 def _baseline_reader(project: Path, record: "Path | None") -> "Callable[[str], bytes | None]":
-    """«바뀌는 기대» 기준 판 읽기 — 창 open 기록이면 head 블롭 + dirty0(b64) · 아니면 지금 파일."""
+    """«바뀌는 기대» 기준 판 읽기 — 창 open 기록이면 head 블롭 + dirty0(b64) · 아니면 지금 파일. 경로는 프로젝트 기준이다(블롭은
+    `<head>:./<경로>` · dirty0 키는 `_project_dirty` — 하위 폴더 프로젝트도)."""
     if record is None:
         return lambda rel: (project / rel).read_bytes() if (project / rel).is_file() else None
     try:
         opened: dict = json.loads(_read(record))
         head: str = opened["head"]
-        dirty: dict = opened.get("dirty") or {}
-    except (ValueError, KeyError, TypeError):
+        dirty: dict = _project_dirty(project, opened.get("dirty") or {})
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise ToolError(f"창 open 기록 `{record}` 에 head · dirty 가 없다") from None
 
     def read(rel: str) -> "bytes | None":
         if rel in dirty:
             b64 = (dirty[rel] or {}).get("b64")
             return base64.b64decode(b64) if b64 is not None else None
-        p = subprocess.run(["git", "-C", str(project), "cat-file", "blob", f"{head}:{rel}"], capture_output=True)
+        p = subprocess.run(["git", "-C", str(project), "cat-file", "blob", f"{head}:./{rel}"], capture_output=True)
         return p.stdout if p.returncode == 0 else None
     return read
 
@@ -3582,6 +3583,16 @@ def _guard_module():  # noqa: ANN202
     except Exception as exc:  # noqa: BLE001
         raise ToolError(f"behavior_guard 를 불러오지 못했다 — {type(exc).__name__}: {exc}") from exc
     return behavior_guard
+
+
+def _project_dirty(project: Path, dirty: dict) -> dict:
+    """창 open 기록의 `dirty`(키는 git 뿌리 기준)를 프로젝트 기준 키로 — 깎는 계약은 behavior_guard `_record_dirty` 한 곳(프로젝트 밖
+    키는 뺀다). git 접두를 못 읽으면 실행 불능."""
+    guard = _guard_module()
+    try:
+        return guard._record_dirty(project, {"dirty": dirty})
+    except guard.RunError as exc:
+        raise ToolError(f"이 프로젝트의 git 접두(`rev-parse --show-prefix`)를 못 읽는다 — 창 기준선 실행 불능({exc})") from None
 
 
 def _utc(value: object) -> "datetime | None":
@@ -3767,11 +3778,12 @@ def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
 
 def _past_reader(project: Path, w: _PastWindow) -> "Callable[[str], bytes | None]":
     """닫힌 창 기준선 읽기(F-B1R-5 · 설계 v2 §1-5) — «없음»(dirty 지운 표식 · head 에 경로 없음)과 «읽지 못함»(head 조회 실패 ·
-    dirty b64 누락 · b64 깨짐 · blob 조회 실패)을 가른다. 읽지 못함은 실행 불능이다(쓰려던 증거)."""
+    dirty b64 누락 · b64 깨짐 · blob 조회 실패)을 가른다. 읽지 못함은 실행 불능이다(쓰려던 증거). 경로는 `_baseline_reader` 처럼
+    프로젝트 기준이다."""
     head: str = w.opened["head"]
-    dirty: dict = w.opened["dirty"]
     if subprocess.run(["git", "-C", str(project), "cat-file", "-e", f"{head}^{{commit}}"], capture_output=True).returncode != 0:
         raise ToolError(f"창 기록 `{w.where}` 의 head {head[:12]} 를 읽지 못한다 — 닫힌 창 기준선")
+    dirty: dict = _project_dirty(project, w.opened["dirty"])
 
     def read(rel: str) -> "bytes | None":
         if rel in dirty:
@@ -3791,7 +3803,7 @@ def _past_reader(project: Path, w: _PastWindow) -> "Callable[[str], bytes | None
             raise ToolError(f"창 기록 `{w.where}` 의 head {head[:12]} 에서 `{rel}` 을 찾지 못한다(git ls-tree 실패)")
         if not listed.stdout:
             return None
-        blob = subprocess.run(["git", "-C", str(project), "cat-file", "blob", f"{head}:{rel}"], capture_output=True)
+        blob = subprocess.run(["git", "-C", str(project), "cat-file", "blob", f"{head}:./{rel}"], capture_output=True)
         if blob.returncode != 0:
             raise ToolError(f"창 기록 `{w.where}` 의 head {head[:12]} 에서 `{rel}` 블롭을 읽지 못한다")
         return blob.stdout
