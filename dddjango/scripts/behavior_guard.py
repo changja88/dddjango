@@ -3365,6 +3365,61 @@ def _mark_fixtures(tree: "ast.Module | None") -> "set[str]":
             for x in _usefixtures_in(stmt)}
 
 
+_PLAIN_DECORATORS: "frozenset[str]" = frozenset({"staticmethod", "classmethod", "property"})
+_DYNAMIC_REQUESTS: "frozenset[str]" = frozenset({"getfixturevalue", "getfuncargvalue"})
+
+
+def _mark_seen(expr: "ast.expr | None") -> bool:
+    """표지 식을 글자로 읽을 수 있는가 — `pytest.mark.<이름>` · `mark.<이름>`(과 그 호출) · 그것들의 목록 · 튜플 · 덧셈."""
+    if isinstance(expr, (ast.List, ast.Tuple)):
+        return all(_mark_seen(e) for e in expr.elts)
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+        return _mark_seen(expr.left) and _mark_seen(expr.right)
+    head: "ast.expr | None" = expr.func if isinstance(expr, ast.Call) else expr
+    attrs: "list[str]" = []
+    while isinstance(head, ast.Attribute):
+        attrs.insert(0, head.attr)
+        head = head.value
+    return isinstance(head, ast.Name) and ((head.id == "pytest" and attrs[:1] == ["mark"] and len(attrs) > 1)
+                                           or (head.id == "mark" and len(attrs) > 0))
+
+
+def _reach_cut(unit: ast.stmt, tree: "ast.Module | None") -> bool:
+    """케이스가 닿는 픽스처 이름을 글자로 다 셀 수 없는 단위인가 — 단위 · 안 클래스가 기반 클래스를 가짐(물려받는 메서드 · 표지 ·
+    autouse 를 못 본다) · 단위 · 메서드 · 안 클래스의 데코레이터나 클래스 몸 · 모듈 `pytestmark` 에 글자 꼴(`pytest.mark.…` ·
+    `mark.…`)이 아닌 표지(들여온 표지 객체 `@uses_db` 등 — 픽스처 · staticmethod · classmethod · property 데코레이터는 읽음)."""
+    todo: "list[ast.stmt]" = [unit]
+    while todo:
+        node: ast.stmt = todo.pop()
+        if isinstance(node, ast.ClassDef):
+            if any(not (isinstance(b, ast.Name) and b.id == "object") for b in node.bases):
+                return True
+            if any("pytestmark" in _assigned(s) and not _mark_seen(getattr(s, "value", None)) for s in node.body):
+                return True
+            todo += [n for n in node.body if isinstance(n, (*_FUNCS, ast.ClassDef))]
+        for dec in getattr(node, "decorator_list", []):
+            if not (_mark_seen(dec) or _is_fixture_func(dec.func if isinstance(dec, ast.Call) else dec)
+                    or (isinstance(dec, ast.Name) and dec.id in _PLAIN_DECORATORS)):
+                return True
+    return any("pytestmark" in _assigned(s) and not _mark_seen(getattr(s, "value", None))
+               for s in (tree.body if tree is not None else []))
+
+
+def _dynamic_request(tree: "ast.Module | None") -> bool:
+    """모듈에 동적 요청의 흔적이 있는가 — `….getfixturevalue` · 옛 `….getfuncargvalue`, 또는 `request` 매개변수를 받는 함수가 그
+    이름을 속성 읽기(`request.param` · `request.node` …) 밖으로 씀(다른 호출에 넘김 · 다른 이름에 묶음 · 돌려줌 — 받은 쪽이 동적으로
+    요청할 수 있다)."""
+    for node in ast.walk(tree) if tree is not None else []:
+        if isinstance(node, ast.Attribute) and node.attr in _DYNAMIC_REQUESTS:
+            return True
+        if isinstance(node, _FUNCS) and any(a.arg == "request" for a in _params(node.args)):
+            read: "set[int]" = {id(sub.value) for sub in ast.walk(node) if isinstance(sub, ast.Attribute)}
+            if any(isinstance(sub, ast.Name) and sub.id == "request" and isinstance(sub.ctx, ast.Load) and id(sub) not in read
+                   for sub in ast.walk(node)):
+                return True
+    return False
+
+
 def _autouse(fn: ast.AST) -> bool:
     for dec in getattr(fn, "decorator_list", []):
         if isinstance(dec, ast.Call):
@@ -3530,13 +3585,15 @@ class _Space(NamedTuple):
     """모듈 최상위 이름공간의 픽스처 몫 — attrs = 속성 이름 → 픽스처 · names = 묶인 최상위 이름 전부 · exports = 정적 `__all__`(없으면
     None) · plugins = 그 모듈 `pytest_plugins` 속성(점 경로 — 별 import 로 들인 것 포함) · unknown = 정적으로 정하지 못한 까닭(빈 글이면
     다 봄) · external = 저장소 밖 모듈에서 `from m import x` 로 들인 (이름, 출처 `m.x`) 쌍(픽스처인지 모른다 — 사슬 픽스처 이름과
-    겹칠 때 · 케이스가 요청한 이름을 옛 · 새 파일이 서로 다른 출처에서 들일 때만 따진다)."""
+    겹칠 때 · 케이스가 요청한 이름을 옛 · 새 파일이 서로 다른 출처에서 들일 때만 따진다 — 저장소 안 모듈이 밖에서 들인 이름을 다시 들이면
+    그 출처를 이어받음) · dynamic = 그 모듈이나 따라 읽은 저장소 안 모듈에 동적 요청의 흔적(`_dynamic_request`)이 있음."""
     attrs: "dict[str, _Fix]"
     names: "frozenset[str]"
     exports: "frozenset[str] | None"
     plugins: "tuple[str, ...]"
     unknown: str
     external: "tuple[tuple[str, str], ...]" = ()
+    dynamic: bool = False
 
 
 IMPORT_FOLLOW_DEPTH: int = 4                               # import · 별 import · pytest_plugins 를 따라 읽는 깊이
@@ -3647,6 +3704,7 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
     inner_seen: "frozenset[str]" = seen | {module}
     defs: "dict[str, ast.stmt]" = {}
     external: "dict[str, str]" = {}
+    dynamic: bool = _dynamic_request(side.tree)
 
     def why(text: str) -> None:
         nonlocal unknown
@@ -3665,6 +3723,8 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
         elif isinstance(node, ast.ImportFrom):
             base: str = _from_base(package, node)
             sub: "_Space | None" = _module_space(base, read, depth + 1, inner_seen)
+            outside: "dict[str, str]" = dict(sub.external) if sub is not None else {}
+            dynamic = dynamic or (sub is not None and sub.dynamic)
             for a in node.names:
                 if a.name == "*":
                     if sub is None:
@@ -3676,7 +3736,10 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
                                                 else frozenset(x for x in sub.names if not x.startswith("_")))
                     for x in picked:
                         names.add(x)
-                        external.pop(x, None)
+                        if x in outside:
+                            external[x] = outside[x]
+                        else:
+                            external.pop(x, None)
                         if x in sub.attrs:
                             attrs[x] = sub.attrs[x]
                         else:
@@ -3688,6 +3751,8 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
                 names.add(bound)
                 if sub is None:
                     external[bound] = f"{base}.{a.name}"
+                elif a.name in outside:                    # 저장소 안 모듈이 밖에서 들인 이름 — 그 출처를 이어받는다
+                    external[bound] = outside[a.name]
                 else:
                     external.pop(bound, None)
                 got: "_Fix | None" = _attr_in(sub, base, a.name)
@@ -3730,16 +3795,18 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
             if any(isinstance(s, ast.ImportFrom) and any(a.name == "*" for a in s.names) for s in _statements([node])):
                 why("의 복합문 안 별 import")
     return _Space(attrs, frozenset(names), frozenset(exports) if exports is not None else None, plugins, unknown,
-                  tuple(sorted(external.items())))
+                  tuple(sorted(external.items())), dynamic)
 
 
-def _plugin_fixtures(specs: "tuple[str, ...]", read: Reader) -> "tuple[dict[str, tuple[str, _Fix]], str]":
-    """`pytest_plugins` 모듈들이 거는 픽스처(전역 — conftest 사슬보다 낮다) — pytest 이름 → (모듈, 픽스처) · 정하지 못한 까닭. 모듈마다
+def _plugin_fixtures(specs: "tuple[str, ...]", read: Reader) -> "tuple[dict[str, tuple[str, _Fix]], str, bool]":
+    """`pytest_plugins` 모듈들이 거는 픽스처(전역 — conftest 사슬보다 낮다) — pytest 이름 → (모듈, 픽스처) · 정하지 못한 까닭 · 읽은
+    모듈에 동적 요청의 흔적이 있는가. 모듈마다
     이름공간 전부(`_` 로 시작하는 속성도) · 그 모듈의 `pytest_plugins` 도 따라감(모두 PLUGIN_FOLLOW_LIMIT 까지) · 저장소 밖 모듈은
     설치 플러그인처럼 대조 밖(건너뜀) · 저장소 안 모듈을 정하지 못함 · 두 모듈이 같은 이름을 다르게 묶음(차례를 정적으로 정하지 못함)이면
     정하지 못함."""
     out: "dict[str, tuple[str, _Fix]]" = {}
     unknown: str = ""
+    dynamic: bool = False
     queue: "list[str]" = list(specs)
     seen: "set[str]" = set()
     while queue:
@@ -3754,12 +3821,13 @@ def _plugin_fixtures(specs: "tuple[str, ...]", read: Reader) -> "tuple[dict[str,
         if space is None:
             continue                                       # 저장소 밖 모듈 — 설치 플러그인처럼 대조 밖(설계 §9.5)
         unknown = unknown or space.unknown
+        dynamic = dynamic or space.dynamic
         for key, fix in _registered(space).items():
             if key in out and out[key][1] != fix:
                 unknown = unknown or f"`pytest_plugins` 모듈 둘이 픽스처 `{key}` 를 다르게 묶는다(차례를 정적으로 정하지 못한다)"
             out.setdefault(key, (dotted, fix))
         queue += list(space.plugins)
-    return out, unknown
+    return out, unknown, dynamic
 
 
 def _fixture_text(got: "tuple | None") -> str:
@@ -3774,23 +3842,25 @@ class _Chain(NamedTuple):
     """그 폴더에서 보이는 conftest 사슬(같은 폴더 → 위 폴더 · 프로젝트 뿌리까지 · 그 뒤 `pytest_plugins` 모듈) — names = 픽스처 이름
     (기준 판 · 새 판 합 — 덮어쓰기 대조) · resolved = 가까운 쪽이 먼저인 풀이(이름 → ("사슬", 자리, 갈래, 값, 요청 이름) · 새 판 ·
     없으면 기준 판 · 저장소 밖 `pytest_plugins` 모듈은 대조 밖) · unknown = 이름을 다 볼 수 없는 까닭(저장소 밖 별 import · 파싱 불가 ·
-    정적으로 못 정함 — 빈 글이면 다 봄) · autouse = autouse 픽스처 이름."""
+    정적으로 못 정함 — 빈 글이면 다 봄) · autouse = autouse 픽스처 이름 · dynamic = 읽은 사슬 모듈에 동적 요청의 흔적이 있음."""
     names: "frozenset[str]"
     resolved: "dict[str, tuple]"
     unknown: str
     autouse: "tuple[str, ...]"
+    dynamic: bool = False
 
 
 def _with_plugins(chain: _Chain, specs: "tuple[str, ...]", read: Reader) -> _Chain:
     """사슬 밑에 `pytest_plugins` 모듈 픽스처를 더한다(전역 — 사슬에 없는 이름만 풀이에)."""
     if not specs:
         return chain
-    found, unknown = _plugin_fixtures(specs, read)
+    found, unknown, dynamic = _plugin_fixtures(specs, read)
     resolved: "dict[str, tuple]" = dict(chain.resolved)
     for key, (dotted, fix) in found.items():
         resolved.setdefault(key, ("사슬", f"pytest_plugins `{dotted}`", fix.kind, fix.value, fix.params))
     autouse: "list[str]" = [*chain.autouse, *(key for key, (_d, fix) in found.items() if fix.autouse)]
-    return _Chain(chain.names | frozenset(found), resolved, chain.unknown or unknown, tuple(dict.fromkeys(autouse)))
+    return _Chain(chain.names | frozenset(found), resolved, chain.unknown or unknown, tuple(dict.fromkeys(autouse)),
+                  chain.dynamic or dynamic)
 
 
 def _conftest_chain(folder: str, read_then: Reader, read_now: Reader) -> _Chain:
@@ -3801,6 +3871,7 @@ def _conftest_chain(folder: str, read_then: Reader, read_now: Reader) -> _Chain:
     resolved: "dict[str, tuple]" = {}
     autouse: "list[str]" = []
     unknown: str = ""
+    dynamic: bool = False
     specs: "list[str]" = []
     parts: "list[str]" = folder.split("/") if folder else []
     for i in range(len(parts), -1, -1):
@@ -3810,6 +3881,7 @@ def _conftest_chain(folder: str, read_then: Reader, read_now: Reader) -> _Chain:
                 space: _Space = _space(_move_side(path, data), read)
                 names |= set(_registered(space))
                 unknown = unknown or space.unknown
+                dynamic = dynamic or space.dynamic
         here: "bytes | None" = read(path)
         if here is not None:
             space = _space(_move_side(path, here), read)
@@ -3818,7 +3890,7 @@ def _conftest_chain(folder: str, read_then: Reader, read_now: Reader) -> _Chain:
                 if fix.autouse:
                     autouse.append(key)
             specs += space.plugins
-    return _with_plugins(_Chain(frozenset(names), resolved, unknown, tuple(dict.fromkeys(autouse))), tuple(specs), read)
+    return _with_plugins(_Chain(frozenset(names), resolved, unknown, tuple(dict.fromkeys(autouse)), dynamic), tuple(specs), read)
 
 
 def _unit_collected(side: _MoveSide, node: ast.stmt, config: "dict[str, str]") -> bool:
@@ -3913,6 +3985,7 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
             queue: "list[str]" = sorted(_requested([unit0]) | _mark_fixtures(old0.tree) | _mark_fixtures(new1.tree)
                                         | set(autos0) | set(chain.autouse))
             reach: "set[str]" = set()
+            whole: bool = _reach_cut(unit0, old0.tree)     # 닿는 이름 셈이 끊기면 덮어쓰기 대조만 파일 전체(배포판과 같게)
             todo: "list[str]" = list(queue)
             while todo:                                    # 케이스가 닿는 픽스처 이름 — 두 판 · 사슬의 매개변수까지 전이(덮어쓰기 대조 범위)
                 reached: str = todo.pop()
@@ -3920,11 +3993,16 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
                     continue
                 reach.add(reached)
                 todo += inner.get(reached, [])
-                for entry in (files0.get(reached), files1.get(reached), chain.resolved.get(reached)):
-                    todo += list(entry[-1]) if entry is not None else []
-            if "request" in reach:                         # 동적 요청(`request.getfixturevalue`)은 request 픽스처로만 한다
-                unknown = unknown or "케이스가 `request` 픽스처에 닿는다(`getfixturevalue` 로 부르는 이름을 글자로 다 볼 수 없다)"
-            scope: "set[str]" = (set(files0) | set(files1)) if unknown else reach
+                found: "list[tuple]" = [e for e in (files0.get(reached), files1.get(reached), chain.resolved.get(reached))
+                                        if e is not None]
+                if reached not in inner and (not found or any(e[-3] == "import" for e in found)):
+                    whole = True                           # 정의를 못 보는 이름(내장 · 설치 플러그인 · 저장소 밖 · 따라 읽지 못한 import)
+                for entry in found:
+                    todo += list(entry[-1])
+            if "request" in reach and (space0.dynamic or space1.dynamic or chain.dynamic):   # 동적 요청은 request 픽스처로만 한다
+                unknown = unknown or ("케이스가 `request` 픽스처에 닿고 읽은 코드에 동적 요청(`getfixturevalue` · `request` 넘김)이 있다"
+                                      "(부르는 이름을 글자로 다 볼 수 없다)")
+            scope: "set[str]" = (set(files0) | set(files1)) if unknown or whole else reach
             over0 = {k: v for k, v in files0.items() if k in chain.names and k in scope}
             over1 = {k: v for k, v in files1.items() if k in chain.names and k in scope}
             if over0 != over1:

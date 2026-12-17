@@ -2506,12 +2506,13 @@ def move_rcases() -> "list[dict]":
             _edit({MV_BIG: head0, MV_OTHER: head1 + true_other + "\n\n" + unit}), over_red, snap=one_move)
     foo: "Callable[[int], str]" = lambda n: f"import pytest\n\n\n@pytest.fixture\ndef foo():\n    return {n}\n"  # noqa: E731
     foo_case: str = 'def test_moved(request):\n    assert request.getfixturevalue("foo") > 0\n'
+    dyn_red: dict = both_red("픽스처 풀이를 다 볼 수 없다(케이스가 `request` 픽스처에 닿고 읽은 코드에 동적 요청")
     add("옮김: 0T 케이스 옮김 — 케이스가 request 로만 닿는 파일 안 픽스처 foo 가 옛 · 새 파일에서 다름(덮어쓰기 아님) → red(픽스처 풀이를 "
         "다 볼 수 없다)", "test",
         {MV_BIG: foo(2) + "\n\ndef test_keep(foo):\n    assert foo == 2\n\n\n" + foo_case, MV_OTHER: foo(3) + "\n\n" + true_other},
         _edit({MV_BIG: foo(2) + "\n\ndef test_keep(foo):\n    assert foo == 2\n",
                MV_OTHER: foo(3) + "\n\n" + true_other + "\n\n" + foo_case}),
-        both_red("픽스처 풀이를 다 볼 수 없다(케이스가 `request` 픽스처에 닿는다"), snap=one_move)
+        dyn_red, snap=one_move)
     dyn_keep: str = 'def test_dyn(request):\n    assert request.getfixturevalue("foo") == 2\n'
     add("옮김: 0T 케이스 옮김 — 옮기지 않는 케이스만 request 로 동적 요청 · 옮기는 케이스는 픽스처 없음 → 개별 감사", "test",
         {MV_BIG: foo(2) + "\n\n" + dyn_keep + "\n\n" + plain_case, MV_OTHER: true_other},
@@ -2523,6 +2524,74 @@ def move_rcases() -> "list[dict]":
         {MV_CONF: conf_db, MV_BIG: dyn_left + "\n\n" + plain_case, MV_OTHER: true_other},
         _edit({MV_BIG: dyn_left, MV_OTHER: true_other + "\n\n" + plain_case}),
         accepted, snap=one_move, post=_moved(f"{MV_BIG}::test_moved → {MV_OTHER}", cases=one_case))
+    # 닿는 이름 셈이 끊기는 자리(기반 클래스 · 정의를 못 보는 이름 · 글자 꼴 아닌 표지)면 덮어쓰기 대조만 파일 전체(옛 판과 같게) · request 에
+    # 닿아도 읽은 코드에 동적 요청의 흔적(`getfixturevalue` · request 넘김)이 없으면 «다 볼 수 없음» 아님 · 저장소 안 모듈이 밖에서 들인 이름은
+    # 그 출처를 이어받음(구현 검토 B1 · I1 · I2)
+    mixin: str = "class DbMixin:\n    @pytest.fixture(autouse=True)\n    def _setup(self, db):\n        self.v = db\n"
+    mixed: str = "class TestMoved(DbMixin):\n    def test_x(self):\n        assert self.v == 2\n"
+    add("옮김: 0T 클래스 통째 옮김 — 기반 클래스(두 파일 같은 원문 DbMixin)의 autouse 메서드가 db 요청 · 옛 파일이 conftest db 를 덮어씀 → "
+        "red(닿는 이름을 다 셀 수 없음 — 덮어쓰기 대조는 파일 전체)", "test",
+        {MV_CONF: conf_db, MV_BIG: over_db + "\n\n" + mixin + "\n\n" + mixed, MV_OTHER: "import pytest\n\n\n" + mixin + "\n\n" + true_other},
+        _edit({MV_BIG: over_db + "\n\n" + mixin,
+               MV_OTHER: "import pytest\n\n\n" + mixin + "\n\n" + true_other + "\n\n" + mixed}),
+        over_red, snap=_snap(moves=(_mv(MV_BIG, "TestMoved", MV_OTHER),)))
+    ext_client: str = "import pytest\nfrom extlib_c.fx import client  # noqa: F401\n\n\n@pytest.fixture\ndef db():\n    return 1\n"
+    for label, more in (("conftest 가 저장소 밖에서 들인 픽스처 client", {MV_CONF: ext_client}),
+                        ("뿌리 conftest `pytest_plugins` 의 저장소 밖 모듈 픽스처 client", {root_conf: 'pytest_plugins = ["extlib_c.fx"]\n',
+                                                                                     MV_CONF: conf_db})):
+        add(f"옮김: 0T 케이스 옮김 — {label}(정의를 못 봄 — db 를 요청할 수 있다) · 옛 파일이 conftest db 를 덮어씀 → red(덮어쓰기 대조는 "
+            "파일 전체)", "test",
+            {**more, MV_BIG: over_db + "\n\n" + client_case, MV_OTHER: true_other},
+            _edit({MV_BIG: over_db, MV_OTHER: true_other + "\n\n" + client_case}), over_red, snap=one_move)
+    marks: str = "application/core/test/marks.py"
+    uses_db: str = "from application.core.test.marks import uses_db\n"
+    marks_src: str = 'import pytest\n\nuses_db = pytest.mark.usefixtures("db")\n'
+    over_body: str = over_db.replace("import pytest\n\n\n", "")
+    for label, head, unit in (("데코레이터 `@uses_db`", "import pytest\n\n" + uses_db + "\n\n", "@uses_db\n" + plain_case),
+                              ("모듈 `pytestmark = uses_db`", "import pytest\n\n" + uses_db + "\npytestmark = uses_db\n\n\n", plain_case)):
+        add(f"옮김: 0T 케이스 옮김 — 저장소 안 모듈에서 들인 표지 객체(`usefixtures(\"db\")`)를 {label} 로 · 옛 파일이 conftest db 를 "
+            "덮어씀 → red(글자 꼴 아닌 표지 — 덮어쓰기 대조는 파일 전체)", "test",
+            {MV_CONF: conf_db, marks: marks_src, MV_BIG: head + over_body + "\n\n" + unit, MV_OTHER: head + true_other},
+            _edit({MV_BIG: head + over_body, MV_OTHER: head + true_other + "\n\n" + unit}), over_red, snap=one_move)
+    keep_other: str = "import pytest\n\n\n@pytest.fixture\ndef other():\n    return 5\n\n\ndef test_keep(other):\n    assert other == 5\n"
+    for label, more, unit in (
+            ("conftest 매개변수 픽스처 `number(request)` 가 `request.param` 만 읽음",
+             {MV_CONF: "import pytest\n\n\n@pytest.fixture(params=[1])\ndef number(request):\n    return request.param\n"},
+             "def test_moved(number):\n    assert number == 1\n"),
+            ("케이스가 `request.node.name` 만 읽음", {}, 'def test_moved(request):\n    assert request.node.name == "test_moved"\n')):
+        add(f"옮김: 0T 케이스 옮김 — {label}(동적 요청 흔적 없음) · 옛 파일에 남는 케이스용 픽스처 other → 개별 감사", "test",
+            {**more, MV_BIG: keep_other + "\n\n" + unit, MV_OTHER: true_other},
+            _edit({MV_BIG: keep_other, MV_OTHER: true_other + "\n\n" + unit}),
+            accepted, snap=one_move, post=_moved(f"{MV_BIG}::test_moved → {MV_OTHER}", cases=one_case))
+    via: "Callable[[str], str]" = lambda mod: f"from application.core.test.{mod} import db  # noqa: F401\n\n\n"  # noqa: E731
+    add("옮김: 0T 케이스 옮김 — 옛 · 새 파일이 저장소 안 모듈(fx_a · fx_b)을 거쳐 db 를 서로 다른 밖 모듈에서 들임 → red(출처를 이어받음)",
+        "test",
+        {"application/core/test/fx_a.py": "from extlib_a.fx import db  # noqa: F401\n",
+         "application/core/test/fx_b.py": "from extlib_b.fx import db  # noqa: F401\n",
+         MV_BIG: via("fx_a") + true_keep + "\n\n" + db_case, MV_OTHER: via("fx_b") + true_other},
+        _edit({MV_BIG: via("fx_a") + true_keep, MV_OTHER: via("fx_b") + true_other + "\n\n" + db_case}),
+        both_red("케이스가 요청하는 픽스처 `db` 를 옛 · 새 파일이 서로 다른 저장소 밖 모듈에서 들인다 — 옛 extlib_a.fx.db · 새 "
+                 "extlib_b.fx.db"), snap=one_move)
+    foo_keep: str = "\n\ndef test_keep(foo):\n    assert foo == 2\n"
+    dyn_fix: str = 'import pytest\n\n\n@pytest.fixture\ndef {name}(request):\n    return request.getfixturevalue("foo")\n'
+    pick_mod: str = "import application.core.test.helpers as helpers\n"
+    from_dyn: str = "from application.core.test.dyn_fixtures import bar  # noqa: F401\n"
+    # (무엇, 더 둘 파일, 두 파일 머리, 옮기는 케이스) — 케이스가 request 로만 닿는 파일 안 픽스처 foo 가 옛 · 새 파일에서 다름(덮어쓰기 아님)
+    for label, more, head, unit in (
+            ("케이스가 request 를 `import m as helpers` 도움 함수에 넘김(그 모듈은 따라 읽지 않음)",
+             {helpers: 'def pick(request):\n    return request.getfixturevalue("foo")\n'}, pick_mod,
+             "def test_moved(request):\n    assert helpers.pick(request) > 0\n"),
+            ("`from` 으로 들인 저장소 안 모듈의 픽스처 `bar(request)` 가 동적 요청",
+             {"application/core/test/dyn_fixtures.py": dyn_fix.format(name="bar")}, from_dyn, "def test_moved(bar):\n    assert bar > 0\n"),
+            ("conftest 픽스처 `client(request)` 가 동적 요청", {MV_CONF: dyn_fix.format(name="client")}, "", client_case),
+            ("뿌리 conftest `pytest_plugins` 의 저장소 안 모듈 픽스처 `client(request)` 가 동적 요청",
+             {root_conf: 'pytest_plugins = ["application.core.test.dyn_plugin"]\n',
+              "application/core/test/dyn_plugin.py": dyn_fix.format(name="client")}, "", client_case)):
+        add(f"옮김: 0T 케이스 옮김 — {label} · 케이스가 request 로만 닿는 파일 안 픽스처 foo 가 옛 · 새 파일에서 다름 → red(픽스처 풀이를 "
+            "다 볼 수 없다)", "test",
+            {**more, MV_BIG: head + foo(2) + foo_keep + "\n\n" + unit, MV_OTHER: head + foo(3) + "\n\n" + true_other},
+            _edit({MV_BIG: head + foo(2) + foo_keep, MV_OTHER: head + foo(3) + "\n\n" + true_other + "\n\n" + unit}),
+            dyn_red, snap=one_move)
     for case in out[ctx_from:]:
         case["ctx"] = True
     return out
@@ -6197,11 +6266,38 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("옮김 꼴 4 저장소 밖 픽스처 출처 대조 끔", "behavior_guard.py", "ctx", (
         ("                if src0 and src1 and src0 != src1:", "                if False:"),)),
     ("옮김 꼴 7 덮어쓰기 대조를 늘 파일 전체로(닿는 이름 좁힘 끔)", "behavior_guard.py", "ctx", (
-        ('            scope: "set[str]" = (set(files0) | set(files1)) if unknown else reach',
+        ('            scope: "set[str]" = (set(files0) | set(files1)) if unknown or whole else reach',
          '            scope: "set[str]" = set(files0) | set(files1)'),)),
-    ("옮김 request 닿음 «모름» 끔", "behavior_guard.py", "ctx", (('            if "request" in reach:', "            if False:"),)),
+    ("옮김 request 닿음 «모름» 끔", "behavior_guard.py", "ctx", (
+        ('            if "request" in reach and (space0.dynamic or space1.dynamic or chain.dynamic):', "            if False:"),)),
+    ("옮김 request 닿음만으로 «모름»(동적 요청 흔적 조건 끔)", "behavior_guard.py", "ctx", (
+        ('            if "request" in reach and (space0.dynamic or space1.dynamic or chain.dynamic):',
+         '            if "request" in reach:'),)),
     ("옮김 꼴 7 닿는 이름의 매개변수 전이 끔", "behavior_guard.py", "ctx", (
-        ("                    todo += list(entry[-1]) if entry is not None else []\n", "                    todo += []\n"),)),
+        ("                    todo += list(entry[-1])\n", "                    todo += []\n"),)),
+    ("옮김 꼴 7 정의를 못 보는 이름에 닿아도 좁힘", "behavior_guard.py", "ctx", (
+        ("                    whole = True ", "                    whole = whole "),)),
+    ("옮김 꼴 7 기반 클래스가 있어도 좁힘", "behavior_guard.py", "ctx", (
+        ('            if any(not (isinstance(b, ast.Name) and b.id == "object") for b in node.bases):', "            if False:"),)),
+    ("옮김 꼴 7 글자 꼴 아닌 데코레이터 표지가 있어도 좁힘", "behavior_guard.py", "ctx", (
+        ("            if not (_mark_seen(dec) or ", "            if False and (_mark_seen(dec) or "),)),
+    ("옮김 꼴 7 글자 꼴 아닌 모듈 pytestmark 가 있어도 좁힘", "behavior_guard.py", "ctx", (
+        ('    return any("pytestmark" in _assigned(s) and not _mark_seen(getattr(s, "value", None))\n'
+         "               for s in (tree.body if tree is not None else []))\n", "    return False\n"),)),
+    ("동적 요청 흔적 — getfixturevalue 이름 끔", "behavior_guard.py", "ctx", (
+        ("        if isinstance(node, ast.Attribute) and node.attr in _DYNAMIC_REQUESTS:", "        if False:"),)),
+    ("동적 요청 흔적 — request 넘김 끔", "behavior_guard.py", "ctx", (
+        ('            if any(isinstance(sub, ast.Name) and sub.id == "request"',
+         '            if False and any(isinstance(sub, ast.Name) and sub.id == "request"'),)),
+    ("동적 요청 흔적 — 들인 저장소 안 모듈에서 안 이어받음", "behavior_guard.py", "ctx", (
+        ("            dynamic = dynamic or (sub is not None and sub.dynamic)", "            dynamic = dynamic"),)),
+    ("동적 요청 흔적 — conftest 사슬에서 안 이어받음", "behavior_guard.py", "ctx", (
+        ("                dynamic = dynamic or space.dynamic\n", "                dynamic = dynamic\n"),)),
+    ("동적 요청 흔적 — pytest_plugins 모듈에서 안 이어받음", "behavior_guard.py", "ctx", (
+        ("        unknown = unknown or space.unknown\n        dynamic = dynamic or space.dynamic\n",
+         "        unknown = unknown or space.unknown\n        dynamic = dynamic\n"),)),
+    ("옮김 꼴 4 저장소 안 모듈이 밖에서 들인 출처 안 이어받음", "behavior_guard.py", "ctx", (
+        ("                    external[bound] = outside[a.name]", "                    external.pop(bound, None)"),)),
     ("저장소 안 import · 별 import 모듈 따라 읽기 끔", "behavior_guard.py", "ctx", (
         ('            sub: "_Space | None" = _module_space(base, read, depth + 1, inner_seen)',
          '            sub: "_Space | None" = None'),)),

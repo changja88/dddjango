@@ -742,7 +742,7 @@
         "codex-dddjango/skills/dddjango/SKILL.md": "aae2b15a4b188ab98e21ea7dbee6578b77b4ad69654dbfcaac96b1b4aeda846e",
         "dddjango/commands/dddjango.md": "26602b553244712ff0d8db36f4f4cf0b638ce9d5f9528fd42688fe7b9905cb43",
         "dddjango/commands/refactor.md": "c09a98e3fad8d9b75cca3b0160b2483601c89856d48d61eacad6cacd4101242d",
-        "dddjango/scripts/behavior_guard.py": "fbd1d3b510ca9e0dfe2c10cce168847e4d2208a92123c0d3a4ea8a6a224dacb4",
+        "dddjango/scripts/behavior_guard.py": "4c232c32b7be55b2f4da78d4b32ab435268a8edf93e1b66f329c44bfcf34af29",
         "dddjango/scripts/behavior_support.py": "1763c546abea4cff5401efbc99b209a34d03df17fc7167a1986f889eebc067d3",
         "dddjango/scripts/design_pregate.py": "8bba95b77096c6b838d2447e081ca5f0de478f40f126fcf5ab6b387288684fa7",
         "dddjango/scripts/pytest_probe/dddjango_collect_probe.py": "b95dd1a5581b1dc3320a8d9f0f1ac29c1cee28a68c02244abe3705cdee51833b",
@@ -765,7 +765,7 @@
         "codex-dddjango/skills/dddjango/SKILL.md"
       ],
       "n_files": 11,
-      "tree_sha256": "905dc904f592ed49769a98b4c21087ede1ac48f6d3bdb11c89bd152590702031",
+      "tree_sha256": "c3dbeae1a055dd1d6edf6ad2d1609e41ad6dac80fbcc4b3c72b716646d848bc9",
       "why": "3암이 공유하는 실행 경로. 암 사이 차이는 스위치 둘뿐이어야 하고, 그 «둘뿐»을 성립시키는 것이 이 파일들의 동일성이다."
     },
     "plugin_payload": {
@@ -1017,11 +1017,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "83c061eb47b22c36426e30cedb06ed68b1e56af4781b6a4f8fc294dbefd55474",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.9/skills/dddjango/scripts",
-    "source-claude": "65b84ca62bf8f2974fc6efe3a3f4ccf5c0867d7bfd0eca6d6b5791a05e3a3437",
-    "source-codex": "65b84ca62bf8f2974fc6efe3a3f4ccf5c0867d7bfd0eca6d6b5791a05e3a3437"
+    "source-claude": "0a1d0fda54eec62afa9a4b4190e5f1dea688790fd1f8803e54eb4f4aa0b2754f",
+    "source-codex": "0a1d0fda54eec62afa9a4b4190e5f1dea688790fd1f8803e54eb4f4aa0b2754f"
   },
-  "sealed_commit": "2557ae80c6ad233e60f610c07a305f86d8645eaa",
-  "self_sha256": "b197e925d0b43abb1e95a0c5986372dc86fce9e33d300f0c884b6b2c052cc9de",
+  "sealed_commit": "6cf9d5c524e3e527e622e81940031a523fee7ff8",
+  "self_sha256": "59d4db41c969c343e1fc915a39a195c4f27865cebf13200be675d8ad88e4a6b9",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
