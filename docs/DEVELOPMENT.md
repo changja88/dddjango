@@ -206,7 +206,7 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 
 ### 검사 고르기 — 바뀐 경로로 정한다(2026-10-29)
 
-`make verify` 는 16~25분, `make verify-web` 은 1시간 가까이 걸린다. 바뀐 경로(`git diff --name-only <기준>` — 커밋 전이면 작업 트리 · staged)를 아래 표에 대 보고 걸리는 줄의 검사를 모두 **한 번** 돈다. 문서 · 기록만이면 커밋 전에, 플러그인을 바꾼 커밋은 **커밋한 뒤 push 전에** 돈다(옛 판 대조가 `HEAD` 에 묶인 시험처럼 커밋 뒤에야 드러나는 결함을 잡는다 — 커밋 전에 따로 한 번 더 돌지 않고, 붉으면 고침 커밋을 더해 다시 돈다). **표에 없는 경로가 하나라도 있거나 애매하면 `make verify` 전체**를 돈다.
+`make verify` 는 자원 상한(아래) 뒤 약 80분(2026-12-18 실측 4701초 — 상한 전 16 ~ 40분), `make verify-web` 은 1시간 가까이 걸린다. 바뀐 경로(`git diff --name-only <기준>` — 커밋 전이면 작업 트리 · staged)를 아래 표에 대 보고 걸리는 줄의 검사를 모두 **한 번** 돈다. 문서 · 기록만이면 커밋 전에, 플러그인을 바꾼 커밋은 **커밋한 뒤 push 전에** 돈다(옛 판 대조가 `HEAD` 에 묶인 시험처럼 커밋 뒤에야 드러나는 결함을 잡는다 — 커밋 전에 따로 한 번 더 돌지 않고, 붉으면 고침 커밋을 더해 다시 돈다). **표에 없는 경로가 하나라도 있거나 애매하면 `make verify` 전체**를 돈다.
 
 | 바뀐 경로 | 검사 | 시간 |
 |---|---|---|
@@ -215,7 +215,7 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 | `README.md` · `*/REQUEST_GUIDE.md`(플러그인 폴더 안에 있어도 이 줄 — 런타임이 읽지 않는 사람용 문서) | 위 + §1 «사람용 작업 요청 가이드» 의 대상 명령(cmp · `request_guide_contract.py` · `reverse_coverage.py`) | 1분 안 |
 | `dddjango-web/` · `codex-dddjango-web/` 의 md 만 | `make verify-web` 레시피의 `run_fixtures.sh` 뒤 줄들(self-test · 표지 · 문단 대조 · 미러 대조 — 따로 떼어 돈다 · 별도 타깃은 아직 없다) · `PYTHONUTF8=1 python3 workspace/tools/exposure_check.py` | 1분쯤 |
 | `dddjango-web/scripts/` · `assets/`(+ Codex 짝) | `make verify-web` 전체 | 약 1시간 |
-| `dddjango/` · `codex-dddjango/` · `ontology/` · `workspace/tools/` · `workspace/eval/` · `workspace/hooks/` · `Makefile` | `make verify` 전체(rulepack · selector 면 + `make verify-mutation`) | 16~25분 |
+| `dddjango/` · `codex-dddjango/` · `ontology/` · `workspace/tools/` · `workspace/eval/` · `workspace/hooks/` · `Makefile` | `make verify` 전체(rulepack · selector 면 + `make verify-mutation`) | 약 80분 |
 
 ### 자원 상한 — 30%(2026-12-18 사용자)
 
@@ -224,6 +224,7 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 - **도구가 지키는 것** — `workspace/tools` 의 병렬 러너(픽스처 러너 · 스모크 · 변이 시험 · 온톨로지 게이트 · 골든)는 일꾼 수를 `DJR_MAX_WORKERS`(없으면 CPU 수의 30%) 아래로 잡는다. 변이 시험이 띄우는 러너 자식에는 `DJR_MAX_WORKERS=1` 을 줘 일꾼이 곱해지지 않게 한다. Makefile 은 이 값과 `DJR_REGISTRY_WORKERS=1`(게이트 안 검사기 풀)을 내보내고, `make verify` 는 여섯 타깃을 `VERIFY_JOBS`(기본 1)개씩 `nice -n 10` 으로 돈다. `make verify-mutation` 줄도 `nice -n 10` 이고, `make release` 안 verify 도 같다. 게이트 스모크의 자동 일꾼 시험(`_par_run`)은 자동 수 자체를 재므로 그 손잡이를 일부러 지운다.
 - **운영자가 지키는 것** — 무거운 일(`make verify` · `make verify-mutation` · `make release` · 러너 전체 · 변이 표 전부)은 한 번에 하나만 띄운다. 검사가 도는 동안 일꾼에게 러너 전체 · 변이를 시키지 않고, 무거운 시험을 도는 일꾼도 한 번에 하나다. 사본 만들기 · 장면 몇 개 · 단위 시험 같은 가벼운 일은 둘까지 함께 돌려도 된다. 띄우기 전에 이 일이 띄운 무거운 일이 남았는지 `ps` 로 본다. 직접 돌리는 러너 · 장면에도 `nice -n 10` 과 `DJR_MAX_WORKERS` 를 건다.
 - `make -n verify` 로 미리 보지 않는다 — 레시피에 `$(MAKE)` 가 있어 미리보기에서도 하위 make 가 돌고 `/tmp/djr-verify.*` 를 남긴다.
+- 실측(2026-12-18 · 코어 20): `make verify` 동안 이 일 몫 CPU 최대 코어 6.0 · 메모리 최대 1.6GB · 걸린 시간 4701초.
 - 상한을 바꾸려면 사용자에게 먼저 묻는다(값은 `DJR_MAX_WORKERS` · `VERIFY_JOBS` 로 한 번만 바꿔 돌 수 있지만, 그 실행도 30% 를 넘지 않게).
 
 `make release` · `make release-web` 안의 core `make verify` 는 배포 관문이라 그대로 돌고(`verify-web` 은 돌지 않는다), 배포 뒤 봉인 chore 는 봉인 파일만 바꾸므로 봉인 대조(`--check --draft`)로 확인한다 — 배포 사본에서 전체 검사를 한 번 더 돌지 않는다.
