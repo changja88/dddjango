@@ -1118,10 +1118,16 @@ def _is_open(closes: "list[dict]") -> bool:
     return not closes or closes[-1].get("verdict") not in ("green", "audit")
 
 
+def _window_binding_text(record: dict) -> str:
+    """결속 글 — digest 와 (있으면) 명세 sha(명세 sha 만 바뀐 확정도 글에서 갈리게)."""
+    sha: object = record.get("g1_sha")
+    return f"{record.get('g1_digest')}" + (f" · 명세 sha {str(sha)[:12]}" if sha else "")
+
+
 def _stale_after_rebind(opened: dict, closes: "list[dict]") -> str:
     """rebind 한 follow · change 창의 마지막 close 가 그 rebind 앞 결속으로 판정됐으면 까닭 한 구(아니면 빈 글) — close 기록의 판정
-    결속 칸(`g1_digest` · `g1_sha`)과 창 결속을 견주고, 그 칸이 없는 옛 기록은 마지막 close 시각이 마지막 rebind 시각보다 엄격히 뒤인지
-    본다(refactor_audit `_closed_windows` 와 같은 잣대)."""
+    결속 칸(`g1_digest` · `g1_sha`)과 창 결속을 견주고, 그 칸이 없는 앞 판 기록은 마지막 close 시각이 마지막 rebind 시각보다 엄격히
+    뒤인지 본다(앞 판 기록 몫만 refactor_audit `_closed_windows` 와 같은 잣대 — 그쪽은 결속 칸을 보지 않고 늘 시각으로 가른다)."""
     rebinds: list = opened.get("rebinds") or []
     if opened.get("kind") not in ("follow", "change") or not rebinds or not closes:
         return ""
@@ -1129,7 +1135,7 @@ def _stale_after_rebind(opened: dict, closes: "list[dict]") -> str:
     if "g1_digest" in last:
         if (last.get("g1_digest"), last.get("g1_sha")) == (opened.get("g1_digest"), opened.get("g1_sha")):
             return ""
-        return f"마지막 close 결속 {last.get('g1_digest')} ≠ 창 결속 {opened.get('g1_digest')}"
+        return f"마지막 close 결속 {_window_binding_text(last)} ≠ 창 결속 {_window_binding_text(opened)}"
     if str(last.get("closed", "")) > str(rebinds[-1].get("at", "")):
         return ""
     return f"마지막 close {last.get('closed')} 가 rebind {rebinds[-1].get('at')} 뒤가 아니다"

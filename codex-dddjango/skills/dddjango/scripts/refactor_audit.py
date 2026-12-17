@@ -3652,7 +3652,8 @@ def _strict_window_snap(folder: Path, opened: dict, guard: object) -> "dict | No
 def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
     """이 실행의 쓸 수 있는 닫힌 변경 창(F-B1R-5 · 설계 v2 §1-1 · §1-2) — 번호(정수) 차례 · 열린 창(그리고 `upto`) 앞만.
 
-    닫힌 창 = 마지막 close 판정 green · audit · 그 마지막 close 가 마지막 rebind 보다 엄격히 뒤(시각을 못 읽으면 안 씀). 그 창
+    닫힌 창 = 마지막 close 판정 green · audit · 그 마지막 close 가 마지막 rebind 보다 엄격히 뒤(시각을 못 읽으면 안 씀 · close 기록의
+    판정 결속 칸은 보지 않는다 — rebind 와 close 다시가 같은 초면 behavior_guard 는 닫힌 창으로 보아도 여기서는 뺀다: 멈추는 쪽). 그 창
     `g1_digest` 의 `G1 변경판 확정` 줄 → 후보 → `_expected_applied` 로 결속 판을 되살려 `allow_table` 이 open allow 와 같을 때만
     쓴다(다르면 · 못 찾으면 안 씀 · open 기록에 없는 2.43.0 칸은 대조 밖 — `_same_allow`) · 엄격 창(open 기록에 `slice`)은 그 확정의
     반영판과 그 슬라이스 계획 행으로 되살린다(`_strict_window_snap`). 집행 결속은 그 결속 판의 원소마다 —
