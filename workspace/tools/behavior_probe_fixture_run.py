@@ -77,6 +77,14 @@ PROBE_PY: Path = ROOT / ".venv-probe" / "bin" / "python"
 IMPL_DIR: Path = ROOT / "dddjango" / "scripts"
 PRODUCT_TIMEOUT_SECONDS: int = 600      # 정오 2 — 제품 고정값(구현판 상수가 이 값인지 먼저 본다)
 PRODUCT_SUITE_TIMEOUT_SECONDS: int = 3600
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 MAX_JOBS: int = 8
 COMMAND_CAP_SECONDS: int = 180
 TIMEOUT_CASE_SECONDS: int = 5
@@ -1032,7 +1040,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="B0 영구 픽스처 러너(behavior_support)")
     ap.add_argument("--engine", default="impl", help="impl(기본) · impl=<scripts 폴더> · proto=<원형 폴더>")
     ap.add_argument("--only", action="append", default=[], help="사례 id 접두 · 갈래(R|N|C) · 묶음 이름 — 여러 번 줄 수 있다")
-    ap.add_argument("--jobs", type=int, default=MAX_JOBS, help=f"병렬 사례 수(1 ~ {MAX_JOBS})")
+    ap.add_argument("--jobs", type=int, default=min(MAX_JOBS, _worker_cap()), help=f"병렬 사례 수(1 ~ {MAX_JOBS})")
     ap.add_argument("--dump", type=Path, help="실제 결과(정규화 뒤)를 이 JSON 파일로 쓴다")
     args = ap.parse_args()
     if not PROBE_PY.exists():

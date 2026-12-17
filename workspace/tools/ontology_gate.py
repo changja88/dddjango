@@ -290,6 +290,14 @@ def _gate_job(job: tuple) -> dict:
     return run_gate(Path(path_str), registry, False, Path(root_str))
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="온톨로지 4단 저작 게이트")
     ap.add_argument("files", nargs="*")
@@ -306,7 +314,7 @@ def main() -> int:
         return 2
 
     files = target_files(args.files, root)
-    workers = min(len(files), os.cpu_count() or 1)
+    workers = min(len(files), _worker_cap())
     if args.write or workers < 2 or len(files) < 8:
         # --write 는 순차 유지 — 재작성 중 파일을 다른 워커가 병합 재료로 읽는 경합 방지.
         # 소수 파일(저작 루프·스모크 임시 트리)은 풀 기동 비용이 더 커서 순차가 빠르다.

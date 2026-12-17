@@ -5856,6 +5856,14 @@ ORIGIN_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f f
 STRICT_GROUPS: "dict[str, dict[str, Callable[[str], list[str]]]]" = {"slice": SLICE_CASES, "bind": BIND_CASES, "origin": ORIGIN_CASES}
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 def strict_checks(group: str, names: "tuple[str, ...]" = ()) -> "list[str]":
     """엄격 실행 사례 묶음(slice · bind · origin) — 사례마다 새 임시 저장소 · 병렬(O2 는 같은 프로세스의 엔진을 잠시 바꿔 차례로). `names` 면 그
     사례만(변이 시험)."""
@@ -5870,7 +5878,7 @@ def strict_checks(group: str, names: "tuple[str, ...]" = ()) -> "list[str]":
                 return [f"{name}: {x}" for x in case(td)]
             except Exception as exc:  # noqa: BLE001 — 사례 하나의 예외를 그 사례 실패로
                 return [f"{name}: {x}" for lane in _LANES.open for x in lane.fails] + [f"{name}: 예외 {type(exc).__name__}: {exc}"]
-    with ThreadPoolExecutor(max_workers=1 if group == "origin" else max(2, min(6, (os.cpu_count() or 2) // 2))) as pool:
+    with ThreadPoolExecutor(max_workers=1 if group == "origin" else max(1, min(6, _worker_cap()))) as pool:
         return [f"{group} 묶음에 없는 사례 {n}" for n in unknown] + [x for got in pool.map(run, picked.items()) for x in got]
 
 
@@ -6462,7 +6470,7 @@ def _mutant_dies(fname: str, edits: "tuple[tuple[str, str], ...]", flags: "tuple
         shutil.copytree(GUARD.parent, copy, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
         (copy / fname).write_text(src, encoding="utf-8")
         proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--scripts", str(copy), *flags],
-                              capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+                              capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "DJR_MAX_WORKERS": "1"})
     out: str = proc.stdout + proc.stderr
     if proc.returncode == 0:
         return "변이가 살아남음(시험이 못 잡는다)"
@@ -6476,7 +6484,7 @@ def _mutation_test() -> int:
     붉어야 green."""
     src: str = GUARD.read_text(encoding="utf-8")
     survived: "list[str]" = []
-    with ThreadPoolExecutor(max_workers=max(1, min(len(_NEW_MUTATIONS), os.cpu_count() or 1))) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(len(_NEW_MUTATIONS), _worker_cap()))) as pool:
         news = list(pool.map(lambda m: (m[0], _mutant_dies(m[1], m[3], ("--only-new", m[2]), "FAIL — behavior_guard 새 갈래")),
                              _NEW_MUTATIONS))
     for name, bad in news:

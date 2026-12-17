@@ -365,15 +365,10 @@
     },
     "codex": {
       "checked": 35,
-      "mismatch": [
-        "codex-dddjango/.codex-plugin/plugin.json",
-        "codex-dddjango/skills/dddjango-coder/SKILL.md",
-        "codex-dddjango/skills/dddjango-design-architect/SKILL.md",
-        "codex-dddjango/skills/dddjango/SKILL.md"
-      ],
+      "mismatch": [],
       "missing": [],
-      "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8",
-      "status": "drift"
+      "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.9",
+      "status": "ok"
     }
   },
   "claude_install": {
@@ -668,7 +663,7 @@
         "workspace/eval/fixtures/bounce_counter/expected.json": "2de2acde68dd4a255db02dc5316e1263bbb5fbb93b39b86e3b458007626189b9",
         "workspace/tools/collect_violations.py": "b1376af5cab3714a89f4a0b464e8d7c7d3b78ad42b1bfbd1dc74cfce0eff93de",
         "workspace/tools/construct_drift_report.py": "89eea8a362aefcfe865f1c0f48a273f7190e68960d88d99a27a28f4a7960da47",
-        "workspace/tools/field_report_checker_smoke.py": "b2313dd5034a5f770766f885573b3cc5995b5d2cdc3650036f62e296353d7832",
+        "workspace/tools/field_report_checker_smoke.py": "39beee48373427f16f5482d6fd0cdce71ae98c73f7e192a8a148b89a55b9d2cc",
         "workspace/tools/findings_count_matrix.py": "87960484e5ed616156d7e59844180a95111af3c676dd170f3d3479edcae23655",
         "workspace/tools/firing_probe.py": "09994ac306dbb06dfce46429bdd8701cdd39bf6964f515e596dbae3dbd918003",
         "workspace/tools/manifest_seal.py": "8020dbf4e1fbcb82922a5454f157754aa57ac63af7d9753b542c3ba1227bd609",
@@ -705,7 +700,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "272de52217bebd6dcfcdfd2925ed296091a7f48ead0d41dd00c31cb19f33245a",
+      "tree_sha256": "7ec24e22fe9c9ff47980ec75b0130973422e618e25ac545bbacec15d3adba6bb",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -869,8 +864,8 @@
     },
     "protocol": {
       "files": {
-        "Makefile": "bd33e8e3fa9fe94350fe94239034851943766c6f8c3cc85be6890c60aaa74a02",
-        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "c89ffb022912ef460dc076322f37d734d5389796eb30671a1214a69930b1b7b5",
+        "Makefile": "33c415d9eb14426252487b1260e47c003e97a68fb6a38dfe73472f8c3a3aed6a",
+        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "0d86e5f9015b8a95f5a3be5b92dd9ac24d42b38a2b8abf05fa778d6c46431630",
         "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a1e7f8bad155639a73040b99ece36dbea18bc1e6d90c43fc01619bb28b36fb7f",
         "workspace/plan/templates/request-template.md": "91e36658afbe86279053f2da2f66ea310f50439bf0121ba86fa6ade164441c0f",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
@@ -885,7 +880,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "e0466e5944ff33909c0a70e5de4ecb22cddb70742cef7b6cf77a5f325e7652c6",
+      "tree_sha256": "6dcb81ce197e07473474718419e7010c6176b7d280a26477f4690db7f0196c7a",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -1020,13 +1015,13 @@
   "script_trees": {
     "cache-claude": "8d94a1e5ef7a2d1b6c4d22ae2c0c657b5ac40a401490a1f721bcdc0c2f2693e7",
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
-    "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
-    "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
+    "cache-codex": "83c061eb47b22c36426e30cedb06ed68b1e56af4781b6a4f8fc294dbefd55474",
+    "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.9/skills/dddjango/scripts",
     "source-claude": "83c061eb47b22c36426e30cedb06ed68b1e56af4781b6a4f8fc294dbefd55474",
     "source-codex": "83c061eb47b22c36426e30cedb06ed68b1e56af4781b6a4f8fc294dbefd55474"
   },
-  "sealed_commit": "4da0043112f446c6e51d6d02864f185d4aa792f7",
-  "self_sha256": "5c55e459fe91fbecb180d5dc822cc1afe27c3d0fe9b92e996c196d3646e1462c",
+  "sealed_commit": "e1561fc163bd6347c54eff9ee49166589e416ed6",
+  "self_sha256": "e24188c5e8391d0b8ad28c92d39ee55a73027b5a6ffbabbfcaacf2861cfa4951",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

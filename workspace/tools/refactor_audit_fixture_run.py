@@ -8926,7 +8926,15 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
      (("    except (ValueError, KeyError, TypeError, AttributeError):\n        raise ToolError(f\"창 open 기록",
        "    except (ValueError, KeyError, TypeError):\n        raise ToolError(f\"창 open 기록"),), "baseline_subdir_cases"),
 )
-MUTATION_WORKERS: int = min(8, os.cpu_count() or 2)
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
+MUTATION_WORKERS: int = min(8, _worker_cap())
 
 
 def _mutant(name: str, edits: "tuple[tuple[str, str], ...]", args: "list[str]", red_mark: str, src: str) -> str:
@@ -8941,7 +8949,7 @@ def _mutant(name: str, edits: "tuple[tuple[str, str], ...]", args: "list[str]", 
         shutil.copytree(TOOL.parent.parent, plugin, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
         (plugin / "scripts" / TOOL.name).write_text(text, encoding="utf-8")
         proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--scripts", str(plugin / "scripts"), *args],
-                              capture_output=True, text=True)
+                              capture_output=True, text=True, env={**os.environ, "DJR_MAX_WORKERS": "1"})
     out: str = proc.stdout + proc.stderr
     if proc.returncode == 0:
         return "변이가 살아남음(시험이 못 잡는다)"

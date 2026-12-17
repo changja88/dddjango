@@ -40,6 +40,14 @@ def _golden_job(job: tuple) -> bool:
     return violation_count(report_graph) == 0
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="골든 페어 red/green 하네스")
     ap.add_argument("--root", default=str(DEFAULT_ROOT))
@@ -69,7 +77,7 @@ def main() -> int:
     # 골든은 서로 독립 — 파일 단위 병렬(결과는 제출 순서로 수집 → 출력 결정론 유지).
     # 소수 골든이면 풀 기동 비용이 더 커서 순차.
     jobs = [(str(p), str(root)) for p, expect in expectations if expect is not None]
-    workers = min(len(jobs), os.cpu_count() or 1)
+    workers = min(len(jobs), _worker_cap())
     if workers < 2 or len(jobs) < 4:
         verdicts = [_golden_job(j) for j in jobs]
     else:

@@ -1553,6 +1553,14 @@ def check_group_case(scripts: Path, case: "tuple[str, str, str, str, tuple[str, 
             + [f"{label}: 남는 줄 {ln}" for ln in picked if ln not in expected])
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 def mutation(scripts: Path) -> int:
     """MUTATIONS 를 사본에 하나씩 — 돌릴 검사기의 줄 대조 레인 하나 이상이 어긋나야(죽어야) green."""
     survived: "list[str]" = [] if MUTATIONS else ["변이 표가 비었다"]
@@ -1575,7 +1583,7 @@ def mutation(scripts: Path) -> int:
         return name, "변이가 살아남음(줄 대조 레인이 못 잡는다)"
 
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
+    with ThreadPoolExecutor(max_workers=min(8, _worker_cap())) as pool:
         for name, why in pool.map(one, MUTATIONS):
             if why:
                 survived.append(f"{name}: {why}")

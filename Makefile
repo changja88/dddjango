@@ -7,10 +7,19 @@ DRY ?= 0
 
 VENV_PY := .venv/bin/python
 
+# 자원 상한 30%(2026-12-18 사용자 «리소스는 최대 30%» — CLAUDE.md · DEVELOPMENT §5 «자원 상한»).
+# DJR_MAX_WORKERS = 도구 병렬 일꾼 상한(CPU 수의 30%) · DJR_REGISTRY_WORKERS = 게이트 안 검사기 동시 수
+# (러너 일꾼 안에서 곱해지지 않게 1) · VERIFY_JOBS = verify 타깃 동시 수 · NICE = 무거운 일의 낮은 우선순위.
+NCPU := $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
+DJR_MAX_WORKERS ?= $(shell n=$$(( $(NCPU) * 3 / 10 )); [ "$$n" -lt 1 ] && n=1; echo $$n)
+DJR_REGISTRY_WORKERS ?= 1
+VERIFY_JOBS ?= 1
+NICE ?= nice -n 10
+export DJR_MAX_WORKERS DJR_REGISTRY_WORKERS
+
 # 저장소 검증 세트 단일 출처 (D1 — release [2/7] 이 이 타깃을 호출)
-# 세 타깃은 병렬 실행한다 — 전 도구의 verify 모드가 저장소 읽기 전용(쓰기는 --write/--emit
-# 플래그 뒤·임시 산출은 tempfile 격리)임을 정적 조사·동시 실행 실측(2026-08-24 green)으로
-# 확인했다. 총 소요 = 최장 타깃 하나(≈ verify-ontology).
+# 타깃은 VERIFY_JOBS 개씩(기본 1 — 자원 상한 30%) 돈다. 전 도구의 verify 모드가 저장소 읽기 전용(쓰기는
+# --write/--emit 플래그 뒤·임시 산출은 tempfile 격리)이라 동시 실행도 되지만(2026-08-24 실측) 기본은 차례로.
 # 기본은 조용 모드(2026-08-25 사용자 확정): 타깃별 완료 한 줄(✓/✖) + TTY 제자리 갱신 진행
 # 줄 + 요약만 표출하고, 전체 로그는 /tmp/djr-verify.* 에 남긴다. RED 타깃만 전체 로그를
 # 그대로 출력한다(fail-loud 유지). VERBOSE=1 이면 종전처럼 타깃별 전체 로그를 고정 순서로
@@ -32,15 +41,10 @@ verify:
 	@set -euo pipefail; \
 	if [[ "$(VERBOSE)" == 1 ]]; then \
 		tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
-		echo "[verify] 병렬 실행: $(VERIFY_TARGETS) — 타깃별 로그는 완료 시 일괄 출력(진행 중 무출력이 정상)"; \
-		pids=""; \
-		for t in $(VERIFY_TARGETS); do \
-			$(MAKE) --no-print-directory "$$t" > "$$tmp/$$t.log" 2>&1 & pids="$$pids $$t=$$!"; \
-		done; \
+		echo "[verify] 차례로 실행(자원 상한 · 일꾼 $(DJR_MAX_WORKERS)): $(VERIFY_TARGETS) — 타깃별 로그는 끝날 때 출력"; \
 		rc=0; \
-		for entry in $$pids; do \
-			t=$${entry%%=*}; pid=$${entry##*=}; \
-			if wait "$$pid"; then st="green"; else st="RED"; rc=1; fi; \
+		for t in $(VERIFY_TARGETS); do \
+			if $(NICE) $(MAKE) --no-print-directory "$$t" > "$$tmp/$$t.log" 2>&1; then st="green"; else st="RED"; rc=1; fi; \
 			echo "===== [$$t] $$st ====="; \
 			cat "$$tmp/$$t.log"; \
 		done; \
@@ -49,14 +53,16 @@ verify:
 	logdir=$$(mktemp -d /tmp/djr-verify.XXXXXX); \
 	if [ -t 1 ]; then TTY=1; ESC=$$(printf '\033'); GR="$$ESC[32m"; RD="$$ESC[31m"; DM="$$ESC[2m"; X="$$ESC[0m"; CL="$$(printf '\r')$$ESC[K"; \
 	else TTY=0; GR=""; RD=""; DM=""; X=""; CL=""; fi; \
-	echo "[verify] 병렬 실행: $(VERIFY_TARGETS)"; \
+	echo "[verify] 실행: $(VERIFY_TARGETS) — 동시 $(VERIFY_JOBS) · 도구 일꾼 $(DJR_MAX_WORKERS)(자원 상한 30%)"; \
 	printf '%s(전체 로그: %s · 상세 출력: make verify VERBOSE=1)%s\n' "$$DM" "$$logdir" "$$X"; \
-	T0=$$(date +%s); pids=""; n=0; \
-	for t in $(VERIFY_TARGETS); do \
-		$(MAKE) --no-print-directory "$$t" > "$$logdir/$$t.log" 2>&1 & pids="$$pids $$t=$$!"; n=$$((n+1)); \
-	done; \
-	rc=0; reds=""; done_n=0; remaining="$$pids"; \
-	while [ -n "$$remaining" ]; do \
+	T0=$$(date +%s); n=0; todo="$(VERIFY_TARGETS)"; for t in $$todo; do n=$$((n+1)); done; \
+	rc=0; reds=""; done_n=0; remaining=""; \
+	while [ -n "$$todo" ] || [ -n "$$remaining" ]; do \
+		running=0; for e in $$remaining; do running=$$((running+1)); done; \
+		while [ -n "$$todo" ] && [ "$$running" -lt "$(VERIFY_JOBS)" ]; do \
+			set -- $$todo; t=$$1; shift; todo="$$*"; \
+			$(NICE) $(MAKE) --no-print-directory "$$t" > "$$logdir/$$t.log" 2>&1 & remaining="$$remaining $$t=$$!"; running=$$((running+1)); \
+		done; \
 		next=""; \
 		for entry in $$remaining; do \
 			t=$${entry%%=*}; pid=$${entry##*=}; \
@@ -262,14 +268,14 @@ verify-base-probe:
 # 팩·selector 를 건드린 커밋은 이 타깃도 green 이어야 한다.
 verify-mutation:
 	@set -euo pipefail; \
-	PYTHONUTF8=1 python3 workspace/tools/rulepack_smoke.py --mutation-test; \
-	PYTHONUTF8=1 python3 workspace/tools/folder_group_fixture_run.py --mutation-test; \
-	PYTHONUTF8=1 python3 workspace/tools/fixture_matrix.py --mutation; \
-	PYTHONUTF8=1 python3 workspace/tools/field_report_checker_smoke.py --mutation-test; \
-	PYTHONUTF8=1 python3 workspace/tools/registry_gate_smoke.py --mutation-test; \
-	PYTHONUTF8=1 python3 workspace/tools/pregate_fixture_run.py --mutation-test; \
-	PYTHONUTF8=1 python3 workspace/tools/behavior_guard_fixture_run.py --mutation-test; \
-	PYTHONUTF8=1 python3 workspace/tools/refactor_audit_fixture_run.py --mutation-test
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/rulepack_smoke.py --mutation-test; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/folder_group_fixture_run.py --mutation-test; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/fixture_matrix.py --mutation; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/field_report_checker_smoke.py --mutation-test; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/registry_gate_smoke.py --mutation-test; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/pregate_fixture_run.py --mutation-test; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/behavior_guard_fixture_run.py --mutation-test; \
+	PYTHONUTF8=1 $(NICE) python3 workspace/tools/refactor_audit_fixture_run.py --mutation-test
 
 # C암 발화 증명 — 4트리(source 2 + 설치 cache 2) × 5단언. **T2-5 실런 진입의 hard gate**.
 # 지금은 cache 가 2.11.0 이라 cache 두 레인이 red 인 것이 정상이고, 그 red 가 곧

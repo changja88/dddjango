@@ -238,6 +238,14 @@ def _invariant2(fg, scripts: Path, name: str, src: Path, td: Path) -> "list[tupl
     return out
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 def check_checkers(fg, scripts: Path, run: Run, td: Path) -> None:
     sys.path.insert(0, str(scripts))
     import checker_registry  # noqa: E402
@@ -246,7 +254,7 @@ def check_checkers(fg, scripts: Path, run: Run, td: Path) -> None:
     _add_cache(good)
     registry = list(checker_registry.REGISTRY)
     run.eq("등록 검사기 27종", len(registry), 27)
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
+    with ThreadPoolExecutor(max_workers=min(8, _worker_cap())) as pool:
         got = list(pool.map(lambda item: (item[0], _checker(scripts, item[0], good, item[1])), registry))
         for checker, (code, lines, tail) in got:
             run.eq(f"good 온전한 BC — {checker} (exit · 줄)", (code, lines), (0, []))
@@ -1817,7 +1825,8 @@ def mutation_test(scripts: Path) -> int:
             shutil.copytree(scripts, copy, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
             (copy / "folder_group.py").write_text(src.replace(old, new, 1), encoding="utf-8")
             proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--scripts", str(copy),
-                                   "--fail-fast"], capture_output=True, text=True)
+                                   "--fail-fast"], capture_output=True, text=True,
+                                  env={**os.environ, "DJR_MAX_WORKERS": "1"})
         if proc.returncode == 0:
             return name, "변이가 살아남음(픽스처가 못 잡는다)"
         if "[folder_group] red" not in proc.stdout:
@@ -1825,7 +1834,7 @@ def mutation_test(scripts: Path) -> int:
         return name, ""
 
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
+    with ThreadPoolExecutor(max_workers=min(8, _worker_cap())) as pool:
         for name, why in pool.map(one, _MUTATIONS):
             if why:
                 survived.append(f"{name}: {why}")

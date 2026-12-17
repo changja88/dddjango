@@ -2117,10 +2117,18 @@ def _merge_toy(td: Path, name: str, anchor: "dict[str, str]",
     return repo, base, _approved(td, name, *merges)
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 def _gates(jobs: "list[tuple[Path, str, list[str]]]") -> "list[tuple[int, str]]":
     """게이트 여러 번을 나란히(장난감끼리 독립) — (exit, 출력) 을 jobs 차례로."""
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=min(4, _worker_cap())) as pool:
         return list(pool.map(lambda job: _gate(job[0], job[1], job[2]), jobs))
 
 
@@ -4523,7 +4531,7 @@ def _mutation_test() -> int:
             shutil.copytree(GATE.parent, copy, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
             (copy / file).write_text(text, encoding="utf-8")
             proc = subprocess.run([sys.executable, str(smoke), "--scripts", str(copy), *tail, "--fail-fast"],
-                                  capture_output=True, text=True, env=_scrubbed_env())
+                                  capture_output=True, text=True, env={**_scrubbed_env(), "DJR_MAX_WORKERS": "1"})
         if proc.returncode == 0:
             return name, "변이가 살아남음(시험이 못 잡는다)"
         if "FAILED (" not in proc.stderr:
@@ -4531,7 +4539,7 @@ def _mutation_test() -> int:
         return name, ""
 
     survived: "list[str]" = []
-    with ThreadPoolExecutor(max_workers=min(len(items), max(len(_MUTATIONS), os.cpu_count() or 1))) as pool:
+    with ThreadPoolExecutor(max_workers=min(len(items), _worker_cap())) as pool:
         for name, why in pool.map(one, items):
             if why:
                 survived.append(f"{name}: {why}")

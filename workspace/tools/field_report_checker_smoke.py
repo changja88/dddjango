@@ -10659,6 +10659,14 @@ class PreRouteFixedFileRegression(unittest.TestCase):
                 self.assertEqual(self.lines(canonical, table, extra), expected)
 
 
+def _worker_cap() -> int:
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
+    if raw.isdigit() and int(raw) > 0:
+        return int(raw)
+    return max(1, (os.cpu_count() or 4) * 3 // 10)
+
+
 class _RosterToyCase(unittest.TestCase):
     """골격 픽스처 사본에서 로스터 27종을 직접 실행한다."""
 
@@ -10689,7 +10697,7 @@ class _RosterToyCase(unittest.TestCase):
             done = subprocess.run([argv[0], "-B", *flags, *argv[1:]], cwd=target, capture_output=True, text=True,
                                   env={**self.env, **(env or {})})
             return row[0], (done.returncode, done.stdout, done.stderr)
-        with ThreadPoolExecutor(max_workers=8) as pool:
+        with ThreadPoolExecutor(max_workers=min(8, _worker_cap())) as pool:
             return dict(pool.map(one, REGISTRY))
 
 
@@ -12590,7 +12598,7 @@ def _mutation_test() -> int:
             shutil.copytree(SCRIPTS, copy, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
             (copy / file).write_text(source, encoding="utf-8")
             done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--scripts", str(copy), *classes],
-                                  capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+                                  capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", DJR_MAX_WORKERS="1"))
         if done.returncode == 0:
             return name, "변이가 살아남음(시험이 못 잡는다)"
         if "FAILED (failures=" not in done.stderr:
@@ -12599,7 +12607,7 @@ def _mutation_test() -> int:
 
     from concurrent.futures import ThreadPoolExecutor
     survived: list[str] = []
-    with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
+    with ThreadPoolExecutor(max_workers=min(8, _worker_cap())) as pool:
         for name, why in pool.map(one, _MUTATIONS):
             if why:
                 survived.append(f"{name}: {why}")

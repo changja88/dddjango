@@ -217,6 +217,15 @@ md에서 `<!-- graph-owned: … -->` 마커가 붙은 절은 **직접 수정 금
 | `dddjango-web/scripts/` · `assets/`(+ Codex 짝) | `make verify-web` 전체 | 약 1시간 |
 | `dddjango/` · `codex-dddjango/` · `ontology/` · `workspace/tools/` · `workspace/eval/` · `workspace/hooks/` · `Makefile` | `make verify` 전체(rulepack · selector 면 + `make verify-mutation`) | 16~25분 |
 
+### 자원 상한 — 30%(2026-12-18 사용자)
+
+이 저장소 일이 쓰는 컴퓨터 자원은 최대 30%(CPU 코어 몫 · 메모리)다 — 사용자 원문 «리소스는 최대 30%만 사용할 수 있게». 코어 20 · 메모리 64GB 컴퓨터면 동시 일꾼 6 · 메모리 19GB 쯤이다.
+
+- **도구가 지키는 것** — `workspace/tools` 의 병렬 러너(픽스처 러너 · 스모크 · 변이 시험 · 온톨로지 게이트 · 골든)는 일꾼 수를 `DJR_MAX_WORKERS`(없으면 CPU 수의 30%) 아래로 잡는다. 변이 시험이 띄우는 러너 자식에는 `DJR_MAX_WORKERS=1` 을 줘 일꾼이 곱해지지 않게 한다. Makefile 은 이 값과 `DJR_REGISTRY_WORKERS=1`(게이트 안 검사기 풀)을 내보내고, `make verify` 는 여섯 타깃을 `VERIFY_JOBS`(기본 1)개씩 `nice -n 10` 으로 돈다. `make verify-mutation` 줄도 `nice -n 10` 이고, `make release` 안 verify 도 같다. 게이트 스모크의 자동 일꾼 시험(`_par_run`)은 자동 수 자체를 재므로 그 손잡이를 일부러 지운다.
+- **운영자가 지키는 것** — 무거운 일(`make verify` · `make verify-mutation` · `make release` · 러너 전체 · 변이 표 전부)은 한 번에 하나만 띄운다. 검사가 도는 동안 일꾼에게 러너 전체 · 변이를 시키지 않고, 무거운 시험을 도는 일꾼도 한 번에 하나다. 사본 만들기 · 장면 몇 개 · 단위 시험 같은 가벼운 일은 둘까지 함께 돌려도 된다. 띄우기 전에 이 일이 띄운 무거운 일이 남았는지 `ps` 로 본다. 직접 돌리는 러너 · 장면에도 `nice -n 10` 과 `DJR_MAX_WORKERS` 를 건다.
+- `make -n verify` 로 미리 보지 않는다 — 레시피에 `$(MAKE)` 가 있어 미리보기에서도 하위 make 가 돌고 `/tmp/djr-verify.*` 를 남긴다.
+- 상한을 바꾸려면 사용자에게 먼저 묻는다(값은 `DJR_MAX_WORKERS` · `VERIFY_JOBS` 로 한 번만 바꿔 돌 수 있지만, 그 실행도 30% 를 넘지 않게).
+
 `make release` · `make release-web` 안의 core `make verify` 는 배포 관문이라 그대로 돌고(`verify-web` 은 돌지 않는다), 배포 뒤 봉인 chore 는 봉인 파일만 바꾸므로 봉인 대조(`--check --draft`)로 확인한다 — 배포 사본에서 전체 검사를 한 번 더 돌지 않는다.
 
 Finder 가 만든 `.DS_Store` 가 플러그인 폴더 · `ontology/` 에 생기면 `verify-base-core`(설치본 파일 설명 — «미설명: `.DS_Store`») · 봉인 대조가 붉다. 지우고 다시 돈다(git 은 무시하지만 두 검사는 디스크를 본다). 병렬 일꾼 둘이 `make verify` 를 동시에 돌리면 임시 파일 경합으로 한 칸 흔들릴 수 있다 — 그 칸만 단독으로 다시 돌려 가른다.
@@ -304,6 +313,7 @@ make release DRY=1        # 미리보기 (변경 없음) — release-web DRY=1 �
 검토 · 구현을 맡길 때 지시문에 늘 적는 것:
 
 - 작업 폴더 `workspace/scratch/<일 이름>/` · `/tmp` 금지. 병렬 일꾼은 맡은 파일이 겹치지 않게 나누고, 커밋 메시지 · 임시 파일도 자기 폴더에만.
+- **자원 상한**(§5 «자원 상한») — «러너 · 장면은 `nice -n 10` 과 `DJR_MAX_WORKERS=<값>` 으로 돈다 · 러너 전체와 변이 표 전부는 운영자가 정한 때만(정하지 않았으면 맡은 사례 · 장면만) · 무거운 일 둘을 함께 띄우지 않는다» 를 적는다.
 - 맡은 파일과 맡지 않은 파일 목록. 지시문에 «이 폴더 아래 아무것도 만들지 말라» 와 «답은 이 폴더의 파일에» 를 함께 쓸 때는 «답 파일 하나만 예외» 로 적는다. «문서만 고침» 일이면 실행 0 을 적는다.
 - 임시 사본에 플러그인 폴더를 심볼릭 링크로 걸지 않는다(픽스처의 변이 시험이 원본을 덮어쓴다). 고치기 전 붉음은 사본 밖에 잠깐 복사해 잰다. 받은 뒤 운영자는 시작 시각 뒤 바뀐 파일 목록을 예상 목록과 대조한다.
 - 옛 판 대조는 배포 커밋 SHA 상수로(`HEAD` 금지). 구현 검토 질문에 «커밋 뒤에도 같은 결과인가» 를 넣는다.
