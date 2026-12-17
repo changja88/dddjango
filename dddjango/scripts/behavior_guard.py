@@ -3529,13 +3529,14 @@ class _Fix(NamedTuple):
 class _Space(NamedTuple):
     """모듈 최상위 이름공간의 픽스처 몫 — attrs = 속성 이름 → 픽스처 · names = 묶인 최상위 이름 전부 · exports = 정적 `__all__`(없으면
     None) · plugins = 그 모듈 `pytest_plugins` 속성(점 경로 — 별 import 로 들인 것 포함) · unknown = 정적으로 정하지 못한 까닭(빈 글이면
-    다 봄) · external = 저장소 밖 모듈에서 `from m import x` 로 들인 이름(픽스처인지 모른다 — 사슬 픽스처 이름과 겹칠 때만 따진다)."""
+    다 봄) · external = 저장소 밖 모듈에서 `from m import x` 로 들인 (이름, 출처 `m.x`) 쌍(픽스처인지 모른다 — 사슬 픽스처 이름과
+    겹칠 때 · 케이스가 요청한 이름을 옛 · 새 파일이 서로 다른 출처에서 들일 때만 따진다)."""
     attrs: "dict[str, _Fix]"
     names: "frozenset[str]"
     exports: "frozenset[str] | None"
     plugins: "tuple[str, ...]"
     unknown: str
-    external: "frozenset[str]" = frozenset()
+    external: "tuple[tuple[str, str], ...]" = ()
 
 
 IMPORT_FOLLOW_DEPTH: int = 4                               # import · 별 import · pytest_plugins 를 따라 읽는 깊이
@@ -3645,7 +3646,7 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
     package: str = module if side.path.endswith("__init__.py") else module.rpartition(".")[0]
     inner_seen: "frozenset[str]" = seen | {module}
     defs: "dict[str, ast.stmt]" = {}
-    external: "set[str]" = set()
+    external: "dict[str, str]" = {}
 
     def why(text: str) -> None:
         nonlocal unknown
@@ -3653,7 +3654,7 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
     for node in side.tree.body:
         if isinstance(node, (*_FUNCS, ast.ClassDef)):
             names.add(node.name)
-            external.discard(node.name)
+            external.pop(node.name, None)
             defs[node.name] = node
             if isinstance(node, _FUNCS) and _fixture(node):
                 named: str = _fixture_name(node)
@@ -3675,7 +3676,7 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
                                                 else frozenset(x for x in sub.names if not x.startswith("_")))
                     for x in picked:
                         names.add(x)
-                        external.discard(x)
+                        external.pop(x, None)
                         if x in sub.attrs:
                             attrs[x] = sub.attrs[x]
                         else:
@@ -3685,7 +3686,10 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
                     continue
                 bound: str = a.asname or a.name
                 names.add(bound)
-                (external.add if sub is None else external.discard)(bound)
+                if sub is None:
+                    external[bound] = f"{base}.{a.name}"
+                else:
+                    external.pop(bound, None)
                 got: "_Fix | None" = _attr_in(sub, base, a.name)
                 if got is None:
                     attrs.pop(bound, None)
@@ -3695,14 +3699,14 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
             for x, _n in _bound([node]):
                 names.add(x)
                 attrs.pop(x, None)
-                external.discard(x)
+                external.pop(x, None)
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             targets: "list[ast.expr]" = list(node.targets) if isinstance(node, ast.Assign) else [node.target]
             for t in targets:
                 for x in _target_names(t):
                     names.add(x)
                     attrs.pop(x, None)
-                    external.discard(x)
+                    external.pop(x, None)
                     value: "tuple[str, ...] | None" = _static_strings(node.value) if isinstance(t, ast.Name) else None
                     if x == "pytest_plugins":
                         if value is None:
@@ -3720,12 +3724,13 @@ def _space(side: _MoveSide, read: Reader, depth: int = 0, seen: "frozenset[str]"
             for x, inner in _bound([node]):
                 names.add(x)
                 attrs.pop(x, None)
-                external.discard(x)
+                external.pop(x, None)
                 if x in ("pytest_plugins", "__all__") or _binds_fixture(inner, x, package, read, depth + 1, inner_seen):
                     why(f"의 복합문 안에서 `{x}` 를 묶는다(조건에 따라 픽스처가 달라진다)")
             if any(isinstance(s, ast.ImportFrom) and any(a.name == "*" for a in s.names) for s in _statements([node])):
                 why("의 복합문 안 별 import")
-    return _Space(attrs, frozenset(names), frozenset(exports) if exports is not None else None, plugins, unknown, frozenset(external))
+    return _Space(attrs, frozenset(names), frozenset(exports) if exports is not None else None, plugins, unknown,
+                  tuple(sorted(external.items())))
 
 
 def _plugin_fixtures(specs: "tuple[str, ...]", read: Reader) -> "tuple[dict[str, tuple[str, _Fix]], str]":
@@ -3890,8 +3895,9 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
             names_todo += [(x, "pytestmark") for stmt in _statements(old0.tree.body) if "pytestmark" in _assigned(stmt)
                            for x in sorted(_free_names(stmt) - {"pytestmark"})]
             reg0, reg1 = _registered(space0), _registered(space1)
-            for space, reg in ((space0, reg0), (space1, reg1)):   # 저장소 밖 import 이름이 사슬 픽스처 이름과 겹침 — 픽스처인지 모른다
-                for x in sorted(space.external & chain.names):
+            ext0, ext1 = dict(space0.external), dict(space1.external)   # 저장소 밖에서 들인 이름 → 출처(`m.x`)
+            for ext, reg in ((ext0, reg0), (ext1, reg1)):   # 저장소 밖 import 이름이 사슬 픽스처 이름과 겹침 — 픽스처인지 모른다
+                for x in sorted(ext.keys() & chain.names):
                     reg.setdefault(x, _Fix(None, "import", f"(저장소 밖 모듈에서 들인 `{x}` — 사슬 픽스처 이름과 같다)", (), False))
             autos0 = {k: fix for k, fix in reg0.items() if fix.autouse}
             autos1 = {k: fix for k, fix in reg1.items() if fix.autouse}
@@ -3903,14 +3909,27 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
                 return "모듈 xunit 함수(setup_module 등)가 옛 · 새 파일에서 다르다", info
             files0 = {k: (fix.kind, fix.value, fix.params) for k, fix in reg0.items()}
             files1 = {k: (fix.kind, fix.value, fix.params) for k, fix in reg1.items()}
-            over0 = {k: v for k, v in files0.items() if k in chain.names}
-            over1 = {k: v for k, v in files1.items() if k in chain.names}
-            if over0 != over1:
-                return ("덮어쓰기 픽스처(conftest 사슬과 같은 이름 파일 안 픽스처)가 옛 · 새 파일에서 다르다 — "
-                        f"옛 {sorted(over0)} · 새 {sorted(over1)}(이름 · 원문 같을 때만)"), info
             inner: "dict[str, list[str]]" = _inner_fixtures(unit0)
             queue: "list[str]" = sorted(_requested([unit0]) | _mark_fixtures(old0.tree) | _mark_fixtures(new1.tree)
                                         | set(autos0) | set(chain.autouse))
+            reach: "set[str]" = set()
+            todo: "list[str]" = list(queue)
+            while todo:                                    # 케이스가 닿는 픽스처 이름 — 두 판 · 사슬의 매개변수까지 전이(덮어쓰기 대조 범위)
+                reached: str = todo.pop()
+                if reached in reach:
+                    continue
+                reach.add(reached)
+                todo += inner.get(reached, [])
+                for entry in (files0.get(reached), files1.get(reached), chain.resolved.get(reached)):
+                    todo += list(entry[-1]) if entry is not None else []
+            if "request" in reach:                         # 동적 요청(`request.getfixturevalue`)은 request 픽스처로만 한다
+                unknown = unknown or "케이스가 `request` 픽스처에 닿는다(`getfixturevalue` 로 부르는 이름을 글자로 다 볼 수 없다)"
+            scope: "set[str]" = (set(files0) | set(files1)) if unknown else reach
+            over0 = {k: v for k, v in files0.items() if k in chain.names and k in scope}
+            over1 = {k: v for k, v in files1.items() if k in chain.names and k in scope}
+            if over0 != over1:
+                return ("덮어쓰기 픽스처(conftest 사슬과 같은 이름 파일 안 픽스처)가 옛 · 새 파일에서 다르다 — "
+                        f"옛 {sorted(over0)} · 새 {sorted(over1)}(이름 · 원문 같을 때만)"), info
             seen: "set[str]" = set()
             while queue:                                   # 요청 픽스처의 풀이를 전이로(파일 안 → conftest 사슬 → 그 매개변수)
                 want: str = queue.pop()
@@ -3920,6 +3939,10 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
                 if want in inner:                          # 클래스 단위 안 픽스처 — 단위와 함께 옮겼다
                     queue += [x for x in inner[want] if x not in seen]
                     continue
+                src0, src1 = ext0.get(want), ext1.get(want)
+                if src0 and src1 and src0 != src1:         # 한쪽만 밖이면 픽스처인지 모른다(`from django.conf import settings` 꼴 — 대조 밖)
+                    return (f"케이스가 요청하는 픽스처 `{want}` 를 옛 · 새 파일이 서로 다른 저장소 밖 모듈에서 들인다 — "
+                            f"옛 {src0} · 새 {src1}"), info
                 if files0.get(want) != files1.get(want):
                     return (f"케이스가 요청하는 파일 안 픽스처 `{want}` 가 옛 · 새 파일에서 다르다(같은 원문이거나 둘 다 없어야) — "
                             f"옛 {_fixture_text(files0.get(want) or chain.resolved.get(want))} · "
@@ -4264,6 +4287,7 @@ def _move_shares(kind: str, items: "list[dict]", changed: "dict[str, tuple[bytes
     def read(path: str) -> "bytes | None":                # import 로 들인 픽스처를 따라 읽는다 — 새 판 · 없으면 기준 판
         now: "bytes | None" = read_now(path)
         return now if now is not None else read_then(path)
+    chains: "dict[str, _Chain]" = {}                     # 폴더 → conftest 사슬(이 close 안에서 같은 폴더는 한 번 읽는다)
     mine: "list[tuple[dict, str, str, str]]" = []
     for it in items:
         if it.get("done"):
@@ -4286,8 +4310,10 @@ def _move_shares(kind: str, items: "list[dict]", changed: "dict[str, tuple[bytes
             why = f"옮김 행 꼴 밖 — {label}: 수집 규칙(pytest 설정)을 모른다 — judge_test_side 에 pytest_config 를 넘긴다"
         else:
             sides = [_move_side(old, x) for x in pick(old)] + [_move_side(new, x) for x in pick(new)]
-            reason, info = _move_form(name, *sides, configs, _conftest_chain(_parent(old), read_then, read_now),
-                                      moved_names, read)
+            folder: str = _parent(old)
+            if folder not in chains:
+                chains[folder] = _conftest_chain(folder, read_then, read_now)
+            reason, info = _move_form(name, *sides, configs, chains[folder], moved_names, read)
             why = f"옮김 행 꼴 밖 — {label}: {reason}" if reason else ""
         if why:
             for path in (old, new):
