@@ -3365,44 +3365,7 @@ def _mark_fixtures(tree: "ast.Module | None") -> "set[str]":
             for x in _usefixtures_in(stmt)}
 
 
-_PLAIN_DECORATORS: "frozenset[str]" = frozenset({"staticmethod", "classmethod", "property"})
 _DYNAMIC_REQUESTS: "frozenset[str]" = frozenset({"getfixturevalue", "getfuncargvalue"})
-
-
-def _mark_seen(expr: "ast.expr | None") -> bool:
-    """표지 식을 글자로 읽을 수 있는가 — `pytest.mark.<이름>` · `mark.<이름>`(과 그 호출) · 그것들의 목록 · 튜플 · 덧셈."""
-    if isinstance(expr, (ast.List, ast.Tuple)):
-        return all(_mark_seen(e) for e in expr.elts)
-    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
-        return _mark_seen(expr.left) and _mark_seen(expr.right)
-    head: "ast.expr | None" = expr.func if isinstance(expr, ast.Call) else expr
-    attrs: "list[str]" = []
-    while isinstance(head, ast.Attribute):
-        attrs.insert(0, head.attr)
-        head = head.value
-    return isinstance(head, ast.Name) and ((head.id == "pytest" and attrs[:1] == ["mark"] and len(attrs) > 1)
-                                           or (head.id == "mark" and len(attrs) > 0))
-
-
-def _reach_cut(unit: ast.stmt, tree: "ast.Module | None") -> bool:
-    """케이스가 닿는 픽스처 이름을 글자로 다 셀 수 없는 단위인가 — 단위 · 안 클래스가 기반 클래스를 가짐(물려받는 메서드 · 표지 ·
-    autouse 를 못 본다) · 단위 · 메서드 · 안 클래스의 데코레이터나 클래스 몸 · 모듈 `pytestmark` 에 글자 꼴(`pytest.mark.…` ·
-    `mark.…`)이 아닌 표지(들여온 표지 객체 `@uses_db` 등 — 픽스처 · staticmethod · classmethod · property 데코레이터는 읽음)."""
-    todo: "list[ast.stmt]" = [unit]
-    while todo:
-        node: ast.stmt = todo.pop()
-        if isinstance(node, ast.ClassDef):
-            if any(not (isinstance(b, ast.Name) and b.id == "object") for b in node.bases):
-                return True
-            if any("pytestmark" in _assigned(s) and not _mark_seen(getattr(s, "value", None)) for s in node.body):
-                return True
-            todo += [n for n in node.body if isinstance(n, (*_FUNCS, ast.ClassDef))]
-        for dec in getattr(node, "decorator_list", []):
-            if not (_mark_seen(dec) or _is_fixture_func(dec.func if isinstance(dec, ast.Call) else dec)
-                    or (isinstance(dec, ast.Name) and dec.id in _PLAIN_DECORATORS)):
-                return True
-    return any("pytestmark" in _assigned(s) and not _mark_seen(getattr(s, "value", None))
-               for s in (tree.body if tree is not None else []))
 
 
 def _dynamic_request(tree: "ast.Module | None") -> bool:
@@ -3981,33 +3944,14 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
                 return "모듈 xunit 함수(setup_module 등)가 옛 · 새 파일에서 다르다", info
             files0 = {k: (fix.kind, fix.value, fix.params) for k, fix in reg0.items()}
             files1 = {k: (fix.kind, fix.value, fix.params) for k, fix in reg1.items()}
-            inner: "dict[str, list[str]]" = _inner_fixtures(unit0)
-            queue: "list[str]" = sorted(_requested([unit0]) | _mark_fixtures(old0.tree) | _mark_fixtures(new1.tree)
-                                        | set(autos0) | set(chain.autouse))
-            reach: "set[str]" = set()
-            whole: bool = _reach_cut(unit0, old0.tree)     # 닿는 이름 셈이 끊기면 덮어쓰기 대조만 파일 전체(배포판과 같게)
-            todo: "list[str]" = list(queue)
-            while todo:                                    # 케이스가 닿는 픽스처 이름 — 두 판 · 사슬의 매개변수까지 전이(덮어쓰기 대조 범위)
-                reached: str = todo.pop()
-                if reached in reach:
-                    continue
-                reach.add(reached)
-                todo += inner.get(reached, [])
-                found: "list[tuple]" = [e for e in (files0.get(reached), files1.get(reached), chain.resolved.get(reached))
-                                        if e is not None]
-                if reached not in inner and (not found or any(e[-3] == "import" for e in found)):
-                    whole = True                           # 정의를 못 보는 이름(내장 · 설치 플러그인 · 저장소 밖 · 따라 읽지 못한 import)
-                for entry in found:
-                    todo += list(entry[-1])
-            if "request" in reach and (space0.dynamic or space1.dynamic or chain.dynamic):   # 동적 요청은 request 픽스처로만 한다
-                unknown = unknown or ("케이스가 `request` 픽스처에 닿고 읽은 코드에 동적 요청(`getfixturevalue` · `request` 넘김)이 있다"
-                                      "(부르는 이름을 글자로 다 볼 수 없다)")
-            scope: "set[str]" = (set(files0) | set(files1)) if unknown or whole else reach
-            over0 = {k: v for k, v in files0.items() if k in chain.names and k in scope}
-            over1 = {k: v for k, v in files1.items() if k in chain.names and k in scope}
+            over0 = {k: v for k, v in files0.items() if k in chain.names}
+            over1 = {k: v for k, v in files1.items() if k in chain.names}
             if over0 != over1:
                 return ("덮어쓰기 픽스처(conftest 사슬과 같은 이름 파일 안 픽스처)가 옛 · 새 파일에서 다르다 — "
                         f"옛 {sorted(over0)} · 새 {sorted(over1)}(이름 · 원문 같을 때만)"), info
+            inner: "dict[str, list[str]]" = _inner_fixtures(unit0)
+            queue: "list[str]" = sorted(_requested([unit0]) | _mark_fixtures(old0.tree) | _mark_fixtures(new1.tree)
+                                        | set(autos0) | set(chain.autouse))
             seen: "set[str]" = set()
             while queue:                                   # 요청 픽스처의 풀이를 전이로(파일 안 → conftest 사슬 → 그 매개변수)
                 want: str = queue.pop()
@@ -4032,6 +3976,9 @@ def _move_form(name: str, old0: _MoveSide, old1: _MoveSide, new0: _MoveSide, new
                     unknown = unknown or f"픽스처 `{want}` 를 따라 읽지 못했다({got[-2]})"
                     continue
                 queue += [x for x in got[-1] if x not in seen]
+            if "request" in seen and (space0.dynamic or space1.dynamic or chain.dynamic):    # 동적 요청은 request 픽스처로만 한다
+                unknown = unknown or ("케이스가 `request` 픽스처에 닿고 읽은 코드에 동적 요청(`getfixturevalue` · `request` 넘김)이 있다"
+                                      "(부르는 이름을 글자로 다 볼 수 없다)")
             if unknown and files0 != files1:
                 return (f"픽스처 풀이를 다 볼 수 없다({unknown}) — 케이스 옮김은 옛 · 새 파일의 파일 안 픽스처가 이름 · 원문 모두 같을 "
                         f"때만(옛 {sorted(files0)} · 새 {sorted(files1)})"), info
