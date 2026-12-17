@@ -2476,7 +2476,9 @@ def _run_group_return_bundle(scratch: Path, failures: "list[str]") -> None:
 def _group_spec_unit_checks() -> "list[str]":
     """현장 보고 밖 ⑤ 유닛 — `plan_tags`(다듬은 경로 · 후행 remove) · `check_import_existence(copy, plan, moves)`(옮긴 모듈의 기준선
     경로 행은 새 자리로 · 묶음째 사라진 패키지 · 승격 폴더 넓힌 쌍 · 옮긴 update 칸 · 옛 자리 비후행 remove 는 ⑴ 그대로 · 이동 뒤 경로
-    행은 ⑴ «기준선 경로로 적는다») · `_rewrite_add_stubs`(나눔 import 로 밀린 생성 메서드 줄을 기록이 따름)."""
+    행은 ⑴ «기준선 경로로 적는다» — 옮긴 승격 폴더 안 `__init__.py` 없는 폴더 포함) · `annotate_post_baseline_defects`(재발화 판형의
+    «이동 뒤 경로» ⑴ 에는 «기준선 이후 바뀐 파일» 안내를 붙이지 않음) · `_rewrite_add_stubs`(나눔 import 로 밀린 생성 메서드 줄을 기록이
+    따름)."""
     fails: "list[str]" = []
     dp: "types.ModuleType" = _load_module(EXECUTOR, "_pregate_group_spec_units")
     absent: "list[str]" = [n for n in ("plan_tags", "_rewrite_add_stubs") if not hasattr(dp, n)]
@@ -2490,7 +2492,7 @@ def _group_spec_unit_checks() -> "list[str]":
     moves: "dict[str, str]" = {f"{p}.ds.judge": f"{p}.ds.hull.judge", f"{p}.ds.vessel.speed": f"{p}.ds.speed",
                                f"{p}.ds.depth": f"{p}.ds.hull.depth", f"{p}.ds.depth.depth": f"{p}.ds.hull.depth.depth",
                                f"{p}.ds.depth.part": f"{p}.ds.hull.depth.part", f"{p}.sv.grade": f"{p}.sv.grp.grade",
-                               f"{p}.ds.gone": f"{p}.ds.hull.gone"}
+                               f"{p}.ds.gone": f"{p}.ds.hull.gone", f"{p}.ds.depth.inner.leaf": f"{p}.ds.hull.depth.inner.leaf"}
     with tempfile.TemporaryDirectory(prefix="pregate-group-spec-unit-") as tmp:
         copy: Path = Path(tmp)
         files: "dict[str, str]" = {   # 묶음 이동 «뒤» 사본 — 옛 자리는 없다
@@ -2499,7 +2501,7 @@ def _group_spec_unit_checks() -> "list[str]":
             dl + "ds/speed.py": "def speed() -> int:\n    return 1\n", dl + "ds/hull/gone.py": "def gone() -> int:\n    return 1\n",
             dl + "ds/hull/depth/__init__.py": "from .depth import depth\n", dl + "ds/hull/depth/depth.py": "def depth() -> int:\n    return 1\n",
             dl + "ds/hull/depth/part.py": "def part() -> int:\n    return 1\n", dl + "sv/__init__.py": "", dl + "sv/grp/__init__.py": "",
-            dl + "sv/grp/grade.py": "class Grade:\n    pass\n"}
+            dl + "sv/grp/grade.py": "class Grade:\n    pass\n", dl + "ds/hull/depth/inner/leaf.py": "LEAF: int = 1\n"}
         for rel, text in files.items():
             (copy / rel).parent.mkdir(parents=True, exist_ok=True)
             (copy / rel).write_text(text, encoding="utf-8")
@@ -2508,7 +2510,7 @@ def _group_spec_unit_checks() -> "list[str]":
         base.entries[dl + "ds/gone.py"] = dp.PlanEntry(path=dl + "ds/gone.py", tag="remove")
         consumer: str = dl + "ds/hull/rate.py"
         rows: "tuple[tuple[str, str, str, str], ...]" = (
-            # (라벨, stmt, 지도와, 지도 없이) — K 실존 · S′ 자기 update · ⑴ · ⑶ · M = ⑴ «이동 뒤 경로»
+            # (라벨, stmt, 지도와, 지도 없이) — K 실존 · S′ 자기 update · ⑴ · ⑶ · M:<기준선 경로> = ⑴ «이동 뒤 경로»
             ("옮긴 모듈 from", f"from {p}.ds.judge import judge", "K", "⑴"),
             ("옮긴 모듈 import", f"import {p}.ds.judge", "K", "⑴"),
             ("옮긴 모듈 서브모듈 형", f"from {p}.ds import judge", "K", "⑶"),
@@ -2519,22 +2521,43 @@ def _group_spec_unit_checks() -> "list[str]":
             ("옮긴 update 칸 선언 이름", f"from {p}.sv.grade import GradeBand", "S′", "⑴"),
             ("옮긴 모듈의 없는 이름", f"from {p}.ds.judge import nothing", "⑶", "⑴"),
             ("옛 자리 비후행 remove 행", f"from {p}.ds.gone import gone", "⑴", "⑴"),
-            ("이동 뒤 경로 from", f"from {p}.ds.hull.judge import judge", "M", "K"),
-            ("이동 뒤 경로 import", f"import {p}.ds.hull.judge", "M", "K"),
-            ("이동 뒤 경로 서브모듈 형", f"from {p}.ds.hull import judge", "M", "K"))
+            ("이동 뒤 경로 from", f"from {p}.ds.hull.judge import judge", f"M:{p}.ds.judge", "K"),
+            ("이동 뒤 경로 import", f"import {p}.ds.hull.judge", f"M:{p}.ds.judge", "K"),
+            ("이동 뒤 경로 서브모듈 형", f"from {p}.ds.hull import judge", f"M:{p}.ds.judge", "K"),
+            ("옮긴 승격 폴더 안 `__init__` 없는 폴더 — 기준선 경로", f"import {p}.ds.depth.inner", "K", "⑴"),
+            ("옮긴 승격 폴더 안 `__init__` 없는 폴더 — 이동 뒤 경로", f"import {p}.ds.hull.depth.inner", f"M:{p}.ds.depth.inner", "K"))
 
         def verdict(stmt: str, with_moves: bool) -> str:
             one: "dp.Plan" = dp.Plan(entries=base.entries)
             one.import_rows.append(dp.ImportRow(consumer=consumer, stmt=stmt))
             r: "dp.ExistenceReport" = dp.check_import_existence(copy, one, moves if with_moves else None)
             if r.defects:
-                return "M" if r.defects[0].detail.startswith(f"묶음 이동 뒤 경로 — 기준선 경로 `{p}.ds.judge` 로 적는다") else r.defects[0].stage
+                detail: str = r.defects[0].detail
+                return f"M:{detail.split('`')[1]}" if detail.startswith("묶음 이동 뒤 경로 — 기준선 경로 `") else r.defects[0].stage
             return "K" if r.confirmed else "S′" if r.self_update else "?"
 
         for label, stmt, want, want_bare in rows:
             got: "tuple[str, str]" = (verdict(stmt, True), verdict(stmt, False))
             if got != (want, want_bare):
                 fails.append(f"[⑤ 유닛] 계약 실존 {label}: `{stmt}` → 지도와 {got[0]} · 없이 {got[1]} ≠ {want} · {want_bare}")
+        git_repo: Path = copy / "annotate"   # 기준선 `ds/judge.py` → HEAD `ds/hull/judge.py`(묶음 창이 옮긴 뒤 재예보)
+        (git_repo / dl / "ds").mkdir(parents=True)
+        (git_repo / dl / "ds" / "judge.py").write_text("def judge() -> int:\n    return 1\n", encoding="utf-8")
+        _git(git_repo, "init", "-q")
+        _git(git_repo, "add", "-A")
+        _git(git_repo, "commit", "-q", "-m", "base")
+        base_sha: str = _git(git_repo, "rev-parse", "HEAD")
+        (git_repo / dl / "ds" / "hull").mkdir()
+        _git(git_repo, "mv", f"{dl}ds/judge.py", f"{dl}ds/hull/judge.py")
+        _git(git_repo, "commit", "-q", "-m", "slice0")
+        moved_detail: str = f"묶음 이동 뒤 경로 — 기준선 경로 `{p}.ds.judge` 로 적는다"
+        report: "dp.ExistenceReport" = dp.ExistenceReport(rows=2)
+        report.defects = [dp.ExistenceDefect(stage="⑴", module=f"{p}.ds.hull.judge", name="judge", detail=moved_detail),
+                          dp.ExistenceDefect(stage="⑴", module=f"{p}.ds.hull.judge", name="other", detail="모듈 부재")]
+        dp.annotate_post_baseline_defects(git_repo, base_sha, _git(git_repo, "rev-parse", "HEAD"), report, None)
+        if report.defects[0].detail != moved_detail or "기준선 이후 바뀐 파일" not in report.defects[1].detail:
+            fails.append(f"[⑤ 유닛] annotate_post_baseline_defects — «이동 뒤 경로» ⑴ 은 그대로 · 대조 ⑴ 에는 안내: "
+                         f"{[d.detail for d in report.defects]}")
         rate: str = dl + "ds/hull/rate.py"
         sp, sp_errors = dp.parse_spec(
             f"<!-- machine: file-plan -->\n```paths\nadd {rate}\n```\n\n<!-- machine: symbols -->\n```symbols\n{rate}::RateRule\n"
@@ -3227,6 +3250,11 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      'if got[0] in ("module", "package", "namespace-dir") and back and folder_group._fq(dotted, back) != dotted:', "if False:"),
     ("⑤ add 스텁 import 를 안 고침", "            _rewrite_add_stubs(copy, plan, mat, group_modules)\n", "            pass\n"),
     ("⑤ 고친 스텁의 생성 메서드 줄을 다시 안 잼", '            mat["generated_methods"][entry.path] = methods\n', "            pass\n"),
+    ("⑤ 역지도가 `__init__` 없는 폴더를 안 봄(구현 검토 사소 2)",
+     'if got[0] in ("module", "package", "namespace-dir") and back and folder_group._fq(dotted, back) != dotted:',
+     'if got[0] in ("module", "package") and back and folder_group._fq(dotted, back) != dotted:'),
+    ("⑤ «이동 뒤 경로» ⑴ 에도 기준선 이후 바뀐 파일 안내(구현 검토 사소 1)", "if defect.detail.startswith(_MOVED_PATH):",
+     "if False:"),
 )
 # 함께 커밋(2.36.0) 변이 — `--only-joint`(유닛 · G2 대조 장면 · pre-gate 리포트)가 붉어야 한다.
 _JOINT_MUTATIONS: "tuple[tuple[str, str, str], ...]" = (

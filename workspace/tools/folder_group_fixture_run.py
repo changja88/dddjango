@@ -1434,6 +1434,60 @@ def scen_spec_reading(fg, scripts: Path, run: Run, td: Path) -> None:
         [[f"add {PARENT_FIT}", *(f"remove@L5 {p}" for p in gone)]], fit, [(PARENT_FIT, FIT_IMPORT)]), vessel.root), dissolved)
 
 
+def scen_spec_after_window(fg, scripts: Path, run: Run, td: Path) -> None:
+    """현장 보고 밖 ⑤ 구현 검토 — Phase 2 에서 묶음 창이 이미 옮긴 뒤 개정한 명세. 새 서비스의 반환 값 객체 import 는 기준선 경로로
+    적는다. `draft --spec --run` 은 이번 실행 앵커 → 작업 트리 사이의 이동 지도로 그 스텁 import 를 고쳐 읽어, 옮기기 전(Phase 1 ·
+    pre-gate 기준선 사본)과 같은 자리를 낸다 — ① 슬라이스 0 빚 창(`apply --debt`) 뒤 ② 끝 맞춤(`apply --run-moves`) 뒤 G2 수정 개정."""
+    keel, parent = DS + "hull/rate_keel.py", DS + "rate_keel.py"
+    spec: Path = td / "window-spec.md"
+
+    def draft(repo: Repo, folder: Path, rows: "list[tuple[str, str]]", extra: "list[str]" = ()) -> "tuple[int, list[str]]":
+        """rows = (새 서비스 경로, 반환 값 객체 모듈) — 반환 import 는 기준선 경로 그대로."""
+        spec.write_text(_return_spec([*extra, *(p for p, _m in rows)], [
+            *(f"{p}::{p.rsplit('/', 1)[1][:-3]}(base: FitnessStats) -> {''.join(w.capitalize() for w in m.split('_'))}"
+              for p, m in rows)], [x for p, m in rows for x in ((p, FIT_IMPORT), (p, f"from {PKG}.{m} import "
+                                                                                 f"{''.join(w.capitalize() for w in m.split('_'))}"))]),
+                        encoding="utf-8")
+        rc, out = _tool(scripts, "draft", repo.root, "--bc", "orbit", "--spec", spec, "--run", folder)
+        return rc, _starting(out, "새 파일") + _starting(out, "! ")
+
+    services: "dict[str, str]" = {DS + f"{n}.py": _svc(n) for n in ("inspect_hull_paint", "judge_hull_depth")}
+    # ① G0 ⓐ 빚 이동 — 값 객체 `hull_*` 셋이 `hull/` 로
+    debt = Repo(td / "debt")
+    debt.write(_return_files({**services, **{f"{SV}hull_{n}.py": _vo(f"hull_{n}") for n in ("grade", "depth", "paint")}}))
+    line: str = f"[#656] {SV}__init__.py: 묶음 `hull/` 을(를) 만든다"
+    folder: Path = _folder(debt, "w1", debt.commit("앵커"), scope=(
+        f"| ID | 위반 | 백스톱 | 미룰 수 있나 |\n|---|---|---|---|\n| D1 | {line} | check-domain-model | 예 |\n\n"
+        "D1 · 결정 = ⓐ · 사유 = 시험 · 출처 = 본인 직접(2026-12-17T00:00)\n"))
+    before = {p: draft(debt, folder, [(p, "hull_grade")]) for p in (keel, parent)}
+    run.eq("⑤ Phase 1(빚 창 앞) — 새 서비스는 `hull/`", before, {keel: (0, [f"새 파일 {keel} -> {keel}"]),
+                                                              parent: (0, [f"새 파일 {parent} -> {keel}"])})
+    rc, out = _tool(scripts, "apply", debt.root, "--run", folder, "--debt")
+    run.eq("⑤ 빚 창 apply --debt — 이동 셋", (rc, len(_starting(out, "이동 "))), (0, 3))
+    debt.commit("빚 창")
+    run.eq("⑤ Phase 2 개정(빚 창 뒤) — 기준선 경로 반환 import 를 옮긴 자리로 읽어 옮기기 전과 같은 자리",
+           {p: draft(debt, folder, [(p, "hull_grade")]) for p in (keel, parent)}, before)
+    # ② 이 실행 형성 — 새 값 객체 `hull/hull_paint.py` 가 `hull_grade` · `hull_depth` 를 `hull/` 로 · 끝 맞춤 뒤 G2 수정 개정
+    end = Repo(td / "end")
+    end.write(_return_files({**services, **{f"{SV}hull_{n}.py": _vo(f"hull_{n}") for n in ("grade", "depth")}}))
+    folder = _folder(end, "w2", end.commit("앵커"))
+    paint: str = SV + "hull/hull_paint.py"
+    run.eq("⑤ Phase 1 — 새 값 객체가 세우는 `hull/` · 새 서비스도 `hull/`", draft(end, folder, [(keel, "hull_grade")], [paint]),
+           (0, [f"새 파일 {keel} -> {keel}", f"새 파일 {paint} -> {paint}"]))
+    end.write({paint: _vo("hull_paint"), keel: f"{FIT_IMPORT}\nfrom {PKG}.hull_grade import HullGrade\n\n\n"
+                                                "def rate_keel(base: FitnessStats) -> HullGrade:\n    raise NotImplementedError\n"})
+    end.commit("슬라이스")
+    rc, out = _tool(scripts, "apply", end.root, "--run", folder, "--run-moves")
+    run.eq("⑤ 끝 맞춤 apply --run-moves — 이동 넷", (rc, len(_starting(out, "이동 "))), (0, 4))
+    end.commit("끝 맞춤")
+    depth: str = DS + "hull/rate_depth.py"
+    run.eq("⑤ G2 수정 개정(끝 맞춤 뒤) — 기준선 경로 반환 import 로도 새 서비스는 `hull/`", {p: draft(
+        end, folder, [(keel, "hull_grade"), (p, "hull_depth")], [paint]) for p in (depth, DS + "rate_depth.py")}, {
+        depth: (0, [f"새 파일 {depth} -> {depth}", f"새 파일 {keel} -> {keel}", f"새 파일 {paint} -> {paint}"]),
+        DS + "rate_depth.py": (0, [f"새 파일 {DS}rate_depth.py -> {depth}", f"새 파일 {keel} -> {keel}",
+                                   f"새 파일 {paint} -> {paint}"])})
+
+
 _SHIM_PY: str = """import os, stat, sys, time
 REAL, MODE, REC = {real!r}, {mode!r}, {rec!r}
 if "cat-file" in sys.argv[1:]:
@@ -1549,6 +1603,7 @@ def run_all(scripts: Path, fail_fast: bool = False) -> "tuple[Run, object]":
              ("F4-183 묶음 표지", lambda td: scen_marker(fg, scripts, run, td)),
              ("F4-213 반환 자리", lambda td: scen_return_place(fg, scripts, run, td)),
              ("⑤ 명세 읽기", lambda td: scen_spec_reading(fg, scripts, run, td)),
+             ("⑤ 묶음 창 뒤 명세 개정", lambda td: scen_spec_after_window(fg, scripts, run, td)),
              ("F4-220 git 입력 · 시간 한도", lambda td: scen_git_feed(fg, scripts, run, td)),
              ("검사기", lambda td: check_checkers(fg, scripts, run, td)))
     with tempfile.TemporaryDirectory(prefix="fg-fixture-") as tmp:
@@ -1743,6 +1798,8 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      "return {p: e.tag for p, e in plan.entries.items()}, design_pregate.add_stub_texts(plan)"),
     ("⑤ draft 가 remove 를 안 뺌", 'now_override = {p: t for p, t in files.items() if tags.get(p) != "remove"}',
      "now_override = dict(files)"),
+    ("⑤ Phase 2 draft 가 이미 옮긴 이동으로 스텁 import 를 안 고침(구현 검토 중요 1)",
+     'done: "dict[str, str]" = module_moves(actual_moves(run.t0p, tree).items())', 'done: "dict[str, str]" = {}'),
 )
 
 

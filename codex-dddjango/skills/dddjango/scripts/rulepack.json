@@ -937,7 +937,7 @@
       ]
     },
     "dddjango/agents/design-architect.md/s005/b21": {
-      "h": "1fafc7c647409b27",
+      "h": "61acc1773642b932",
       "n": 1,
       "works": [
         "R-1680",
@@ -15102,7 +15102,7 @@
     },
     {
       "path": "ontology/rules/agent-design-architect.ttl",
-      "sha256": "30bfbcada8d64109d11663b152154d39fdbd74c2e3c9d68244e51d673f39a9b5"
+      "sha256": "ba3131d6e526a1b42cb3d59d956a326ad71be12163d3c17b2e30e874bd2f3587"
     },
     {
       "path": "ontology/rules/agent-design-review-api.ttl",

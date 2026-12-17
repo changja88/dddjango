@@ -5043,6 +5043,9 @@ def _realize_module(copy: Path, parts: "list[str]", plan: Plan) -> "tuple[str, P
     return "missing", None
 
 
+_MOVED_PATH: str = "묶음 이동 뒤 경로"   # 계약 실존 ⑴ 문면 머리 — 이동 뒤 경로로만 실현되는 행(처방 = 기준선 경로로 적는다)
+
+
 def _missing_detail(module: str, plan: Plan) -> str:
     """⑴ 문면 — 부재 모듈이 file-plan `update` 대상이면 «update 대상 부재(계획↔실물 모순)» 로 병기(update 는 파일을 만들지 않는다)."""
     rel: str = module.replace(".", "/")
@@ -5200,7 +5203,7 @@ def check_import_existence(copy: Path, plan: Plan, moves: "dict[str, str] | None
         return got
 
     def moved_detail(parts: "list[str]") -> str:
-        return f"묶음 이동 뒤 경로 — 기준선 경로 `{folder_group._fq('.'.join(parts), back)}` 로 적는다"
+        return f"{_MOVED_PATH} — 기준선 경로 `{folder_group._fq('.'.join(parts), back)}` 로 적는다"
 
     def defect(stage: str, module: str, name: str, detail: str, consumer: str) -> None:
         rep.defective += 1
@@ -5381,10 +5384,13 @@ def annotate_post_baseline_defects(repo: Path, base_sha: str, head_sha: str, exi
     결손 대상 모듈의 파일(`<rel>.py` · `<rel>/__init__.py` · 승격 `<rel>/<stem>.py`)이 기준선과 HEAD 에서 다르면(결손 단계
     ⑴⑵⑶ 무관) «기준선 이후 바뀐 파일»이다 — 사본은 기준선 트리라 그 변경이 없다. 승인 유입으로 이미 사본에 실린 경로는
     제외한다. 레인 자신의 변경이면 이번 실행의 델타이므로 file-plan 에 적고(update 는 이름을 symbols 에 선언 — 선언 없는
-    update 행은 결손을 판정 불능으로 세탁한다), 머지 유입이면 승인 목록 채널이다."""
+    update 행은 결손을 판정 불능으로 세탁한다), 머지 유입이면 승인 목록 채널이다. «묶음 이동 뒤 경로» ⑴ 은 덧붙이지 않는다
+    (묶음 창이 옮긴 파일이라 «기준선 이후 바뀐 파일» 이지만 처방은 기준선 경로로 적는 것 하나다)."""
     inflow_paths: "set[str]" = set(inflow.changes) if inflow is not None else set()
     resolved_paths: "set[str]" = set(inflow.conflict_resolved) if inflow is not None else set()
     for defect in existence.defects:
+        if defect.detail.startswith(_MOVED_PATH):   # 처방은 «기준선 경로로 적는다» 하나 — add · update 안내는 사본 이동과 겹친다
+            continue
         rel: str = defect.module.replace(".", "/")
         stem: str = rel.rsplit("/", 1)[-1]
         for candidate in (f"{rel}.py", f"{rel}/__init__.py", f"{rel}/{stem}.py"):

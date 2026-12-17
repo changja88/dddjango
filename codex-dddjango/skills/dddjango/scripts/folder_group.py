@@ -16,7 +16,8 @@
 사용 오류(exit 1)다.
 `draft --spec` 은 명세 file-plan 을 pre-gate 파서로 읽어(같은 이름 블록 모두 · 다듬은 경로 · 형식 오류 행은 셈 밖) `remove` 를 빼고
 `add` 도메인 층 파일을 pre-gate 스텁 글(`design_pregate.add_stub_texts` — symbols 의 반환 주석 · boundary-imports 의 import)로 넣어
-자리를 잰다(pre-gate 사본과 같은 글 · 작업 트리에 그 파일이 있으면 실제 글).
+자리를 잰다(pre-gate 사본과 같은 글 · 작업 트리에 그 파일이 있으면 실제 글 · 이번 실행 앵커 뒤 묶음 창이 이미 옮긴 모듈의 스텁 import 는
+옮긴 자리로 고쳐 읽는다).
 
 코드를 실행하지 않는다(`ast.parse` 만). git 은 읽기만 한다(`apply` 의 `git mv` 밖). git 표준 입력은 임시 파일로 주고, 읽기 git
 한 부름이 `GIT_TIMEOUT_SECONDS`(300초)를 넘기면 끊어 계측 실패(`FolderGroupStall` — exit 1 · 같은 명령을 한 번 다시)로 낸다.
@@ -2243,6 +2244,18 @@ def _spec_plan(spec: Path) -> "Tuple[Dict[str, str], Dict[str, str]]":
     return design_pregate.plan_tags(plan), design_pregate.add_stub_texts(plan)
 
 
+def _stubs_after_moves(run: RunInput, worktree: "Mapping[str, str]", bcs: "Optional[Set[str]]") -> RunInput:
+    """명세 add 스텁은 기준선 import(묶음 이동 전 점 경로)를 싣는다. Phase 2 에서 묶음 창(슬라이스 0 `--debt` · 끝 맞춤)이 이미 옮긴
+    뒤 개정한 명세면, 이번 실행 T₀′(앵커 ⊕ 승인 유입) → 작업 트리 사이의 묶음 이동(`actual_moves`) 모듈 지도로 그 import 를 고쳐
+    (`rewrite_source` — pre-gate `_rewrite_add_stubs` 와 같은 함수) 작업 트리에서 반환을 푼다 — pre-gate 는 기준선 사본에서 옮기기
+    전에 잰다. 작업 트리에 있는 파일은 실제 글 그대로. 앵커가 없으면 T₀′ 가 작업 트리라 지도가 비어 그대로다."""
+    tree: "dict[str, str]" = _bc_filter(worktree, bcs)
+    done: "dict[str, str]" = module_moves(actual_moves(run.t0p, tree).items())
+    if not done:
+        return run
+    return run._replace(now={p: t if p in tree else rewrite_source(t, p, p, done) for p, t in run.now.items()})
+
+
 def _import_estimate(texts: "Mapping[str, str]", pairs: "List[Tuple[str, str]]") -> int:
     moved: "set[str]" = set(module_moves(pairs))
     n: int = 0
@@ -2295,6 +2308,8 @@ def cmd_draft(args: argparse.Namespace) -> int:
             if tag == "add" and _is_layer_py(a):
                 now_override.setdefault(a, stubs.get(a, ""))
     run: RunInput = load_run(root, folder, bcs, now_override)
+    if args.spec:
+        run = _stubs_after_moves(run, files, bcs)
     plan: RunPlan = plan_for(run, legacy_entries(Path(args.legacy_debt_file) if args.legacy_debt_file else None))
     undecodable: "list[str]" = []
     texts: "dict[str, str]" = _project_texts(root, undecodable)
