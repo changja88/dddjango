@@ -937,7 +937,7 @@
       ]
     },
     "dddjango/agents/design-architect.md/s005/b21": {
-      "h": "1243bf9f59ebdf55",
+      "h": "1fafc7c647409b27",
       "n": 1,
       "works": [
         "R-1680",
@@ -15102,7 +15102,7 @@
     },
     {
       "path": "ontology/rules/agent-design-architect.ttl",
-      "sha256": "f0282bf3c50c958b2adfc6b70453d9d3c996a874303bae1ebda2c1d32238e73c"
+      "sha256": "30bfbcada8d64109d11663b152154d39fdbd74c2e3c9d68244e51d673f39a9b5"
     },
     {
       "path": "ontology/rules/agent-design-review-api.ttl",
@@ -88170,8 +88170,8 @@
       "block_order": 22,
       "checkers": [],
       "document": "dddjango/agents/design-architect.md",
-      "expression": "https://numchida.com/ns/djr#R-3710@2026-10-27",
-      "label": "묶음 허용 칸 새 파일 경로 = Coordinator 가 준 draft 출력의 새 파일 자리 · 묶음 경로는 승격 표기 아님 · 그 밖 묶음 판정 없음",
+      "expression": "https://numchida.com/ns/djr#R-3710@2026-12-17",
+      "label": "묶음 허용 칸 새 파일 경로 = Coordinator 가 준 draft 출력의 새 파일 자리 · 묶음 경로는 승격 표기 아님 · 그 밖 묶음 판정 없음 · 새 도메인 서비스 반환 값 객체의 domain import 기재 · 이미 있는 모듈은 기준선 경로",
       "norm_kind": "Obligation",
       "order_rank": 400,
       "overrides": [],
