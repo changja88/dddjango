@@ -678,7 +678,7 @@
       ]
     },
     "dddjango/agents/coder.md/s006/b6": {
-      "h": "d570a4f1152033c8",
+      "h": "c6b5a930373c66ed",
       "n": 1,
       "works": [
         "R-3505",
@@ -4321,7 +4321,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b11": {
-      "h": "62ca7e13d639b32b",
+      "h": "6665c04f90753c31",
       "n": 15,
       "works": [
         "R-3533",
@@ -4351,7 +4351,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b13": {
-      "h": "bf77b54d15253356",
+      "h": "9d162b27270aa32c",
       "n": 2,
       "works": [
         "R-3633",
@@ -4365,7 +4365,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b14": {
-      "h": "33c1c31d72220f51",
+      "h": "665fd138de2d1219",
       "n": 6,
       "works": [
         "R-3587",
@@ -15098,7 +15098,7 @@
     },
     {
       "path": "ontology/rules/agent-coder.ttl",
-      "sha256": "194de5b4e61b3470be2bfa1387f020493675b24c305e75f8e2f24e77533e84c5"
+      "sha256": "8f499a20f42a655cf650c207efa36599c17657c16d338bd5a7811cc6a44ecdcf"
     },
     {
       "path": "ontology/rules/agent-design-architect.ttl",
@@ -15146,7 +15146,7 @@
     },
     {
       "path": "ontology/rules/command-dddjango.ttl",
-      "sha256": "e3ee1a88eee5ed1af8e4fea1a2ebbc4ac059508bd556ca33d4ccd0e35d05f023"
+      "sha256": "7278af83d8591787061f0153d47da7544a9d5892c0ff705de9e64392833b8f01"
     },
     {
       "path": "ontology/rules/discipline-cleancode-final.ttl",
@@ -86690,8 +86690,8 @@
         "behavior_guard.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3628@2026-11-25",
-      "label": "리팩토링 모드 Phase 2 창 — 0T → 0C → 0F → 변경 슬라이스 · 창 하나씩 · 0*·변경 커밋 분리 · 창 편집 커밋은 그 창 close 앞(뒤면 그 창 close 재실행 · 요구 키 같으면 재감사 없음 · verify 지문은 마지막 close 뒤 HEAD·작업 트리 그대로일 때만) · open --kind test|code|follow|change --mode refactor --slice <슬라이스> [--reason [--ref]] · 창 open(test/code 는 확정 줄이 있으면)·rebind·close 는 지금 명세가 마지막 G1 변경판 확정과 같을 때만(승인판 digest · 있으면 명세 sha) · 대상 BC 밖 = 0T 루트 pytest 설정 절 · 0C·0F 프로젝트 합성·공유 표면 줄(0C 는 framework 새 모듈 줄 · 0C 묶음 창은 묶음 import 치환 줄도) · 변경 창 = 그 슬라이스 승인 V 만(연산·케이스 증감 add/remove·다른 BC 편집 줄 · 시험 쪽 = V 케이스 파일의 V 케이스 단위와 재료·그 계획 행 산출 시험 쪽 파일·매인 retain 재조직 행 파일·새 시험 폴더의 빈 __init__.py) · 새 확정 줄의 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 열린·마지막으로 닫은 follow/change 창만 rebind(기준선·슬라이스 유지 · 그때 rebind 없는 close 실행 불능 · 그 뒤 다른 창을 열었으면 재승인반영 창) · 마지막으로 닫은 창은 다음 창 전까지 편집을 더해 close 다시 · 열린 test/code 창은 rebind 없이 close 가 확정 대조 · 창 종류·창 슬라이스·까닭과 가리킴·승인 V(계획 행 산출·매인 retain 행)를 파견 입력에",
+      "expression": "https://numchida.com/ns/djr#R-3628@2026-12-17",
+      "label": "리팩토링 모드 Phase 2 창 — 0T → 0C → 0F → 변경 슬라이스 · 창 하나씩 · 0*·변경 커밋 분리 · 창 편집 커밋은 그 창 close 앞(뒤면 그 창 close 재실행 · 요구 키 같으면 재감사 없음 · verify 지문은 마지막 close 뒤 HEAD·작업 트리 그대로일 때만) · open --kind test|code|follow|change --mode refactor --slice <슬라이스> [--reason [--ref]] · 창 open(test/code 는 확정 줄이 있으면)·rebind·close 는 지금 명세가 마지막 G1 변경판 확정과 같을 때만(승인판 digest · 있으면 명세 sha) · 대상 BC 밖 = 0T 루트 pytest 설정 절 · 0C·0F 프로젝트 합성·공유 표면 줄(0C 는 framework 새 모듈 줄 · 0C 묶음 창은 묶음 import 치환 줄도) · 변경 창 = 그 슬라이스 승인 V 만(연산·케이스 증감 add/remove·다른 BC 편집 줄 · 시험 쪽 = V 케이스 파일의 V 케이스 단위와 재료·그 계획 행 산출 시험 쪽 파일·매인 retain 재조직 행 파일·새 시험 폴더의 빈 __init__.py) · 새 확정 줄의 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 열린·마지막으로 닫은 follow/change 창만 rebind(기준선·슬라이스 유지 · 그때 rebind 없는 close 실행 불능 · 그 뒤 다른 창을 열었으면 재승인반영 창 · 닫은 창은 rebind 뒤 다음 창 전에 close 다시 — 전엔 open 실행 불능·verify red) · 마지막으로 닫은 창은 다음 창 전까지 편집을 더해 close 다시 · 열린 test/code 창은 rebind 없이 close 가 확정 대조 · 창 종류·창 슬라이스·까닭과 가리킴·승인 V(계획 행 산출·매인 retain 행)를 파견 입력에",
       "norm_kind": "Obligation",
       "order_rank": 1509,
       "overrides": [],
@@ -86784,8 +86784,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3633@2026-11-25",
-      "label": "바뀌는 것 목록 — V = 머리 줄(종류·근거 M#(보탬 항목이면 B#) 또는 C 목록(C<a>[~C<b>][, …] — 처방이 동작·계약을 바꾸는 이번 실행 ⓐ 검사기 빚 · 범위는 머리 근거에서만 · 결정 줄 C 는 번호 하나씩)·슬라이스) + 들여 쓴 - 하위 목록 줄(전 → 후·시험(입장 행 = 그 행 candidate 칸 원문 · update|add|remove = 그 행 decision · owner · 경로::케이스)·바뀌는 기대(기준 판 = 열린 창 G1′ 이면 창 기준선 · 그 밖 지금 시험 · 원문 = assert 문·단언 부르는 식·with/except 머리·parametrize 식 · 기대 추가 k · 바뀜 = 기대 쪽 — 비교 글자 값 쪽·in 두 쪽·흔들리는 상수·unittest 첫 두 자리·raises 부르는 꼴 E·mock 키워드 이름·unittest 메서드 이름 · 주어 편집 아님)·연산·데이터·영향) · 종류 3(+ 겹침) = 시험 owner 로 가름 · 모든 BC 문서가 바뀌는 V 의 다른 BC 문서 시험 red 는 영향 공유 표면 + 받는 쪽 시험 줄 · 닫힌 변경 창에서 집행이 결속된 원소(케이스·옛 원문)는 지금 원문으로 다시 쓰지 않음(그 창 기준선 — changes 가 창 기록으로 고름) · 슬라이스가 갈리면 앞 슬라이스 V 만 결속 · 뒤 슬라이스 인용은 G1′ 에서 지금 기준 판 원문으로 · 미집행 원소 수정·미승인 V 삭제·rebind 는 지금 절차",
+      "expression": "https://numchida.com/ns/djr#R-3633@2026-12-17",
+      "label": "바뀌는 것 목록 — V = 머리 줄(종류·근거 M#(보탬 항목이면 B#) 또는 C 목록(C<a>[~C<b>][, …] — 처방이 동작·계약을 바꾸는 이번 실행 ⓐ 검사기 빚 · 범위는 머리 근거에서만 · 결정 줄 C 는 번호 하나씩)·슬라이스) + 들여 쓴 - 하위 목록 줄(전 → 후·시험(입장 행 = 그 행 candidate 칸 원문 · update|add|remove = 그 행 decision · owner · 경로::케이스)·바뀌는 기대(기준 판 = 열린 창 G1′ 이면 창 기준선 · 그 밖 지금 시험 · 원문 = assert 문·단언 부르는 식(raises 는 이어 부른 사슬 전체)·with/except 머리·parametrize 식 · 기대 추가 k · 바뀜 = 기대 쪽 — 비교 글자 값 쪽·in 두 쪽·흔들리는 상수·unittest 첫 두 자리·raises 부르는 꼴 E 와 이은 .match 인자·mock 키워드 이름·unittest 메서드 이름 · 주어 편집 아님)·연산·데이터·영향) · 종류 3(+ 겹침) = 시험 owner 로 가름 · 모든 BC 문서가 바뀌는 V 의 다른 BC 문서 시험 red 는 영향 공유 표면 + 받는 쪽 시험 줄 · 닫힌 변경 창에서 집행이 결속된 원소(케이스·옛 원문)는 지금 원문으로 다시 쓰지 않음(그 창 기준선 — changes 가 창 기록으로 고름) · 슬라이스가 갈리면 앞 슬라이스 V 만 결속 · 뒤 슬라이스 인용은 G1′ 에서 지금 기준 판 원문으로 · 미집행 원소 수정·미승인 V 삭제·rebind 는 지금 절차",
       "norm_kind": "Obligation",
       "order_rank": 1525,
       "overrides": [],
@@ -86952,8 +86952,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3642@2026-11-25",
-      "label": "G1 ⑥ pre-gate·arrange·resolution --gate·changes --gate exit 0 → G1 변경판 확정 <시각> · digest · 후보 · 명세 sha 줄(창 결속 기준 — open·rebind·close·suite·verify 가 digest 와 명세 sha 대조 · sha 빠지면 실행 불능 · sha 없는 줄은 옛 후보만) · --gate 는 ⑤ 다시 · 무배너 길 둘(G1 답 반영 · 재상정 반영) · 확정 뒤 반송·그 밖 명세 바뀜은 G1′ 배너 · G1′ 같은 순서 · 열린 창 중이면 changes 모든 꼴(기본·--candidate·--applied·--gate)에 --baseline <그 창 w<n>-open.json>(집행이 결속된 원소는 그 창 기준선) · 확인 뒤 열린 창·마지막으로 닫은 창(다음 창 전)이 follow/change 이고 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 rebind(test/code 는 close 가 확정 대조 · 그 뒤 다른 창을 열었으면 재승인반영 창)",
+      "expression": "https://numchida.com/ns/djr#R-3642@2026-12-17",
+      "label": "G1 ⑥ pre-gate·arrange·resolution --gate·changes --gate exit 0 → G1 변경판 확정 <시각> · digest · 후보 · 명세 sha 줄(창 결속 기준 — open·rebind·close·suite·verify 가 digest 와 명세 sha 대조 · sha 빠지면 실행 불능 · sha 없는 줄은 옛 후보만) · --gate 는 ⑤ 다시 · 무배너 길 둘(G1 답 반영 · 재상정 반영) · 확정 뒤 반송·그 밖 명세 바뀜은 G1′ 배너 · G1′ 같은 순서 · 열린 창 중이면 changes 모든 꼴(기본·--candidate·--applied·--gate)에 --baseline <그 창 w<n>-open.json>(집행이 결속된 원소는 그 창 기준선) · 확인 뒤 열린 창·마지막으로 닫은 창(다음 창 전)이 follow/change 이고 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 rebind(닫은 창은 rebind 뒤 다음 창 전에 close 다시 · test/code 는 close 가 확정 대조 · 그 뒤 다른 창을 열었으면 재승인반영 창)",
       "norm_kind": "Obligation",
       "order_rank": 1540,
       "overrides": [],
@@ -87081,8 +87081,8 @@
         "behavior_guard.py"
       ],
       "document": "dddjango/agents/coder.md",
-      "expression": "https://numchida.com/ns/djr#R-3649@2026-11-21",
-      "label": "0T — 기대 변경은 V 밖 update 행 케이스에서만 · 0F(follow) — 명세 retain 재조직 행(재조직 표지 · 옮김 행 빼고) 파일만 기대 의미 그대로 편집(시험 소유 무관 · 기대 원소 변경 = red) · 같은 뜻 고쳐 쓰기·주어만 바꿈은 기대 변경 아님(update 행 없이 · 0C 안 함 · V 바뀌는 기대 원소는 안 고침) · 기대 = 비교 글자 값 쪽·mock 키워드 이름·unittest 기대 인자·도움 단언 모든 인자",
+      "expression": "https://numchida.com/ns/djr#R-3649@2026-12-17",
+      "label": "0T — 기대 변경은 V 밖 update 행 케이스에서만 · 0F(follow) — 명세 retain 재조직 행(재조직 표지 · 옮김 행 빼고) 파일만 기대 의미 그대로 편집(시험 소유 무관 · 기대 원소 변경 = red) · 같은 뜻 고쳐 쓰기·주어만 바꿈은 기대 변경 아님(update 행 없이 · 0C 안 함 · V 바뀌는 기대 원소는 안 고침) · 기대 = 비교 글자 값 쪽·raises E 와 이은 .match 글·mock 키워드 이름·unittest 기대 인자·쿼리 수 픽스처 인자(info 빼고)·도움 단언 모든 인자",
       "norm_kind": "Obligation",
       "order_rank": 228,
       "overrides": [],
