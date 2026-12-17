@@ -1118,6 +1118,23 @@ def _is_open(closes: "list[dict]") -> bool:
     return not closes or closes[-1].get("verdict") not in ("green", "audit")
 
 
+def _stale_after_rebind(opened: dict, closes: "list[dict]") -> str:
+    """rebind 한 follow · change 창의 마지막 close 가 그 rebind 앞 결속으로 판정됐으면 까닭 한 구(아니면 빈 글) — close 기록의 판정
+    결속 칸(`g1_digest` · `g1_sha`)과 창 결속을 견주고, 그 칸이 없는 옛 기록은 마지막 close 시각이 마지막 rebind 시각보다 엄격히 뒤인지
+    본다(refactor_audit `_closed_windows` 와 같은 잣대)."""
+    rebinds: list = opened.get("rebinds") or []
+    if opened.get("kind") not in ("follow", "change") or not rebinds or not closes:
+        return ""
+    last: dict = closes[-1]
+    if "g1_digest" in last:
+        if (last.get("g1_digest"), last.get("g1_sha")) == (opened.get("g1_digest"), opened.get("g1_sha")):
+            return ""
+        return f"마지막 close 결속 {last.get('g1_digest')} ≠ 창 결속 {opened.get('g1_digest')}"
+    if str(last.get("closed", "")) > str(rebinds[-1].get("at", "")):
+        return ""
+    return f"마지막 close {last.get('closed')} 가 rebind {rebinds[-1].get('at')} 뒤가 아니다"
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -1154,6 +1171,10 @@ def cmd_open(folder: Path, repo: Path, kind: str, mode: str, slice_cell: "str | 
     for n, _o, closes in windows:
         if _is_open(closes):
             raise RunError(f"열린 창 w{n} 이 있다 — close 가 green 이 된 뒤에 새 창을 연다")
+    # rebind 할 수 있는 창은 마지막 창뿐이라 마지막 창만 본다(앞 판에서 rebind 뒤 다음 창을 연 실행의 앞 창은 그 판 글대로 — verify 와 같음)
+    stale: str = _stale_after_rebind(windows[-1][1], windows[-1][2]) if windows else ""
+    if stale:
+        raise RunError(f"창 w{windows[-1][0]} 을 rebind 한 뒤 close 를 다시 돌지 않았다({stale}) — 그 창 close 를 다시 돈 뒤에 새 창을 연다")
     n = (windows[-1][0] + 1) if windows else 1
     binding: "_G1Binding | None" = _g1_binding(folder, repo) if kind in ("follow", "change") else None
     slot: "_Slot | None" = _open_slot(folder, repo, kind, slice_cell, reason, ref, windows, binding) if mode == "refactor" else None
@@ -1543,6 +1564,7 @@ for _names, _roles, _kw in (
         (("assertRaisesRegex", "assertWarnsRegex", "assertRaisesMessage", "assertWarnsMessage"), "eec", ()),
         (("assertLogs", "assertNoLogs"), "ee", ()),
         (("assertNumQueries",), "ec", ("using",)),
+        (("django_assert_num_queries", "django_assert_max_num_queries"), "eeem", ()),
         (("assertContains", "assertRedirects"), "seeeme", ()),
         (("assertNotContains",), "seeme", ()),
         (("assertTemplateUsed",), "seme", ()),
@@ -1577,6 +1599,9 @@ _UT_EQUAL: "frozenset[str]" = frozenset({"assertEqual", "assertNotEqual", "asser
 _UT_RECEIVERS: "frozenset[str]" = frozenset({"self", "cls"})
 _UT_ASSERT: "re.Pattern[str]" = re.compile(r"^assert[A-Z_]")
 _UT_MODULE: str = "pytest_django.asserts"
+# pytest-django 쿼리 수 픽스처 — 시험 함수가 이름으로 받는 컨텍스트 꼴 `with django_assert_num_queries(3):` · 서명
+# (num, exact, connection, info, *, using) 의 info 는 메시지다.
+_DJ_QUERY_FIXTURES: "frozenset[str]" = frozenset({"django_assert_num_queries", "django_assert_max_num_queries"})
 
 
 def _ut_aliases(tree: ast.AST) -> "tuple[dict[str, str], set[str]]":
@@ -1606,6 +1631,8 @@ def _ut_method(func: ast.AST, aliases: "tuple[dict[str, str], set[str]]") -> "tu
         return func.attr, True                              # 별칭 없는 `import pytest_django.asserts` 의 사슬 부름
     elif isinstance(func, ast.Name) and func.id in names and names[func.id] in _UT_SPEC:
         return names[func.id], True
+    elif isinstance(func, ast.Name) and func.id in _DJ_QUERY_FIXTURES:
+        return func.id, True
     return None
 
 
@@ -1630,7 +1657,7 @@ def _ut_parts(call: ast.Call, method: str, known: bool, context: bool,
             out.append((str(i), a))
     has_call: bool = "c" in roles
     for k in call.keywords:
-        if k.arg in ("msg", "msg_prefix"):
+        if k.arg in ("msg", "msg_prefix") or (k.arg == "info" and method in _DJ_QUERY_FIXTURES):
             continue
         if k.arg is not None and k.arg in expected_kw:
             out.append((k.arg, k.value))
@@ -1802,6 +1829,24 @@ def _names_in(node: "ast.AST | None") -> "set[str]":
 def _is_raises(node: ast.AST) -> bool:
     return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("raises", "warns") \
         and isinstance(node.func.value, ast.Name) and node.func.value.id == "pytest"
+
+
+def _raises_chain(node: ast.Call, parents: "dict[int, ast.AST]") -> "tuple[ast.AST, list[ast.Call]] | None":
+    """raises/warns 부르는 꼴과 그 뒤에 이어 부른 사슬(`.match(…)` · `.value` · 첨자) — (사슬 맨 위 식, 사슬 안 `.match` 부름) · 사슬 맨
+    위가 식 문장이나 대입 값이 아니면 None(with 머리 · parametrize · 단언 인자 안의 것은 그 원소 몫)."""
+    top: ast.AST = node
+    matches: "list[ast.Call]" = []
+    while True:
+        up = parents.get(id(top))
+        if isinstance(up, (ast.Attribute, ast.Subscript)) and up.value is top:
+            top = up
+        elif isinstance(up, ast.Call) and up.func is top:
+            if isinstance(top, ast.Attribute) and top.attr == "match":
+                matches.append(up)
+            top = up
+        else:
+            break
+    return (top, matches) if isinstance(parents.get(id(top)), (ast.Expr, ast.Assign, ast.AnnAssign)) else None
 
 
 class DElement(NamedTuple):
@@ -2236,6 +2281,13 @@ def _d_elements(func: str, fn: ast.AST, mod: _DModule) -> "list[DElement]":
             nfixed, nshared = defs(nused, getattr(fn, "lineno", 0), [])
             out.append(DElement("param:" + _dump_node(dec), fixed, shared, dec, func, "param:" + ndump, nfixed, nshared))
     ut_ctx: "dict[int, tuple[str, bool]]" = {}            # 컨텍스트 꼴 unittest 단언의 부르는 식(원소는 with)
+    excinfo: "set[str]" = set()                           # raises 가 돌려준 ExceptionInfo 를 묶은 이름(`with … as e` · `e = pytest.raises(…)`)
+    for node in ast.walk(fn):
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            excinfo |= {it.optional_vars.id for it in node.items
+                        if _is_raises(it.context_expr) and isinstance(it.optional_vars, ast.Name)}
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _is_raises(node.value):
+            excinfo |= {t.id for t in (node.targets if isinstance(node, ast.Assign) else [node.target]) if isinstance(t, ast.Name)}
     for node in ast.walk(fn):
         if isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
@@ -2253,8 +2305,8 @@ def _d_elements(func: str, fn: ast.AST, mod: _DModule) -> "list[DElement]":
                     first = ("e", "s") if slit(call.args[0], site) else ("e", "e")
                 elif not slit(call.args[1], site):
                     first = ("e", "e")                      # 둘 다 글자 값인데 둘째가 흔들리는 이름 덕에만 — 두 자리
-            elif len(call.args) == 1 and any(k.arg == "second" for k in call.keywords):
-                first = ("e", "e")                          # 위치 인자 하나 + `second=` — 첫 인자도 기대
+            elif len(call.args) == 1 and any(k.arg not in ("msg", "msg_prefix") for k in call.keywords):
+                first = ("e", "e")                          # 위치 인자 하나 + 둘째 자리 키워드(`second=` · `b=` · `d2=` · `**`) — 첫 인자도 기대
         parts = _ut_parts(call, method, known, context, first)
         tag: str = ("ut:" if known else "utx:") + name + ("@with" if context else "")
         ins: bool = known and name in _UT_EQUAL
@@ -2273,6 +2325,7 @@ def _d_elements(func: str, fn: ast.AST, mod: _DModule) -> "list[DElement]":
         used: "set[str]" = set()
         nused: "set[str]" = set()
         site: "int | None" = _d_site(node, parents, fn)
+        elem: ast.AST = node                                # 원소 노드(원문 · 맥락) — raises 사슬은 사슬 맨 위 식
         if isinstance(node, ast.Assert):
             test = node.test
             if isinstance(test, ast.Compare):
@@ -2344,24 +2397,36 @@ def _d_elements(func: str, fn: ast.AST, mod: _DModule) -> "list[DElement]":
             nkey = f"mock:{node.func.attr}|" + "|".join(d for d, _u in pos) + "||" + "|".join(kw_text)
             nused = set().union(*(u for _d, u in pos), *(u for _n, (_d, u) in kws)) if args else set()
         elif (isinstance(node, ast.Call) and _is_raises(node)
-              and isinstance(parents.get(id(node)), (ast.Expr, ast.Assign, ast.AnnAssign))):
+              and (chain := _raises_chain(node, parents)) is not None):
             # 문장 자리의 부르는 꼴 pytest.raises/warns(E, f, *a, **kw) — 예외 · 경고만 기대 · 부를 것과 그 인자(키워드 포함)는
             # 주어(2.44.0). 부를 것이 없으면(`cm = pytest.raises(E, match=...)`) with 꼴과 같이 식 전체가 기대. with 머리 ·
             # parametrize · 단언 인자 안의 것은 그 원소 몫이라 따로 세지 않는다.
+            # 이어 부른 `.match(…)` 의 인자도 기대 · 원소 노드는 사슬 맨 위 식(원문 = 사슬 전체 · 대입 꼴은 그 줄도).
             exc: "list[ast.AST]" = node.args[:1] if len(node.args) >= 2 else [node]
-            key = "raises:call|" + "|".join(_dump_node(e) for e in exc)
-            used = set().union(*(_names_in(e) for e in exc))
-            parts = [norm(e, site, False) for e in exc]
-            nkey = "raises:call|" + "|".join(d for d, _u in parts)
+            elem, pats = chain[0], [a for m in chain[1] for a in [*m.args, *(k.value for k in m.keywords)]]
+            key = "raises:call|" + "|".join(_dump_node(e) for e in exc) + "".join("|match=" + _dump_node(p) for p in pats)
+            used = set().union(*(_names_in(e) for e in exc + pats))
+            parts = [norm(e, site, False) for e in exc + pats]
+            nkey = "raises:call|" + "|".join(d for d, _u in parts[:len(exc)]) + "".join("|match=" + d for d, _u in parts[len(exc):])
             nused = set().union(*(u for _d, u in parts))
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "match"
+              and isinstance(node.func.value, ast.Name) and node.func.value.id in excinfo
+              and isinstance(parents.get(id(node)), ast.Expr)):
+            # raises 가 돌려준 ExceptionInfo 의 `.match(…)` 문장 — 그 인자가 기대
+            pats = [*node.args, *(k.value for k in node.keywords)]
+            key = "raises:match|" + "|".join(_dump_node(p) for p in pats)
+            used = set().union(*(_names_in(p) for p in pats)) if pats else set()
+            parts = [norm(p, site, False) for p in pats]
+            nkey = "raises:match|" + "|".join(d for d, _u in parts)
+            nused = set().union(*(u for _d, u in parts)) if parts else set()
         elif isinstance(node, ast.Call) and id(node) not in ut_ctx and _ut_method(node.func, mod.norm.ut) is not None:
             method, known = _ut_method(node.func, mod.norm.ut)  # type: ignore[misc]
             key, used, nkey, nused = ut_key(node, method, known, False, site)
         if key is not None:
-            ctx, loops = _d_context(node, parents, fn)
-            fixed, shared = defs(used, getattr(node, "lineno", 0), loops)
-            nfixed, nshared = defs(nused, getattr(node, "lineno", 0), loops)
-            out.append(DElement(ctx + "#" + key, fixed, shared, node, func, ctx + "#" + nkey, nfixed, nshared))
+            ctx, loops = _d_context(elem, parents, fn)
+            fixed, shared = defs(used, getattr(elem, "lineno", 0), loops)
+            nfixed, nshared = defs(nused, getattr(elem, "lineno", 0), loops)
+            out.append(DElement(ctx + "#" + key, fixed, shared, elem, func, ctx + "#" + nkey, nfixed, nshared))
     return out
 
 
@@ -5480,6 +5545,8 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
                    "test_changed": sorted(p for p in changed if judged.is_test(p))})
     if sid is not None:                                   # 엄격 실행 — 창 슬라이스 · 까닭 · 창 단위 미검출
         closes[-1].update({"slice": sid, "reason": opened.get("reason"), "ref": opened.get("ref"), "unseen": unseen})
+    if kind in ("follow", "change"):                      # 판정한 결속(verify · 다음 open 이 rebind 뒤 close 다시를 본다)
+        closes[-1].update({"g1_digest": opened.get("g1_digest"), "g1_sha": opened.get("g1_sha")})
     if judged.moved:                                      # 이 창이 받은 옮김 행(verify «옮김 행인데 옮김 없음» · 다음 창 정규화 지도)
         closes[-1]["moves"] = [{"label": u["label"], "path": u["from"], "name": u["name"], "to": u["to"], "unit": u["unit"],
                                 "kind": u["kind"]} for u in judged.moved]
@@ -6103,6 +6170,10 @@ def _verify_refactor(folder: Path, repo: Path) -> int:
         last: dict = closes[-1]
         last_close_fp = last.get("fingerprint_end")
         red_items += len(last.get("reds", []))
+        stale: str = _stale_after_rebind(o, closes) if n == windows[-1][0] else ""   # 마지막 창만(open 과 같음)
+        if stale:
+            reds.append(f"창 w{n} 을 rebind 한 뒤 close 를 다시 돌지 않았다({stale}) — 마지막 close 는 rebind 앞 허용 표로 판정했다: "
+                        "그 창 close 를 다시 돈다")
         allowed: "dict[str, tuple[str, ...]]" = _allowed_verdicts(last)    # 키마다 받는 판정(close 가 남김)
         covered: "set[str]" = set()
         for d in last.get("dispositions", []):

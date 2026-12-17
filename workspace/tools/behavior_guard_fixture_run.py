@@ -3103,6 +3103,49 @@ def _norm_d_cases() -> "list[tuple[str, str, str, str]]":
          x6r.replace('"created" == LAST', '"deleted" == LAST'), FX),
         ("D9 unittest 두 자리 다 글자 · 둘째가 setattr 글자 덕 → 'deleted'", x6u, x6u.replace('("created", LAST)', '("deleted", LAST)'), FX),
     ]
+
+    def dj(body: str, fx: str = "django_assert_num_queries") -> str:
+        return f"def test_a({fx}, c):\n    " + body.replace("\n", "\n    ") + "\n"
+    q3: str = "with django_assert_num_queries(3):\n    c.get('/')"
+    q3m: str = "with django_assert_max_num_queries(3):\n    c.get('/')"
+    out += [(f"D10 {n}", _nt(a), _nt(b), w) for n, a, b, w in (
+        ("raises(E, f).match · 예외 바꿈", "pytest.raises(ValueError, f).match('bad')", "pytest.raises(TypeError, f).match('bad')", FX),
+        ("raises(E, f).match · 글 바꿈", "pytest.raises(ValueError, f).match('bad')", "pytest.raises(ValueError, f).match('good')", FX),
+        ("warns(W, f).match · 글 바꿈", "pytest.warns(UserWarning, f).match('w')", "pytest.warns(UserWarning, f).match('x')", FX),
+        ("대입 꼴 x = raises(E, f).match · 글 바꿈", "x = pytest.raises(ValueError, f).match('bad')",
+         "x = pytest.raises(ValueError, f).match('good')", FX),
+        ("raises(E, f, 1).match · 부를 것 인자만", "pytest.raises(ValueError, f, 1).match('bad')", "pytest.raises(ValueError, f, 2).match('bad')", NONE),
+        ("raises(E, f).match · 부를 것만", "pytest.raises(ValueError, f).match('bad')", "pytest.raises(ValueError, g).match('bad')", NONE),
+        ("with raises as e · e.match 글 바꿈", "with pytest.raises(ValueError) as e:\n    f()\ne.match('bad')",
+         "with pytest.raises(ValueError) as e:\n    f()\ne.match('good')", FX),
+        ("e = raises(E, f) · e.match 글 바꿈", "e = pytest.raises(ValueError, f)\ne.match('bad')", "e = pytest.raises(ValueError, f)\ne.match('good')", FX),
+        ("e: T = raises(E, f) · e.match 글 바꿈", "e: object = pytest.raises(ValueError, f)\ne.match('bad')",
+         "e: object = pytest.raises(ValueError, f)\ne.match('good')", FX),
+        ("x = raises(E, f).value · 예외 바꿈", "x = pytest.raises(ValueError, f).value\nassert x.code == 3",
+         "x = pytest.raises(TypeError, f).value\nassert x.code == 3", FX),
+        ("단언 주어 쪽 raises 는 따로 안 셈(받아들인 한계)", "assert pytest.raises(ValueError, f).value.code == 3",
+         "assert pytest.raises(TypeError, f).value.code == 3", NONE))]
+    out += [(f"D10 {n}", a, b, w) for n, a, b, w in (
+        ("django_assert_num_queries 3 → 4", dj(q3), dj(q3.replace("(3)", "(4)")), FX),
+        ("django_assert_max_num_queries 3 → 4", dj(q3m, "django_assert_max_num_queries"),
+         dj(q3m.replace("(3)", "(4)"), "django_assert_max_num_queries"), FX),
+        ("django_assert_num_queries exact= 바꿈", dj(q3.replace("(3)", "(3, exact=True)")), dj(q3.replace("(3)", "(3, exact=False)")), FX),
+        ("django_assert_num_queries using= 바꿈", dj(q3.replace("(3)", "(3, using='a')")), dj(q3.replace("(3)", "(3, using='b')")), FX),
+        ("django_assert_num_queries info 글만(메시지)", dj(q3.replace("(3)", "(3, info='x')")), dj(q3.replace("(3)", "(3, info='y')")), NONE),
+        ("django_assert_num_queries 몸만", dj(q3), dj(q3.replace("'/'", "'/x'")), NONE),
+        ("django_assert_num_queries as q · 3 → 4", dj(q3.replace(":", " as q:") + "\nassert len(q) == 3"),
+         dj(q3.replace("(3):", "(4) as q:") + "\nassert len(q) == 3"), FX))]
+    out += [(f"D10 unittest {n}", _nu(a), _nu(b), w) for n, a, b, w in (
+        ("위치 하나 + b= · 기대 10 → 11", "self.assertGreater(10, b=r.count)", "self.assertGreater(11, b=r.count)", FX),
+        ("위치 하나 + d2= · 기대 바꿈", "self.assertDictEqual({'a': 1}, d2=r.json())", "self.assertDictEqual({'a': 2}, d2=r.json())", FX),
+        ("위치 하나 + list2= · 기대 바꿈", "self.assertListEqual([1], list2=r.items)", "self.assertListEqual([2], list2=r.items)", FX),
+        ("위치 하나 + expr2= · 기대 바꿈", "self.assertIs(None, expr2=r.v)", "self.assertIs(True, expr2=r.v)", FX),
+        ("위치 하나 + expected_data= · 첫 인자 바꿈", "self.assertJSONEqual('{}', expected_data=r.data)",
+         "self.assertJSONEqual('[]', expected_data=r.data)", FX),
+        ("위치 하나 + ** · 기대 200 → 201", "self.assertEqual(200, **r.kw)", "self.assertEqual(201, **r.kw)", FX),
+        ("위치 하나 + msg= 만 · 주어만", "self.assertEqual(r.s, msg='m')", "self.assertEqual(r.t, msg='m')", NONE),
+        ("주어 위치 · 기대 키워드 · 주어만(멈춤 — 받아들인 한계)", "self.assertJSONEqual(r.content, expected_data={'a': 1})",
+         "self.assertJSONEqual(r.content.decode(), expected_data={'a': 1})", FX))]
     return out
 
 
@@ -3159,6 +3202,19 @@ def _norm_other_cases() -> "list[tuple[str, Callable[[], str], str]]":
         ("승인 대조 옛 원문 · raises 대입 꼴(줄 전체도)",
          lambda: _ntexts(_nt("excinfo = pytest.raises(ValueError, f)"), _nt("excinfo = pytest.raises(KeyError, f)")),
          "['excinfo = pytest.raises(ValueError, f)', 'pytest.raises(ValueError, f)']"),
+        ("승인 대조 옛 원문 · raises 사슬 .match(사슬 전체)",
+         lambda: _ntexts(_nt("pytest.raises(ValueError, f).match('bad')"), _nt("pytest.raises(ValueError, f).match('good')")),
+         '["pytest.raises(ValueError, f).match(\'bad\')"]'),
+        ("승인 대조 옛 원문 · raises 사슬 대입 꼴(줄 전체도)",
+         lambda: _ntexts(_nt("x = pytest.raises(ValueError, f).match('bad')"), _nt("x = pytest.raises(ValueError, f).match('good')")),
+         '["pytest.raises(ValueError, f).match(\'bad\')", "x = pytest.raises(ValueError, f).match(\'bad\')"]'),
+        ("승인 대조 옛 원문 · 여러 줄 raises 사슬",
+         lambda: _ntexts(_nt("pytest.raises(ValueError, f).match(\n    'bad')"), _nt("pytest.raises(ValueError, f).match(\n    'good')")),
+         '["pytest.raises(ValueError, f).match(\\n        \'bad\')"]'),
+        ("승인 대조 옛 원문 · raises 가 돌려준 이름의 .match 문장",
+         lambda: _ntexts(_nt("with pytest.raises(ValueError) as e:\n    f()\ne.match('bad')"),
+                         _nt("with pytest.raises(ValueError) as e:\n    f()\ne.match('good')")),
+         '["e.match(\'bad\')"]'),
         ("V 고정 · «assert 200 == r» 을 OK == r 로", lambda: _nd(_nt("assert 200 == r"), _nt("assert OK == r", "OK = 200\n"),
                                                            {"test_a": {"assert 200 == r"}}), FX),
     ]
@@ -3244,6 +3300,13 @@ def norm_rcases() -> "list[dict]":
             ("unittest assertEqual(200, r.status_code) → (200, r.code)(주어만) → 개별 감사", _nu("self.assertEqual(200, r.status_code)"),
              _nu("self.assertEqual(200, r.code)"), ("개별 감사", ["TestX"], {"no_reason": "D "}))):
         add(f"0F {label}", "follow", before, after, expect, snap=_retain())
+    chain: str = DHEAD + "def test_check():\n    pytest.raises(ValueError, product, 1).match('bad')\n"
+    add("0F raises 사슬 .match 글 바꿈 → red", "follow", chain, chain.replace("'bad'", "'good'"), red, snap=_retain())
+    add("변경 창 V 가 raises 사슬 인용 · .match 글 바꿈 → 승인 변경 감사", "change", chain, chain.replace("'bad'", "'good'"),
+        ("승인 변경 감사", None, {"reason": "D 확정 전부 승인 원소"}),
+        snap=_snap(_v("V1", f"{TP}::test_check", ["pytest.raises(ValueError, product, 1).match('bad')"])))
+    dq: str = DHEAD + "def test_check(django_assert_num_queries):\n    with django_assert_num_queries(3):\n        product()\n"
+    add("0T django_assert_num_queries 3 → 4 · update 행 없음 → red", "test", dq, dq.replace("(3)", "(4)"), red)
     return out
 
 
@@ -5518,6 +5581,84 @@ def sv11(td: str) -> "list[str]":
     return x.fails
 
 
+SL_REBOUND: str = "창 w1 을 rebind 한 뒤 close 를 다시 돌지 않았다("
+
+
+def _rebound(td: str, retain: "tuple[str, ...]") -> _Lane:
+    """0F 창 w1 을 닫고(감사 끝) 새 확정(0F retain 행 = `retain`)에 rebind 만 한 레인."""
+    x = _Lane(td, _snap(retain=(SL_OTHER,)))
+    x.win("바탕", 1, "follow", "0F", (SL_OTHER, SL_BODY[0], SL_BODY[1]))
+    diff: dict = ({"0F": {"retain": [SL_THIRD], "rows": ["r"]}} if SL_THIRD in retain
+                  else {"0F": {"retain_removed": [SL_OTHER], "rows_removed": ["r"]}})
+    x.bind(_snap(retain=retain), 1, SL_PLAN, diff)
+    x.check("바탕 rebind", _rguard(x.repo, "rebind"), 0)
+    return x
+
+
+def _old_close(x: _Lane, n: int, closed: str) -> None:
+    """창 w<n> 의 close 기록을 판정 결속 칸 없는 앞 판 꼴로 · 마지막 close 시각 = `closed`(손으로 적어 초 경합 없음)."""
+    f: Path = _run_dir(x.repo) / f"w{n}-close.json"
+    record: "list[dict]" = json.loads(f.read_text(encoding="utf-8"))
+    for c in record:
+        c.pop("g1_digest", None)
+        c.pop("g1_sha", None)
+    record[-1]["closed"] = closed
+    f.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+
+
+def sv12(td: str) -> "list[str]":
+    """닫은 0F 창을 rebind 만(새 확정이 그 retain 행을 지움) → verify red · close 다시 → red(0F 허용 밖 — rebind 만으로는 못 본 것)."""
+    x = _rebound(td, ())
+    x.verify("SV12", 2, f"{SL_REBOUND}마지막 close 결속 ", f"≠ 창 결속 {x.digest}) — 마지막 close 는 rebind 앞 허용 표로 판정했다: 그 창 "
+             "close 를 다시 돈다")
+    x.close("SV12 다시", 2, "`retain` 재조직 행(0F 허용 파일)에 없는 파일")
+    return x.fails
+
+
+def sv12b(td: str) -> "list[str]":
+    """새 확정이 0F retain 행을 더함 → rebind → verify red → close 다시 green(close 기록에 판정 결속 칸 = 창 결속) → verify green."""
+    x = _rebound(td, (SL_OTHER, SL_THIRD))
+    x.verify("SV12B 다시 전", 2, SL_REBOUND)
+    x.close("SV12B 다시", 0)
+    last: dict = x.last()
+    x.need("SV12B 판정 결속 칸", (last.get("g1_digest"), "g1_sha" in last) == (x.digest, True), last)
+    x.verify("SV12B 다시 뒤", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sv12c(td: str) -> "list[str]":
+    """rebind 만 하고 다음 창 open → 실행 불능(그 창 close 다시 먼저) · close 다시 뒤 open 0."""
+    x = _rebound(td, (SL_OTHER, SL_THIRD))
+    x.open("SV12C", "test", "0F", 1, SL_REBOUND, "그 창 close 를 다시 돈 뒤에 새 창을 연다", reason="편집고침", ref="w1-1")
+    x.close("SV12C 다시", 0)
+    x.open("SV12C 다시 뒤", "test", "0F", 0, reason="편집고침", ref="w1-1")
+    return x.fails
+
+
+def sv12d(td: str) -> "list[str]":
+    """판정 결속 칸 없는 앞 판 close 기록 — 마지막 close 가 마지막 rebind 보다 엄격히 뒤가 아니면(같은 초 포함) verify red · 뒤면 green."""
+    x = _rebound(td, (SL_OTHER, SL_THIRD))
+    at: str = x.opened(1)["rebinds"][-1]["at"]
+    _old_close(x, 1, "2000-01-01T00:00:00Z")
+    x.verify("SV12D rebind 가 뒤", 2, f"{SL_REBOUND}마지막 close 2000-01-01T00:00:00Z 가 rebind {at} 뒤가 아니다)")
+    _old_close(x, 1, at)
+    x.verify("SV12D 같은 초", 2, f"{SL_REBOUND}마지막 close {at} 가 rebind {at} 뒤가 아니다)")
+    _old_close(x, 1, "2999-01-01T00:00:00Z")
+    x.verify("SV12D close 가 뒤", 0, "요약: 동작 보존 green")
+    return x.fails
+
+
+def sv12e(td: str) -> "list[str]":
+    """앞 판에서 닫은 창을 rebind 만 하고 다음 창을 연 실행 — 앞 창은 다시 판정하지 않는다(그 판 글대로): verify green · 다음 open 0."""
+    x = _rebound(td, (SL_OTHER, SL_THIRD))
+    _old_close(x, 1, "2999-01-01T00:00:00Z")                  # 앞 판 open 은 결속을 안 봤다 — 그 꼴로 w2 를 연다
+    x.win("SV12E", 2, "test", "0F", reason="편집고침", ref="w1-1")
+    _old_close(x, 1, "2000-01-01T00:00:00Z")                  # w1 의 마지막 close 는 rebind 앞(앞 판 기록)
+    x.verify("SV12E", 0, "요약: 동작 보존 green", absent=(SL_REBOUND,))
+    x.open("SV12E 다음", "code", "0C", 0, reason="끝맞춤")
+    return x.fails
+
+
 def _respec(x: _Lane, text: str) -> None:
     (x.folder / "design-spec.md").write_text(text, encoding="utf-8")
 
@@ -5670,7 +5811,7 @@ SLICE_CASES: "dict[str, Callable[[str], list[str]]]" = {
         sw1, sw2, sw3, sw4, sw5, sw6, sw7, sw8, sw8b, sw8c, sw9, sw10a, sw10b, sw10c, sw10d, sw10e, sw10f, sw10g, sw10h, sw10i, sw10j,
         sw10k, sw10l, sw11, sw11b, sw12, sw13, sw14, sw14b, sw15, sw16, sw17, sw17b, sw17c, sw17d, sw18, sw19, sw19b, sw20, sw20b, sw21a,
         sw21b, sw22, sw22b, sw22c, sw23, sw24, sw25, sw26, sw27, sw28, sw29, sw30, sw30b, sw31, sw32, sw33, sw34, sw34b, sw35, sw36, sw37,
-        sw38, sw39, sw40, sw41, sv1, sv2, sv3, sv4, sv5, sv6, sv7, sv8, sv9, sv10, sv11)}
+        sw38, sw39, sw40, sw41, sv1, sv2, sv3, sv4, sv5, sv6, sv7, sv8, sv9, sv10, sv11, sv12, sv12b, sv12c, sv12d, sv12e)}
 BIND_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (b1, b2, b3, b4, b5)}
 ORIGIN_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (o1, o2)}
 STRICT_GROUPS: "dict[str, dict[str, Callable[[str], list[str]]]]" = {"slice": SLICE_CASES, "bind": BIND_CASES, "origin": ORIGIN_CASES}
@@ -5948,7 +6089,8 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
         ("                kw_text.sort()                              # 키워드 차례는 뜻이 없다(mock 은 키워드를 사전으로 견준다)\n",
          "                pass\n"),)),
     ("D 정규화 unittest 주어 빼기 끔", "behavior_guard.py", "norm", (('        if role in ("e", "c"):', '        if role in ("e", "c", "s"):'),)),
-    ("D 정규화 unittest 메시지 빼기 끔", "behavior_guard.py", "norm", (('        if k.arg in ("msg", "msg_prefix"):\n            continue\n', ""),)),
+    ("D 정규화 unittest 메시지 빼기 끔", "behavior_guard.py", "norm", (
+        ('        if k.arg in ("msg", "msg_prefix") or (k.arg == "info" and method in _DJ_QUERY_FIXTURES):\n            continue\n', ""),)),
     ("D 정규화 unittest 컨텍스트 꼴 주어 → 기대 끔", "behavior_guard.py", "norm", (('        if role == "s" and context:\n            role = "e"\n', ""),)),
     ("D 정규화 unittest 부를 것 빼기 끔", "behavior_guard.py", "norm", (
         ('        if role == "c" and not context:\n            calling = True\n            continue\n', ""),)),
@@ -6001,7 +6143,8 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("D 정규화 raises 부르는 꼴 끔", "behavior_guard.py", "norm", (
         ("elif (isinstance(node, ast.Call) and _is_raises(node)", "elif (False and _is_raises(node)"),)),
     ("D 정규화 raises 부르는 꼴 문장 자리 가름 끔", "behavior_guard.py", "norm", (
-        ("\n              and isinstance(parents.get(id(node)), (ast.Expr, ast.Assign, ast.AnnAssign))):", "):"),)),
+        ("    return (top, matches) if isinstance(parents.get(id(top)), (ast.Expr, ast.Assign, ast.AnnAssign)) else None",
+         "    return (top, matches)"),)),
     ("D 정규화 raises 부를 것 빼기 끔", "behavior_guard.py", "norm", (("node.args[:1] if len(node.args) >= 2 else [node]", "[node]"),)),
     ("D 정규화 raises 부를 것 없는 꼴 식 전체 끔", "behavior_guard.py", "norm", (
         ("node.args[:1] if len(node.args) >= 2 else [node]", "node.args[:1]"),)),
@@ -6031,8 +6174,30 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("D 정규화 unittest 흔들리는 둘째 자리 두 자리 끔", "behavior_guard.py", "norm", (
         ("                elif not slit(call.args[1], site):\n", "                elif False:\n"),)),
     ("D 정규화 unittest 위치 하나 + second= 끔", "behavior_guard.py", "norm", (
-        ('            elif len(call.args) == 1 and any(k.arg == "second" for k in call.keywords):\n',
+        ('            elif len(call.args) == 1 and any(k.arg not in ("msg", "msg_prefix") for k in call.keywords):\n',
          "            elif False:\n"),)),
+    # raises 사슬 `.match` · ExceptionInfo `.match` · pytest-django 쿼리 수 픽스처 · unittest 둘째 자리 키워드
+    ("D 정규화 raises 사슬 오르기 끔", "behavior_guard.py", "norm", (
+        ("        if isinstance(up, (ast.Attribute, ast.Subscript)) and up.value is top:\n            top = up\n",
+         "        if False:\n            top = up\n"),)),
+    ("D 정규화 raises 사슬 .match 인자 끔", "behavior_guard.py", "norm", (
+        ("elem, pats = chain[0], [a for m in chain[1] for a in [*m.args, *(k.value for k in m.keywords)]]", "elem, pats = chain[0], []"),)),
+    ("D 정규화 raises 사슬 원소 노드를 raises 부름으로", "behavior_guard.py", "norm", (("elem, pats = chain[0], [", "elem, pats = node, ["),)),
+    ("D 정규화 raises 가 돌려준 이름 .match 문장 끔", "behavior_guard.py", "norm", (
+        ("and isinstance(node.func.value, ast.Name) and node.func.value.id in excinfo", "and False"),)),
+    ("D 정규화 raises 가 돌려준 이름 — 대입 꼴 뺌", "behavior_guard.py", "norm", (
+        ("        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and _is_raises(node.value):", "        elif False:"),)),
+    ("D 정규화 raises 가 돌려준 이름 — with as 꼴 뺌", "behavior_guard.py", "norm", (
+        ("if _is_raises(it.context_expr) and isinstance(it.optional_vars, ast.Name)}", "if False}"),)),
+    ("D 정규화 쿼리 수 픽스처 끔", "behavior_guard.py", "norm", (
+        ("    elif isinstance(func, ast.Name) and func.id in _DJ_QUERY_FIXTURES:\n        return func.id, True\n", ""),)),
+    ("D 정규화 쿼리 수 픽스처 info 메시지 빼기 끔", "behavior_guard.py", "norm", ((' or (k.arg == "info" and method in _DJ_QUERY_FIXTURES)', ""),)),
+    ("D 정규화 쿼리 수 픽스처 max 뺌", "behavior_guard.py", "norm", (
+        ('frozenset({"django_assert_num_queries", "django_assert_max_num_queries"})', 'frozenset({"django_assert_num_queries"})'),)),
+    ("D 정규화 unittest 둘째 자리 키워드를 second= 만", "behavior_guard.py", "norm", (
+        ('any(k.arg not in ("msg", "msg_prefix") for k in call.keywords)', 'any(k.arg == "second" for k in call.keywords)'),)),
+    ("D 정규화 unittest msg= 도 둘째 자리 키워드로", "behavior_guard.py", "norm", (
+        ('any(k.arg not in ("msg", "msg_prefix") for k in call.keywords)', "any(True for k in call.keywords)"),)),
     ("D 정규화 unittest 쪽 가름 대상 넓힘(형 · 정규식 · 응답 메서드도)", "behavior_guard.py", "norm", (
         ("if known and not context and name in _UT_ORDERED:", 'if known and not context and _UT_SPEC[method][0][:2] == "se":'),)),
     ("D 정규화 _ut_parts 첫 두 자리 역할 바꿈 끔", "behavior_guard.py", "norm", (("first[i] if first is not None and i < 2 else ", ""),)),
@@ -6177,6 +6342,23 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
         ('        elif strict and bound and bound[-1].get("g1_sha") != confirmed.spec_sha:', "        elif False:"),)),
     ("verify 결속 확정 줄을 digest 로만 찾음", "behavior_guard.py", "slice#SV10", (
         ("if c.digest == digest and sha in (None, c.spec_sha)), default=None)", "if c.digest == digest), default=None)"),)),
+    ("verify rebind 뒤 close 다시 대조 끔", "behavior_guard.py", "slice#SV12+SV12B+SV12D", (
+        ('        stale: str = _stale_after_rebind(o, closes) if n == windows[-1][0] else ""', '        stale: str = ""'),)),
+    ("verify rebind 뒤 close 다시 대조를 모든 창으로", "behavior_guard.py", "slice#SV12E", (
+        ('_stale_after_rebind(o, closes) if n == windows[-1][0] else ""', "_stale_after_rebind(o, closes)"),)),
+    ("open rebind 뒤 close 다시 대조 끔", "behavior_guard.py", "slice#SV12C", (
+        ('    stale: str = _stale_after_rebind(windows[-1][1], windows[-1][2]) if windows else ""', '    stale: str = ""'),)),
+    ("open rebind 뒤 close 다시 대조를 모든 창으로", "behavior_guard.py", "slice#SV12E", (
+        ('    stale: str = _stale_after_rebind(windows[-1][1], windows[-1][2]) if windows else ""',
+         '    stale: str = next((s for _m, w, c in windows if (s := _stale_after_rebind(w, c))), "")'),)),
+    ("close 판정 결속 칸 안 적음", "behavior_guard.py", "slice#SV12B", (
+        ('    if kind in ("follow", "change"):                      # 판정한 결속', "    if False:  # 판정한 결속"),)),
+    ("rebind 뒤 close 다시 — 결속 칸 비교 끔", "behavior_guard.py", "slice#SV12", (
+        ('        if (last.get("g1_digest"), last.get("g1_sha")) == (opened.get("g1_digest"), opened.get("g1_sha")):', "        if True:"),)),
+    ("rebind 뒤 close 다시 — 앞 판 기록 시각 잣대 끔", "behavior_guard.py", "slice#SV12D", (
+        ('    if str(last.get("closed", "")) > str(rebinds[-1].get("at", "")):\n        return ""\n', '    if True:\n        return ""\n'),)),
+    ("rebind 뒤 close 다시 — 앞 판 기록 같은 초를 뒤로", "behavior_guard.py", "slice#SV12D", (
+        ('    if str(last.get("closed", "")) > str(rebinds[-1].get("at", "")):', '    if str(last.get("closed", "")) >= str(rebinds[-1].get("at", "")):'),)),
     ("verify 결속 확정 줄을 첫 줄로", "behavior_guard.py", "slice#SV9", (
         ('    at: "int | None" = max((i for i, c in enumerate(confs) if c.digest == digest', '    at: "int | None" = min((i for i, c in enumerate(confs) if c.digest == digest'),)),
     ("재승인반영 0F 다른 BC 편집 거름 끔", "behavior_guard.py", "slice#SW10K", (

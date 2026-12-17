@@ -3894,8 +3894,12 @@ def row_reading_cases(fails: "list[str]", td: Path) -> None:
         expect(fails, f"RR17 R2 {label} → 실행 불능(0행 exit 0 아님)", run(aud.repo, "check", str(r2(body))), 1, boxed)
     expect(fails, "RR17b 펜스 안은 예 줄(번호 없음)뿐 · 밖에는 머리만 → 행 0(발견 없음 그대로)",
            run(aud.repo, "check", str(r2(HEADER + "\n```\n" + piped.replace("| 1 |", "| <행#> |") + "```\n"))), 0, "행 0 · 통과 0")
-    expect(fails, "RR17c 밖에 행이 있으면 펜스 안 예시 번호 행은 읽지 않는다(행 1 · 통과 1)",
-           run(aud.repo, "check", str(r2(piped + "\n```\n" + row(2, V_B9, where=P_LOC) + "```\n"))), 0, "행 1 · 통과 1")
+    for label, body, n_box in (("RR17c 밖에 행 1 · ``` 상자 안 번호 행 1", piped + "\n```\n" + row(2, V_B9, where=P_LOC) + "```\n", 1),
+                               ("RR17d 밖에 행 1 · ~~~ 상자 안 앞 `|` 없는 번호 행 2",
+                                piped + "\n~~~\n" + bare.replace("1 |", "2 |", 1) + bare.replace("1 |", "3 |", 1) + "~~~\n", 2)):
+        expect(fails, f"{label} → 실행 불능(상자 안 행이 판정 표에서 소리 없이 빠지지 않게)", run(aud.repo, "check", str(r2(body))), 1,
+               f"ddd-01.md 의 번호 행 {n_box} 이 코드 상자(코드 펜스) 안에 있고 밖 행 1 만 읽힌다(상자 안 줄은 빠진다 · 코드 발췌가 든 상자도 같다)"
+               " — 코드 상자 안에 있는 표는 읽지 않는다")
     # 해소 판정 표 — 앞 `|` 없는 행은 읽지 않고 red 글에만 알린다
     lane = ChangesLane(td, "rr12")
     bare_rows: str = CH_ROW_M1.strip()[2:-2] + "\n" + CH_ROW_M2.strip()[2:-2] + "\n"
@@ -4253,6 +4257,20 @@ def g1_binding_r_cases(fails: "list[str]", td: Path) -> None:
             ("RG21m 살아 있는 보탬 B 만 · 절 없음 → red", lane.scope_base + PL_RECON_M1.replace("- M1 ·", "- M1, M2 ·") + _li_added(LI_B1), "", 2,
              f"red: {no_section}")):
         lane.plan(vs="없음\n", edits="없음\n", res=solved, adm=ADM_HEAD, plan=plan)
+        lane.parts = [scope_text]
+        lane.write()
+        expect(fails, label, lane.ch(), code, needle, " · red 1" if code else " · red 0")
+    # 살아 있는 항목이 모두 `불가`(고칠 것 없음 — 부분 · 불가는 G1 재상정이 묻는다)면 계획 절을 요구하지 않는다 · 하나라도 고칠 몫이 있으면 그대로
+    no1: str = f"| M1 | 1 | 규칙 이름 흩어짐 | 불가 | 편집 범위 밖 | {X_LOC} — 호출 쪽 BC 밖 파일 | — | — |\n"
+    no2: str = f"| M2 | 1 | 예외 매핑 흩어짐 | 불가 | 편집 범위 밖 | {X_LOC} — 받는 쪽 BC 밖 파일 | — | — |\n"
+    with_c: str = lane.scope_base + "- C1 · 결정 = ⓐ · 사유 = 픽스처 · 출처 = 본인 직접(1900)\n"
+    for label, res, scope_text, code, needle in (
+            ("RG21n 살아 있는 ⓐ M1 · M2 가 모두 `불가` · 절 없음 → green", no1 + no2, lane.scope_base, 0, "red 0"),
+            ("RG21o M1 불가 · M2 해소 · 절 없음 → red", no1 + CB_M2_SOLVED, lane.scope_base, 2, f"red: {no_section}"),
+            ("RG21p 모두 `불가` + 살아 있는 검사기 빚 C1 · 절 없음 → red", no1 + no2, with_c, 2, f"red: {no_section}"),
+            ("RG21q M1 부분(요지 1 불가 · 요지 2 해소) · M2 불가 · 절 없음 → red",
+             no1 + CB_M2_SOLVED.replace("| M2 | 1 |", "| M1 | 2 |") + no2, lane.scope_base, 2, f"red: {no_section}")):
+        lane.plan(vs="없음\n", edits="없음\n", res=res, adm=ADM_HEAD, plan="")
         lane.parts = [scope_text]
         lane.write()
         expect(fails, label, lane.ch(), code, needle, " · red 1" if code else " · red 0")
@@ -8719,8 +8737,15 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
     ("계획 절 실재 대조를 명세마다(RG21g)",
      (("        if not (spec.v or spec.edits or any(_edit_row(r) for r in spec.rows)", "        if not (True or any(_edit_row(r) for r in spec.rows)"),),
      "g1_binding_r_cases"),
-    ("계획 절 실재 대조에서 살아 있는 항목 뺌(RG21h)", (("((candidate or first) and scope_items(folder).live)", "False"),), "g1_binding_r_cases"),
-    ("살아 있는 항목을 반영판에서도 봄(RD-CR1)", (("((candidate or first) and scope_items(folder).live)", "scope_items(folder).live"),), "c_basis_reject_cases"),
+    ("계획 절 실재 대조에서 살아 있는 항목 뺌(RG21h)",
+     (("((candidate or first) and _live_needs_plan(spec, scope_items(folder).live))", "False"),), "g1_binding_r_cases"),
+    ("살아 있는 항목을 반영판에서도 봄(RD-CR1)", (("((candidate or first) and _live_needs_plan(spec, scope_items(folder).live))",
+                                       "_live_needs_plan(spec, scope_items(folder).live)"),), "c_basis_reject_cases"),
+    ("살아 있는 항목이 모두 `불가` 여도 계획 절 요구(RG21n)", (('verdicts.get(i, set()) != {"불가"}', "True"),), "g1_binding_r_cases"),
+    ("`불가` 가 섞인 항목은 계획 절 안 요구(RG21q)", (('verdicts.get(i, set()) != {"불가"}', '"불가" not in verdicts.get(i, set())'),),
+     "g1_binding_r_cases"),
+    ("판정 표 행 없는 항목(검사기 빚 C)을 `불가` 로 침(RG21p)", (('verdicts.get(i, set()) != {"불가"}', 'verdicts.get(i, {"불가"}) != {"불가"}'),),
+     "g1_binding_r_cases"),
     ("계획 절 없음 글이 절 둘 red 를 덮음(RG21b)", (("        return heading_reds or [", "        return ["),), "g1_binding_r_cases"),
     ("결정 절 전 `--candidate` 의 계획 대조 끔(RG22b)",
      (("    if not strict_run(folder) and not (candidate and first):", "    if not strict_run(folder):"),), "g1_binding_r_cases"),
@@ -8748,8 +8773,9 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
     ("`바꿈` 시각에 공백 안 받음(RB30)", (('rf"·\\s*바꿈\\s+({_G1_TIME})\\s*$"', 'r"·\\s*바꿈\\s+(\\S+)\\s*$"'),), "late_items_cases"),
     ("앞 결정 옮김 시각에 공백 안 받음(RK20)", (('rf"\\s+({_G1_TIME})\\s*·\\s*길', 'r"\\s+(\\S+)\\s*·\\s*길'),), "carry_cases"),
     ("앞 결정 옮김 셈이 공백 든 시각을 못 읽음(RK20b)", (('rf"\\s+{_G1_TIME}\\s*·\\s*길', 'r"\\s+\\S+\\s*·\\s*길'),), "carry_cases"),
-    ("코드 상자 안 R2 표 실행 불능 끔(RR17)", (("        if boxed and len(rows) == before:", "        if False:"),), "row_reading_cases"),
-    ("밖에 행이 있어도 코드 상자 red(RR17c)", (("        if boxed and len(rows) == before:", "        if boxed:"),), "row_reading_cases"),
+    ("코드 상자 안 R2 표 실행 불능 끔(RR17)", (("        if boxed:", "        if False:"),), "row_reading_cases"),
+    ("밖에 행이 있으면 상자 안 행을 버림(RR17c · RR17d — 되돌림)", (("        if boxed:", "        if boxed and len(rows) == before:"),),
+     "row_reading_cases"),
     ("계획 표 S 번호 차례 대조 끔(RG11)", (('            elif br == pb == "S" and int(sid[1:]) <= int(prev[1:]):', "            elif False:"),),
      "g1_binding_r_cases"),
     ("앞 결정 옮김의 V 글자 대조 끔(RK6)", (('        elif ov[v["id"]] != v:', "        elif False:"),), "carry_cases"),

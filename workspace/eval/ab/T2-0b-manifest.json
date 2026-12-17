@@ -339,6 +339,7 @@
       "mismatch": [
         "dddjango/.claude-plugin/plugin.json",
         "dddjango/scripts/anchor_diff.py",
+        "dddjango/scripts/behavior_guard.py",
         "dddjango/scripts/check-broker-contract.py",
         "dddjango/scripts/check-composition-root.py",
         "dddjango/scripts/check-context-isolation.py",
@@ -349,6 +350,7 @@
         "dddjango/scripts/check-transaction-boundary.py",
         "dddjango/scripts/check-usecase-dto-placement.py",
         "dddjango/scripts/pregate_symbol_kinds.json",
+        "dddjango/scripts/refactor_audit.py",
         "dddjango/scripts/registry_gate.py",
         "dddjango/scripts/rulepack.json"
       ],
@@ -735,11 +737,11 @@
         "codex-dddjango/skills/dddjango/SKILL.md": "1de97cfea6c8c6c2e22ab532f16304af103ab26cf4e6809f36dce8cadfb5bf66",
         "dddjango/commands/dddjango.md": "f7a39a93f70bb79555b54c21bf8bf7d6997f9e7073500a988fb63431aeabdc28",
         "dddjango/commands/refactor.md": "c09a98e3fad8d9b75cca3b0160b2483601c89856d48d61eacad6cacd4101242d",
-        "dddjango/scripts/behavior_guard.py": "10cead5988e68a3e9df3aeb7e93ef18f99ce88c9cd922cacb4f4f3c1c4e2d250",
+        "dddjango/scripts/behavior_guard.py": "af7948c65824d5de8656fc8c012d4fa4bfc6d998db715f3ff31eb6e8ae5cd33c",
         "dddjango/scripts/behavior_support.py": "1763c546abea4cff5401efbc99b209a34d03df17fc7167a1986f889eebc067d3",
         "dddjango/scripts/design_pregate.py": "ed4314519ebb81addff461f1f5e5b64c1851b9db81ed27027817d41ac99e9dc3",
         "dddjango/scripts/pytest_probe/dddjango_collect_probe.py": "b95dd1a5581b1dc3320a8d9f0f1ac29c1cee28a68c02244abe3705cdee51833b",
-        "dddjango/scripts/refactor_audit.py": "90224160612d5e716931554db0d4a5ee8d1b7ccd04476f2d5c8f5daf72cdd1ec",
+        "dddjango/scripts/refactor_audit.py": "aa9bf13d43d15e353770213c75f1b1b97e0f0d45dd101780e6869ddbc5f9a501",
         "dddjango/scripts/regen_core.py": "eaf002957dc5e2346e9cb15f249c393a83f2b8feae74d00ba207e17594b5f9a0",
         "dddjango/scripts/registry_gate.py": "8c0f380bc3833cdc326612e399cdbda47a15356357f8a5247ae881b77334ed91",
         "dddjango/scripts/rulepack.py": "f2144bc50f99cda8bc259a6250b642f605ffa7d1d5c1f8ebb57564cabce4abd3"
@@ -758,7 +760,7 @@
         "codex-dddjango/skills/dddjango/SKILL.md"
       ],
       "n_files": 11,
-      "tree_sha256": "c185414c2f17a062d5ff14fd7704407697202a903fe14e57301de64d6e8ea6b5",
+      "tree_sha256": "e43bd81bbeda5c1f2fdd4604f476c989f1a3b1aa55e08121832ebea9e2324a87",
       "why": "3암이 공유하는 실행 경로. 암 사이 차이는 스위치 둘뿐이어야 하고, 그 «둘뿐»을 성립시키는 것이 이 파일들의 동일성이다."
     },
     "plugin_payload": {
@@ -1010,11 +1012,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
-    "source-claude": "b71d8b96ecd0b8c8a9ebd9d3d9385ceadff819828e62e4aa1b35fa5e1890ec86",
-    "source-codex": "b71d8b96ecd0b8c8a9ebd9d3d9385ceadff819828e62e4aa1b35fa5e1890ec86"
+    "source-claude": "8f4206f3f86415b9a8cdc2564f956c96acd175087ff3aef3c9fb41994fe14c8f",
+    "source-codex": "8f4206f3f86415b9a8cdc2564f956c96acd175087ff3aef3c9fb41994fe14c8f"
   },
-  "sealed_commit": "68602e26d66dda5b87f202d9dcdc83495cbbb268",
-  "self_sha256": "9fd9b60477bd3a23c5ba99a3d8a7b5a0dea05de7882d8d0fb87aa48e1b6411e3",
+  "sealed_commit": "e1b54ec5e46acb940824e05bf5fffe7c261e3ae0",
+  "self_sha256": "bb413c809cf9c7829fbed36e55301b71eabb89ced8ceec9e3444475726642d7b",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

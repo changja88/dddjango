@@ -1010,8 +1010,10 @@ def _load_rows(audit: Path, plan: Plan) -> "list[Row]":
             no: str = cells[0] if numbered else str(k)
             rows.append(Row(f"{name[:-3]}#{no}", lens, cells, short))
         boxed: int = sum(1 for c in _lead_rows(_fenced(text), _R2_ROW_HEAD) if re.fullmatch(r"\d+", c[0]))
-        if boxed and len(rows) == before:
-            raise ToolError(f"리뷰어 산출 {name} 의 번호 행 {boxed} 이 코드 상자(코드 펜스) 안에 있고 밖에는 행이 없다 — 코드 상자 안에 있는 "
+        if boxed:                                         # 일부만 상자 안이어도 — 상자 안 행이 판정 표에서 소리 없이 빠지지 않게
+            outside: int = len(rows) - before
+            where: str = "밖에는 행이 없다" if not outside else f"밖 행 {outside} 만 읽힌다(상자 안 줄은 빠진다 · 코드 발췌가 든 상자도 같다)"
+            raise ToolError(f"리뷰어 산출 {name} 의 번호 행 {boxed} 이 코드 상자(코드 펜스) 안에 있고 {where} — 코드 상자 안에 있는 "
                             f"표는 읽지 않는다 · 그 리뷰어에게 코드 상자 없이 앞뒤 `|` 표 꼴로 다시 받는다(코드 재점검 아님)")
     return rows
 
@@ -4640,9 +4642,22 @@ def carry_tail(folder: Path) -> str:
     return f" · 앞 결정 옮김 {len(c)}({CARRY_PATHS[0]} {a} · {CARRY_PATHS[1]} {len(c) - a})" if c else ""
 
 
+def _live_needs_plan(spec: SpecChanges, live: "frozenset[str]") -> bool:
+    """살아 있는 항목에 고칠 몫이 있나 — 해소 판정 표 행이 없거나(검사기 빚 `C` 는 표 행이 없다) `불가` 아닌 행이 있는 항목이 하나라도
+    있으면 참 · 모두 `불가` 면 거짓. architect 글은 계획 절을 늘 쓰라 하지만, 고칠 것이 없는 이 꼴은 절 · 행이 없어도 붉히지 않는다(부분 ·
+    불가 항목은 G1 재상정이 사용자에게 묻는다)."""
+    if not live:
+        return False
+    table, _body, _reds = _resolution_table(spec.spec, need_rows=False)
+    verdicts: "dict[str, set[str]]" = {}
+    for r in table:
+        verdicts.setdefault(r.mid, set()).add(r.verdict)
+    return any(verdicts.get(i, set()) != {"불가"} for i in live)
+
+
 def _plan_reds(folder: Path, spec: SpecChanges, candidate: bool) -> "list[str]":
     """엄격 실행의 계획 표 대조 — 절과 계획 행 실재(V · 다른 BC 편집 · 편집하는 입장 행이 있는 명세, 또는 새 후보를 쓰는 때의 살아 있는 ⓐ ·
-    보탬 항목) · 슬라이스 칸 꼴 · 갈래 차례(0T → 0C → 0F → S) · S 번호 차례 · V 슬라이스가 계획에 있음. 결정 절이 아직 없는 `--candidate` 는
+    보탬 항목 가운데 모두 `불가` 가 아닌 것) · 슬라이스 칸 꼴 · 갈래 차례(0T → 0C → 0F → S) · S 번호 차례 · V 슬라이스가 계획에 있음. 결정 절이 아직 없는 `--candidate` 는
     옛 판 후보가 남아 있어도 본다 — 지금 쓰는 후보가 곁 자료 결속 칸을 실어 그 후보로 시작한 실행이 엄격이다."""
     first: bool = not _decision_heads(folder)
     if not strict_run(folder) and not (candidate and first):
@@ -4650,7 +4665,7 @@ def _plan_reds(folder: Path, spec: SpecChanges, candidate: bool) -> "list[str]":
     plan: "list[str]" = [_slice_id(c[0]) for c in _plan_rows(spec.text)]
     if not plan:
         # 살아 있는 항목은 새 후보 앞에서만 본다 — `안 바꾼다` 로 행이 다 빠진 반영판(`--applied` · `--gate`)은 후보와의 대조가 본다
-        if not (spec.v or spec.edits or any(_edit_row(r) for r in spec.rows) or ((candidate or first) and scope_items(folder).live)):
+        if not (spec.v or spec.edits or any(_edit_row(r) for r in spec.rows) or ((candidate or first) and _live_needs_plan(spec, scope_items(folder).live))):
             return []
         body, heading_reds = _heading_section(spec.text.split("\n"), "슬라이스 계획")
         return heading_reds or ["`## 슬라이스 계획` 절" + ("이 없다" if body is None
