@@ -1116,7 +1116,7 @@ def scen_review_subfolder(fg, scripts: Path, run: Run, td: Path) -> None:
 # 줄마다 같아야 하고, 막는 꼴은 exit 1 · `요약: 실행 불능 — …` 한 줄이다.
 
 FG_OLD_SHA: str = "74b6e553f2d85b5c536d8632b099a78b2c313ea7"   # dddjango 2.37.0 배포 커밋 — 옛 판 대조는 HEAD 가 아니라 이 판에
-BC_SPEC: str = "".join(["# 명세\n\n<!-- machine: file-plan -->\n```text\n"]
+BC_SPEC: str = "".join(["# 명세\n\n<!-- machine: file-plan -->\n```paths\n"]
                        + [f"add application/gamma/{p}\n" for p in (
                            "__init__.py", "domain_layer/__init__.py", "domain_layer/ticket/__init__.py",
                            "domain_layer/ticket/ticket.py", "domain_layer/ticket/value_object/__init__.py",
@@ -1295,7 +1295,13 @@ def _return_files(extra: "dict[str, str]" = ()) -> "dict[str, str]":
 
 
 def _return_spec(adds: "list[str]", symbols: "list[str]" = (), imports: "list[tuple[str, str]]" = ()) -> str:
-    text: str = "# 명세\n\n<!-- machine: file-plan -->\n```paths\n" + "".join(f"add {p}\n" for p in adds) + "```\n"
+    return _blocks_spec([[f"add {p}" for p in adds]], symbols, imports)
+
+
+def _blocks_spec(blocks: "list[list[str]]", symbols: "list[str]" = (), imports: "list[tuple[str, str]]" = ()) -> str:
+    """file-plan 블록(행 `<태그> <경로>`)을 차례로 · symbols · boundary-imports 한 블록씩."""
+    text: str = "# 명세\n" + "".join("\n<!-- machine: file-plan -->\n```paths\n" + "".join(f"{r}\n" for r in rows) + "```\n"
+                                     for rows in blocks)
     if symbols:
         text += "\n<!-- machine: symbols -->\n```symbols\n" + "".join(f"{s}\n" for s in symbols) + "```\n"
     if imports:
@@ -1375,6 +1381,57 @@ def scen_return_place(fg, scripts: Path, run: Run, td: Path) -> None:
     real.write({VESSEL_FIT: _svc("judge_vessel_fitness")})
     real.commit("슬라이스 — 명세와 다른 반환의 실제 본문")
     run.eq("F4-213 작업 트리의 실제 파일이 명세 스텁을 이김", draft(_fit_spec(VESSEL_FIT), real.root, "--run", folder), stay)
+
+
+def scen_spec_reading(fg, scripts: Path, run: Run, td: Path) -> None:
+    """현장 보고 밖 ⑤ — `draft --spec` 은 명세 file-plan 을 pre-gate 파서로 읽는다: 같은 이름 블록을 모두 잇고(둘째 블록의 `add` ·
+    `remove` 도 셈) 경로를 다듬는다(`./` 로 적은 행도 맨 경로와 같은 자리 · `새 파일` 앞 경로는 다듬은 경로). 후행 `remove@Ln` 도
+    `remove` 다. 옛 판은 첫 블록만 · 원문 경로로 읽어 pre-gate 사본 이동과 갈렸다."""
+    forming = Repo(td / "forming")
+    forming.write(_return_files({SV + "hull/__init__.py": "", DS + "inspect_hull_paint.py": _svc("inspect_hull_paint"),
+                                 DS + "judge_hull_depth.py": _svc("judge_hull_depth"),
+                                 **{f"{SV}hull/hull_{n}.py": _vo(f"hull_{n}") for n in ("grade", "depth", "paint")}}))
+    forming.commit("앵커")
+    spec: Path = td / "spec.md"
+
+    def draft(text: str, root: Path) -> "tuple[int, list[str]]":
+        spec.write_text(text, encoding="utf-8")
+        rc, out = _tool(scripts, "draft", root, "--bc", "orbit", "--spec", spec)
+        return rc, _lines_of(out, "줄 ", "이 실행 이동", "새 파일", "! ")
+
+    keel: str = DS + "hull/rate_keel.py"
+    hull_import: str = f"from {PKG}.hull.hull_grade import HullGrade"
+
+    def keel_spec(blocks: "list[list[str]]", path: str = keel) -> str:
+        return _blocks_spec(blocks, [f"{PARENT_FIT}::judge_vessel_fitness(base: FitnessStats) -> FitnessStats",
+                                     f"{path}::rate_keel(base: FitnessStats) -> HullGrade"],
+                            [(PARENT_FIT, FIT_IMPORT), (path, FIT_IMPORT), (path, hull_import)])
+
+    formed: "list[str]" = [f"줄 [#656] {DS}__init__.py: 묶음 `hull/` 을(를) 만든다",
+                           *(f"이 실행 이동 {DS}{n}.py -> {DS}hull/{n}.py" for n in ("inspect_hull_paint", "judge_hull_depth"))]
+    run.eq("⑤ 블록 둘 — 둘째 블록의 add(F2)도 셈 = 한 블록과 같은 줄", draft(keel_spec([[f"add {PARENT_FIT}"], [f"add {keel}"]]),
+                                                                    forming.root),
+           (0, [*formed, f"새 파일 {PARENT_FIT} -> {PARENT_FIT}", f"새 파일 {keel} -> {keel}"]))
+    dot: str = "./" + keel
+    run.eq("⑤ `./` 로 적은 F2 = 맨 경로와 같은 자리(새 파일 앞 경로는 다듬은 경로)", draft(_blocks_spec(
+        [[f"add {dot}"]], [f"{dot}::rate_keel(base: FitnessStats) -> HullGrade"], [(dot, FIT_IMPORT), (dot, hull_import)]),
+        forming.root), (0, [*formed, f"새 파일 {keel} -> {keel}"]))
+    wrong: str = "./" + DS + "rate_keel.py"
+    run.eq("⑤ `./` 로 틀린 자리(부모)에 적은 F → 고칠 자리 `hull/`", draft(_blocks_spec(
+        [[f"add {wrong}"]], [f"{wrong}::rate_keel(base: FitnessStats) -> HullGrade"], [(wrong, FIT_IMPORT), (wrong, hull_import)]),
+        forming.root), (0, [*formed, f"새 파일 {DS}rate_keel.py -> {keel}"]))
+    vessel = Repo(td / "vessel")
+    vessel.write(_return_files())
+    vessel.commit("앵커")
+    gone: "list[str]" = [f"{DS}vessel/{n}.py" for n in ("rank_vessel_crew", "count_vessel_cargo")]
+    dissolved: "tuple[int, list[str]]" = (0, [
+        f"줄 [#656] {DS}vessel/__init__.py: 묶음 `vessel/` 을(를) 푼다", f"줄 [#656] {DS}vessel/judge_vessel_speed.py: 부모에 둔다",
+        f"이 실행 이동 {DS}vessel/judge_vessel_speed.py -> {DS}judge_vessel_speed.py", f"새 파일 {PARENT_FIT} -> {PARENT_FIT}"])
+    fit: "list[str]" = [f"{PARENT_FIT}::judge_vessel_fitness(base: FitnessStats) -> FitnessStats"]
+    run.eq("⑤ 블록 둘 — 둘째 블록의 remove 둘도 뺌 → `vessel/` 풂", draft(_blocks_spec(
+        [[f"add {PARENT_FIT}"], [f"remove {p}" for p in gone]], fit, [(PARENT_FIT, FIT_IMPORT)]), vessel.root), dissolved)
+    run.eq("⑤ 후행 `remove@L5` 도 뺌(옛 판과 같음)", draft(_blocks_spec(
+        [[f"add {PARENT_FIT}", *(f"remove@L5 {p}" for p in gone)]], fit, [(PARENT_FIT, FIT_IMPORT)]), vessel.root), dissolved)
 
 
 _SHIM_PY: str = """import os, stat, sys, time
@@ -1491,6 +1548,7 @@ def run_all(scripts: Path, fail_fast: bool = False) -> "tuple[Run, object]":
              ("F4-176 BC 이름", lambda td: scen_bc_names(fg, scripts, run, td)),
              ("F4-183 묶음 표지", lambda td: scen_marker(fg, scripts, run, td)),
              ("F4-213 반환 자리", lambda td: scen_return_place(fg, scripts, run, td)),
+             ("⑤ 명세 읽기", lambda td: scen_spec_reading(fg, scripts, run, td)),
              ("F4-220 git 입력 · 시간 한도", lambda td: scen_git_feed(fg, scripts, run, td)),
              ("검사기", lambda td: check_checkers(fg, scripts, run, td)))
     with tempfile.TemporaryDirectory(prefix="fg-fixture-") as tmp:
@@ -1680,6 +1738,11 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      'now_override.setdefault(a, "")'),
     ("F4-213 명세 스텁이 작업 트리의 실제 파일을 덮음", 'now_override.setdefault(a, stubs.get(a, ""))',
      'now_override[a] = stubs.get(a, "")'),
+    # 현장 보고 밖 ⑤ — draft --spec 이 pre-gate 파서 · 태그를 쓴다
+    ("⑤ draft 가 경로를 안 다듬음", "return design_pregate.plan_tags(plan), design_pregate.add_stub_texts(plan)",
+     "return {p: e.tag for p, e in plan.entries.items()}, design_pregate.add_stub_texts(plan)"),
+    ("⑤ draft 가 remove 를 안 뺌", 'now_override = {p: t for p, t in files.items() if tags.get(p) != "remove"}',
+     "now_override = dict(files)"),
 )
 
 

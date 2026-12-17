@@ -14,8 +14,9 @@
 
 `draft --bc` 는 BC 를 낱말마다 따로 준다 — 한 낱말이 아닌 값(공백 덩이 · 경로 꼴)과, `--run` · `--spec` 이 없는 G0 꼴에서 없는 BC 는
 사용 오류(exit 1)다.
-`draft --spec` 은 명세 file-plan 의 `remove` 를 빼고 `add` 도메인 층 파일을 pre-gate 스텁 글(`design_pregate.add_stub_texts` —
-symbols 의 반환 주석 · boundary-imports 의 import)로 넣어 자리를 잰다(pre-gate 사본과 같은 글 · 작업 트리에 그 파일이 있으면 실제 글).
+`draft --spec` 은 명세 file-plan 을 pre-gate 파서로 읽어(같은 이름 블록 모두 · 다듬은 경로 · 형식 오류 행은 셈 밖) `remove` 를 빼고
+`add` 도메인 층 파일을 pre-gate 스텁 글(`design_pregate.add_stub_texts` — symbols 의 반환 주석 · boundary-imports 의 import)로 넣어
+자리를 잰다(pre-gate 사본과 같은 글 · 작업 트리에 그 파일이 있으면 실제 글).
 
 코드를 실행하지 않는다(`ast.parse` 만). git 은 읽기만 한다(`apply` 의 `git mv` 밖). git 표준 입력은 임시 파일로 주고, 읽기 git
 한 부름이 `GIT_TIMEOUT_SECONDS`(300초)를 넘기면 끊어 계측 실패(`FolderGroupStall` — exit 1 · 같은 명령을 한 번 다시)로 낸다.
@@ -2230,40 +2231,16 @@ def _fmt_line(where: str, msg: str) -> str:
     return f"[#656] {where}: {msg}"
 
 
-def _parse_spec(spec: Path) -> "Tuple[List[str], List[str]]":
-    """명세 machine file-plan(`<태그> <경로>`) 의 add · remove 경로."""
-    text: str = spec.read_text(encoding="utf-8")
-    rows: "list[str]" = []
-    lines_: "list[str]" = text.split("\n")
-    for i, ln in enumerate(lines_):
-        if "<!-- machine: file-plan -->" not in ln:
-            continue
-        j: int = i + 1
-        while j < len(lines_) and not lines_[j].strip():
-            j += 1
-        if j < len(lines_) and lines_[j].strip().startswith("```"):
-            for k in range(j + 1, len(lines_)):
-                if lines_[k].strip().startswith("```"):
-                    break
-                rows.append(lines_[k].split("#", 1)[0].strip())
-        break
-    adds: "list[str]" = []
-    removes: "list[str]" = []
-    for row in rows:
-        parts: "list[str]" = row.split()
-        if len(parts) >= 2 and parts[0] == "add":
-            adds.append(parts[1])
-        elif len(parts) >= 2 and parts[0].startswith("remove"):
-            removes.append(parts[1])
-    return adds, removes
-
-
-def _spec_stubs(spec: Path) -> "Dict[str, str]":
-    """명세 file-plan `add` 도메인 층 파일의 pre-gate 스텁 글(정규화 경로 → 글 · `design_pregate.add_stub_texts`) — 새 파일도
-    symbols 의 반환 주석 · boundary-imports 의 import 로 자리를 잰다. 스텁이 없는 행(compile 못 함 등)은 싣지 않는다."""
+def _spec_plan(spec: Path) -> "Tuple[Dict[str, str], Dict[str, str]]":
+    """명세 file-plan 의 (정규화 경로 → 태그, `add` 도메인 층 파일의 스텁 글) — pre-gate 파서(`design_pregate.parse_spec` — 같은 이름
+    블록을 모두 잇고 경로를 마디로 다듬으며, 형식 오류 행은 싣지 않는다)와 재료(`plan_tags` · `add_stub_texts`)를 그대로 쓴다: 사본 묶음
+    이동(`_group_copy_moves`)과 같은 «지금 내용». 새 파일도 symbols 의 반환 주석 · boundary-imports 의 import 로 자리를 잰다.
+    file-plan 이 없으면 둘 다 빈 사전."""
     import design_pregate  # noqa: E402  — 늦은 import: 순환 회피 · `__main__` 이면 folder_group 이 두 벌 적재됨
     plan, _errors = design_pregate.parse_spec(spec.read_text(encoding="utf-8"))
-    return design_pregate.add_stub_texts(plan) if plan is not None else {}
+    if plan is None:
+        return {}, {}
+    return design_pregate.plan_tags(plan), design_pregate.add_stub_texts(plan)
 
 
 def _import_estimate(texts: "Mapping[str, str]", pairs: "List[Tuple[str, str]]") -> int:
@@ -2310,14 +2287,12 @@ def cmd_draft(args: argparse.Namespace) -> int:
     bcs: "set[str]" = set(args.bc)
     _check_bcs(root, bcs, g0=not args.run and not args.spec)
     now_override: "Optional[dict[str, str]]" = None
-    adds: "list[str]" = []
     if args.spec:
         files, _dirs = scan_tree(root)
-        adds, removes = _parse_spec(Path(args.spec))
-        stubs: "dict[str, str]" = _spec_stubs(Path(args.spec))
-        now_override = {p: t for p, t in files.items() if p not in set(removes)}
-        for a in adds:
-            if _is_layer_py(a):
+        tags, stubs = _spec_plan(Path(args.spec))
+        now_override = {p: t for p, t in files.items() if tags.get(p) != "remove"}
+        for a, tag in tags.items():
+            if tag == "add" and _is_layer_py(a):
                 now_override.setdefault(a, stubs.get(a, ""))
     run: RunInput = load_run(root, folder, bcs, now_override)
     plan: RunPlan = plan_for(run, legacy_entries(Path(args.legacy_debt_file) if args.legacy_debt_file else None))

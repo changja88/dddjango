@@ -351,6 +351,8 @@
         "dddjango/scripts/check-test-config.py",
         "dddjango/scripts/check-transaction-boundary.py",
         "dddjango/scripts/check-usecase-dto-placement.py",
+        "dddjango/scripts/design_pregate.py",
+        "dddjango/scripts/folder_group.py",
         "dddjango/scripts/pregate_symbol_kinds.json",
         "dddjango/scripts/refactor_audit.py",
         "dddjango/scripts/registry_gate.py",
@@ -669,7 +671,7 @@
         "workspace/tools/manifest_seal.py": "8020dbf4e1fbcb82922a5454f157754aa57ac63af7d9753b542c3ba1227bd609",
         "workspace/tools/ontology-requirements.txt": "0329866c8aeec21f64af929ec52362d6a2ee3058cb9266025b147da367ee77ea",
         "workspace/tools/pregate_field_report_smoke.py": "c9f347adb707f822328f77e0247714cda6d4f607b94182796d37cf38f8de57f5",
-        "workspace/tools/pregate_transcription_smoke.py": "0bcb9d26f4c68bc65f92e4f607f025e2e1c773aa1281be3a0cd0769d7300264c",
+        "workspace/tools/pregate_transcription_smoke.py": "cfe614067fe84e69419f7304fb869aec3b5211e022eb356ba485ff25e4ca020e",
         "workspace/tools/probe-fixture-requirements.txt": "d288e2aecc2d43b3681dc3fed2cb018c3fd898b932256f1f8a03d46f5fa7cb15",
         "workspace/tools/query_golden_check.py": "522756a089322ad0dee7af78b741e2fc8dda26cc1b00300a37c5a82ed19c522e",
         "workspace/tools/regen_loop_prototype.py": "206d87a302058303fc68986275ea8624a27ea8fa0654fe2d4e94e71e33fc31f5",
@@ -700,7 +702,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "d860893f325438355d9c4a6aca50a129f9823c3fb11db4f3395c7295657215f8",
+      "tree_sha256": "272de52217bebd6dcfcdfd2925ed296091a7f48ead0d41dd00c31cb19f33245a",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -744,7 +746,7 @@
         "dddjango/commands/refactor.md": "c09a98e3fad8d9b75cca3b0160b2483601c89856d48d61eacad6cacd4101242d",
         "dddjango/scripts/behavior_guard.py": "c3cb5f90212d479f4a48b87d5cfdc1d8b3d0a30dacf914f88e960bec8b7c6828",
         "dddjango/scripts/behavior_support.py": "1763c546abea4cff5401efbc99b209a34d03df17fc7167a1986f889eebc067d3",
-        "dddjango/scripts/design_pregate.py": "ed4314519ebb81addff461f1f5e5b64c1851b9db81ed27027817d41ac99e9dc3",
+        "dddjango/scripts/design_pregate.py": "4cacdc43fe7b6fae5780e16b74aa0d018abc2f2397f35ca8970ac923d692ac36",
         "dddjango/scripts/pytest_probe/dddjango_collect_probe.py": "b95dd1a5581b1dc3320a8d9f0f1ac29c1cee28a68c02244abe3705cdee51833b",
         "dddjango/scripts/refactor_audit.py": "6b79cbc0e5e366fe529f525fa8dc1a1887221ee392d73b9cefde0e24abebfd36",
         "dddjango/scripts/regen_core.py": "eaf002957dc5e2346e9cb15f249c393a83f2b8feae74d00ba207e17594b5f9a0",
@@ -765,7 +767,7 @@
         "codex-dddjango/skills/dddjango/SKILL.md"
       ],
       "n_files": 11,
-      "tree_sha256": "2b91b5db34582a7341099e7aa0f21e39e9999d6e7884e1c2d0b93cb976b47948",
+      "tree_sha256": "bf87167b1bde0423608cac84cf4f9503f1c88549b310068e1dc53b178dca7b1a",
       "why": "3암이 공유하는 실행 경로. 암 사이 차이는 스위치 둘뿐이어야 하고, 그 «둘뿐»을 성립시키는 것이 이 파일들의 동일성이다."
     },
     "plugin_payload": {
@@ -939,7 +941,7 @@
         "dddjango/scripts/checker_registry.py": "062c18929390e5ab0717cda21f2bc5c5ccf2c950ada33478eb051cf079d250cd",
         "dddjango/scripts/checker_target.py": "af662134084bbf7df9c07590e067d0cf743dd5d74bcd4db98a9fcbc7c92b6926",
         "dddjango/scripts/findings.py": "ead95b07513248a72a0f0ed4013e09f4eae376e7eeccc1d0e564464c61190770",
-        "dddjango/scripts/folder_group.py": "2add9bb3aaf3118d3c44a6922b2bc51fe3e13c0be549701b4c8f798ef50955ce",
+        "dddjango/scripts/folder_group.py": "16c76ea0f97069685ed663fcebb144f8951f6e23557284acae65ca20f73f245b",
         "dddjango/scripts/pre_route_responses_canonical.py": "358765d1c36c692f34493a5a4d8115bdebf4048e6119c3d5c527bc65c6f1c465",
         "dddjango/scripts/pre_route_responses_canonical_2_37_0.py": "f68392875c5ce28dc3e86085b28c6f4e6be61f3ec039b2514cdb519533a2975c",
         "dddjango/scripts/pre_route_responses_canonical_2_38_0.py": "19d0346fa6b8b467481f565c4b16d834f170a2e3afbf15f82e719094fb5a98d4",
@@ -969,7 +971,7 @@
         "workspace/tools/ab_score.py"
       ],
       "n_files": 43,
-      "tree_sha256": "3bc81fbc0e712674588956aff3d37bb9081f5eec9e838f599a5c0859498acdef",
+      "tree_sha256": "2959e7ef97c8a2852fcc2573ed2a1f2e76b8545e94892ff8694870fbb8224aac",
       "why": "판정 스칼라(결정적 검사기 위반 수)를 만드는 전부. 발주·암 산출물을 보기 전에 동결한다 — 산출물을 본 뒤 채점기를 만지면 판정 교락(L-M #4)."
     }
   },
@@ -1017,11 +1019,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "8d4c8b6b06b45bb959bb71ff208eeb181bacc6a0d2438351df624c2a2fea5c76",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.8/skills/dddjango/scripts",
-    "source-claude": "fcfa957efc44d3040b4fb757491b69862375df96d3092d003ea9fe40498c7112",
-    "source-codex": "fcfa957efc44d3040b4fb757491b69862375df96d3092d003ea9fe40498c7112"
+    "source-claude": "9a3ff06eb381c71291bfe681cc7f4b96449d3c3cbac242b3ef173218206aac82",
+    "source-codex": "9a3ff06eb381c71291bfe681cc7f4b96449d3c3cbac242b3ef173218206aac82"
   },
-  "sealed_commit": "8933efe666ab7578de31ef56867c763d061e2554",
-  "self_sha256": "8ddfe17d780d70a02aac05b035dadd597e156c4b0e3a60832be1b402d43bf1ee",
+  "sealed_commit": "98bd241d3c7d0034139d8618c730c18d177c92a6",
+  "self_sha256": "dd66e1d7fa6a3c440c277c6ee64347c5832b6d1746ad0664ec584546b2f7505c",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

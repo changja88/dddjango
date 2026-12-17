@@ -1709,7 +1709,8 @@ class ForecastScopeTest(GardenFixture):
 def _equivalence_tree(root: Path, rnd: "random.Random") -> None:
     """선택 같음 대조용 가짜 사본 — 훑기 선택과 바로 맞추기가 갈릴 수 있는 꼴을 섞는다: `src/` · `build/` · `dist/` · `__pycache__/` ·
     `.hidden/` · `generated/` · `migrations/` 조상 · 점 이름 BC · BC 안의 `application` · 승격 본체와 부품 · 하위 폴더 · 대소문자
-    `Application` · 조상 링크 폴더 · `application` 링크 · BC 링크 · 창구 아래 링크 폴더 · 저장소 칸 밖 이름."""
+    `Application` · 조상 링크 폴더 · `application` 링크 · BC 링크 · 창구 아래 링크 폴더 · 저장소 칸 밖 이름 · `application/__pycache__`
+    BC 자리."""
     def put(rel: str) -> None:
         target = root / rel
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -1752,6 +1753,10 @@ def _equivalence_tree(root: Path, rnd: "random.Random") -> None:
     ohs = root / "application" / "garden" / "driving_layer" / "open_host_service"
     if rnd.random() < 0.5 and ohs.is_dir() and (root / "src").is_dir():
         (ohs / "via_link").symlink_to(root / "src", target_is_directory=True)
+    if rnd.random() < 0.7:   # 검사기가 BC 로 안 보는 이름(`__pycache__`)의 BC 자리 — 끝에 따로 둬 앞 꼴의 무작위 차례를 그대로 둔다
+        for rel in ("domain_layer/domain_service/rule.py", "domain_layer/plant/plant_repository.py",
+                    "driving_layer/open_host_service/catalog/catalog_service.py"):
+            put(f"application/__pycache__/{rel}")
 
 
 class SelectionEquivalenceTest(unittest.TestCase):

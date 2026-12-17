@@ -1439,6 +1439,12 @@ def render_stub(entry: PlanEntry) -> str:
     return "\n".join(lines) + "\n"
 
 
+def plan_tags(plan: Plan) -> "dict[str, str]":
+    """file-plan 정규화 경로(`_plan_parts` — 앞 `./` · 겹친 `/` 를 다듬음) → 태그(후행 `remove@Ln` 도 `remove`). 묶음 자리 «지금 내용»
+    재료 — `_group_copy_moves` 와 `folder_group.py draft --spec` 이 같이 쓴다."""
+    return {"/".join(_plan_parts(p)): e.tag for p, e in plan.entries.items()}
+
+
 def add_stub_texts(plan: Plan) -> "dict[str, str]":
     """file-plan `add` 행 가운데 도메인 층 `.py`(`folder_group._is_layer_py` — 묶음 자리를 재는 범위) → `render_stub` 글(정규화
     경로 키). 묶음 자리 «지금 내용» 의 새 파일 글이다 — `_group_copy_moves` 와 `folder_group.py draft --spec` 이 같이 써서, 새 도메인
@@ -3205,7 +3211,8 @@ def _repository_entry_forecast(ck: ModuleType, entry: PlanEntry, path: str, scra
 def _checker_bc(copy: Path, parts: "tuple[str, ...]", at: int, skip_dirs: "set[str] | frozenset[str]") -> "Path | None":
     """검사기의 BC 고르기(뿌리 `application/` → 그 폴더의 절대 마디에 `skip_dirs` 없음 → 점으로 시작하지 않는 자식 폴더)를
     사본 전체를 훑지 않고 계획 경로(사본 상대 마디)로 바로 맞춘다 — `at == 1` · `parts[0] == "application"` · `parts[1]` = BC 이름.
-    뿌리 밖 `application/`(자매 플러그인 화면 구역 · 기록 사본 · 중첩 컨테이너)의 폴더는 고르지 않는다. 고르면 BC 폴더 경로,
+    뿌리 밖 `application/`(자매 플러그인 화면 구역 · 기록 사본 · 중첩 컨테이너)의 폴더는 고르지 않는다. BC 자리는 검사기와 같은
+    `vocab.bc_folder` 다(점 이름 · `_BC_SKIP_NAMES`(`__pycache__` 등) · 캐시만 남은 폴더는 고르지 않음). 고르면 BC 폴더 경로,
     아니면 None. 뒤의 채택 신호 · 칸 고르기는 검사기 함수를 그대로 부른다(F4-115 — 같음은 무작위 트리 대조 시험이 고정한다)."""
     if at != 1 or len(parts) <= at or parts[0] != "application" or parts[at].startswith("."):
         return None
@@ -3213,7 +3220,7 @@ def _checker_bc(copy: Path, parts: "tuple[str, ...]", at: int, skip_dirs: "set[s
     if set(app.parts) & skip_dirs:
         return None
     bc: Path = app / parts[at]
-    return bc if app.is_dir() and bc.is_dir() else None
+    return bc if app.is_dir() and vocab.bc_folder(bc) else None
 
 
 def _repository_selected(ck: ModuleType, copy: Path, parts: "tuple[str, ...]", sink: object) -> bool:
@@ -5142,9 +5149,13 @@ def _placeholder_detail(copy: Path, kind: str, file: Path, tracked: "frozenset[s
     return f"자리표시자({shape} — {origin})"
 
 
-def check_import_existence(copy: Path, plan: Plan) -> ExistenceReport:
+def check_import_existence(copy: Path, plan: Plan, moves: "dict[str, str] | None" = None) -> ExistenceReport:
     """boundary-imports 행 전부의 3단 실존 판정(읽기 전용) — materialize 뒤(자기 add 스텁·골격·`__init__` 체인·empty 가
     실존하는 상태)·실체화-0 분기 앞에 부른다.
+
+    `moves` 는 사본 묶음 이동(G0 ⓐ 빚 이동 · 이 실행의 이동)의 지도(옛 점 경로 → 새 점 경로 · `folder_group.module_moves`)다. 명세의
+    이미 있는 모듈은 기준선 경로(묶음 이동 전)로 적으므로, 옮긴 모듈의 옛 경로 행은 새 자리로 읽고, 이동 뒤 경로로만 실현되는 행은
+    ⑴(«묶음 이동 뒤 경로 — 기준선 경로 `<옛>` 로 적는다»)이다.
 
     행마다 `ast.parse(stmt)` → `import a.b.c [as x]` 는 대상 모듈에 ⑴만(모듈 import 는 자리표시자여도 ImportError 가 아니다) ·
     `from M import n…`(level>0 은 소비 파일 기준 상대 해소)은 이름마다 **서브모듈 우선**(`M.n` 이 실현되면 모듈 import 와
@@ -5164,6 +5175,32 @@ def check_import_existence(copy: Path, plan: Plan) -> ExistenceReport:
     rep: ExistenceReport = ExistenceReport(rows=len(plan.import_rows))
     merged: "dict[tuple[str, str], ExistenceDefect]" = {}
     tracked: "frozenset[str] | None" = _tracked_paths(copy)
+    moved_updates: "dict[Path, PlanEntry]" = {}
+    back: "dict[str, str]" = {new: old for old, new in moves.items()} if moves else {}
+
+    def realize(parts: "list[str]") -> "tuple[str, Path | None]":
+        """`_realize_module` + 묶음 이동 지도 — 옛 자리가 없고 옮긴 모듈이면 새 자리로 읽는다: 그 칸이 file-plan `update` 면 새 자리
+        실물을 그 칸의 «이 명세 이후» 표면으로(`moved_updates`) · 그 밖의 계획 행(비후행 remove 등)은 옛 판정 그대로. 이동 뒤
+        경로로만 실현되면 «moved-path»."""
+        got: "tuple[str, Path | None]" = _realize_module(copy, parts, plan)
+        dotted: str = ".".join(parts)
+        moved: str = folder_group._fq(dotted, moves) if got[0] == "missing" and moves else dotted
+        if moved == dotted:
+            if got[0] in ("module", "package", "namespace-dir") and back and folder_group._fq(dotted, back) != dotted:
+                return "moved-path", None
+            return got
+        rel: str = "/".join(parts)
+        entry: "PlanEntry | None" = plan.entries.get(f"{rel}.py") or plan.entries.get(f"{rel}/__init__.py")
+        new: "tuple[str, Path | None]" = _realize_module(copy, moved.split("."), plan)
+        if entry is None:
+            return new
+        if entry.tag == "update" and new[0] in ("module", "package") and new[1] is not None:
+            moved_updates[new[1]] = entry
+            return "planned-update", new[1]
+        return got
+
+    def moved_detail(parts: "list[str]") -> str:
+        return f"묶음 이동 뒤 경로 — 기준선 경로 `{folder_group._fq('.'.join(parts), back)}` 로 적는다"
 
     def defect(stage: str, module: str, name: str, detail: str, consumer: str) -> None:
         rep.defective += 1
@@ -5183,7 +5220,7 @@ def check_import_existence(copy: Path, plan: Plan) -> ExistenceReport:
 
     def judge_update_target(file: Path, module: str, name: str, consumer: str) -> None:
         """planned-update 대상의 이름 판정 — symbols 선언 S′ → 현재 표면 K → U(⑵·⑶ 비적용)."""
-        entry: PlanEntry = plan.entries[file.relative_to(copy).as_posix()]
+        entry: PlanEntry = moved_updates.get(file) or plan.entries[file.relative_to(copy).as_posix()]
         if name in entry.declared:
             rep.self_update += 1
             return
@@ -5195,16 +5232,22 @@ def check_import_existence(copy: Path, plan: Plan) -> ExistenceReport:
                     f"{module} import {name} ← 소비 {consumer}")
 
     def judge_name(parts: "list[str]", module: str, name: str, consumer: str) -> None:
-        sub_kind: str = _realize_module(copy, parts + [name], plan)[0]
+        sub_kind: str = realize(parts + [name])[0]
         if sub_kind == "planned-add":
             rep.self_add += 1
+            return
+        if sub_kind == "moved-path":
+            defect("⑴", module, name, moved_detail(parts + [name]), consumer)
             return
         if sub_kind != "missing":
             rep.confirmed += 1  # 서브모듈 실현(update 대상 포함) — 모듈 import 와 같다(⑵ 비적용)
             return
-        kind, file = _realize_module(copy, parts, plan)
+        kind, file = realize(parts)
         if kind == "planned-add":
             rep.self_add += 1
+            return
+        if kind == "moved-path":
+            defect("⑴", module, name, moved_detail(parts), consumer)
             return
         if kind == "missing":
             defect("⑴", module, name, _missing_detail(module, plan), consumer)
@@ -5243,9 +5286,11 @@ def check_import_existence(copy: Path, plan: Plan) -> ExistenceReport:
                 if not _is_repo_target(copy, parts[0], plan):
                     rep.outside += 1
                     continue
-                kind: str = _realize_module(copy, parts, plan)[0]
+                kind: str = realize(parts)[0]
                 if kind == "planned-add":
                     rep.self_add += 1
+                elif kind == "moved-path":
+                    defect("⑴", alias.name, "", moved_detail(parts), row.consumer)
                 elif kind == "missing":
                     defect("⑴", alias.name, "", _missing_detail(alias.name, plan), row.consumer)
                 else:
@@ -5420,6 +5465,8 @@ BLIND_SPOTS: "tuple[str, ...]" = (
     "S8 계약 실존(boundary-imports 3단): 판정 기준은 **이 브랜치**의 격리 사본(기준선 ⊕ 승인 유입 + dirty overlay(기준선 = "
     "HEAD 일 때만) + 이 명세의 add — `--base` 명시 시 기준선 이후 커밋분은 사본에 없다: 재발화 판형)이다 — 다른 워크트리·미머지 브랜치의 실물은 보지 "
     "않는다(부재 = 결손 · 상류 소유 계약의 선행 대기는 `deferred` 처분으로 명세가 소유 레인·해소 조건을 명시한다). "
+    "사본 묶음 이동(G0 ⓐ 빚 이동 · 이 실행의 이동)이 옮긴 모듈은 기준선 경로 행을 옮긴 자리로 읽고, 이동 뒤 경로로만 실현되는 행은 "
+    "⑴ 이다(명세는 기준선 경로로 적는다). "
     "자기 add 대상의 이름 정의(⑶)는 symbols 채널 소관이라 생략하고, update 대상은 symbols 선언 이름을 자기 update 해소로 "
     "본다(표면은 이 명세 이후 상태). 결손은 권고·비차단(exit 5)이며 G0 선행 조건 확인·상류 머지 판단을 대체하지 않는다.",
     "S9 계약 실존 표면 밖·판정 경계(결과별): 판정 불능 U = `import *`(소비 행·재수출 표면)·`__getattr__` 표면·네임스페이스 "
@@ -6147,6 +6194,29 @@ def main(argv: "list[str]") -> int:
         return 1
 
 
+def _rewrite_add_stubs(copy: Path, plan: Plan, mat: MaterializationReport, moves: "dict[str, str]") -> None:
+    """사본 묶음 이동(`_group_copy_moves`) 뒤에 쓴 file-plan `add` 스텁은 명세의 기준선 import(묶음 이동 전 점 경로)를 싣는다 — 묶음
+    창이 옮기며 새 파일 import 를 고치듯 이동 지도(`folder_group.module_moves` — 옛 모듈 → 새 모듈)로 고친다(`folder_group.rewrite_source`).
+    검사기 단계 · 선언 예보가 Phase 2 끝 글(끝 맞춤이 고친 import)과 같은 글을 읽는다. 생성 메서드 줄 기록은 고친 글로 다시 잰다
+    (`from 패키지 import 모듈` 나눔이 줄을 민다). 고친 글이 파싱되지 않으면 옛 글을 둔다."""
+    for entry in plan.entries.values():
+        rel: str = "/".join(_plan_parts(entry.path))
+        target: Path = copy / rel
+        if entry.tag != "add" or not rel.endswith(".py") or entry.path not in mat["materialized"] or not target.is_file():
+            continue
+        text: str = target.read_text(encoding="utf-8")
+        new: str = folder_group.rewrite_source(text, rel, rel, moves)
+        if new == text:
+            continue
+        try:
+            methods: list[GeneratedMethod] = _generated_methods(ast.parse(new))
+        except (SyntaxError, ValueError):
+            continue
+        target.write_text(new, encoding="utf-8")
+        if entry.path in mat["generated_methods"]:
+            mat["generated_methods"][entry.path] = methods
+
+
 def _group_copy_moves(copy: Path, plan: Plan, folder: Path, legacy: "list[str]") -> "list[tuple[str, str]]":
     """설계 9.3 — 격리 사본(기준선 ⊕ 승인 유입 ⊕ 미커밋 = 이 실행의 T₀′)에서 G0 ⓐ 묶음 빚 이동과 이 명세가 부르는 이 실행의
     이동(«지금 내용» = 사본 + file-plan `add` 의 pre-gate 스텁 글(`add_stub_texts`) · `remove` — `folder_group.py draft --spec` 과
@@ -6155,7 +6225,7 @@ def _group_copy_moves(copy: Path, plan: Plan, folder: Path, legacy: "list[str]")
     붙든 묶음 자리는 `draft --legacy-debt-file` 처럼 지킨다(5절 ⓪). R 에서 `__init__.py` 만 남는 묶음(`RunPlan.drops`)의 그 파일도 지운다
     (`apply --run-moves` 와 같은 R). 돌려주는 값은 한 쌍(승격 폴더는 넓힌 쌍)."""
     files: "dict[str, str]" = folder_group.scan_tree(copy)[0]
-    tags: "dict[str, str]" = {"/".join(_plan_parts(p)): e.tag for p, e in plan.entries.items()}
+    tags: "dict[str, str]" = plan_tags(plan)
     now: "dict[str, str]" = {p: t for p, t in files.items() if tags.get(p) != "remove"}
     stubs: "dict[str, str]" = add_stub_texts(plan)
     for p, tag in tags.items():
@@ -6430,6 +6500,9 @@ def _main(argv: "list[str]") -> int:
             print(f"\n요약: 형식 red 1건({_error_kinds([str(exc)])}) · 기준선 {base_sha[:12]} · 모드 차단")
             return 3
 
+        group_modules: "dict[str, str]" = folder_group.module_moves(group_moved)
+        if group_modules:
+            _rewrite_add_stubs(copy, plan, mat, group_modules)
         # 계약 실존 — materialize(+골격·`__init__` 체인) 뒤 · 실체화-0 분기 앞(update 소비자만의 명세도 판정한다).
         catch_findings, catch_notes = check_catch_forecast(plan, copy, scratch, forecast_material)
         plan.notes.extend(catch_notes)
@@ -6442,7 +6515,7 @@ def _main(argv: "list[str]") -> int:
         declaration_count = len({(item.rule, item.path) for item in declarations if item.confirmed})
         for line in _declaration_lines(declarations) + joint_lines:
             print(line)
-        existence: ExistenceReport = check_import_existence(copy, plan)
+        existence: ExistenceReport = check_import_existence(copy, plan, group_modules)
         if skip_overlay:
             annotate_post_baseline_defects(repo, base_sha, head_sha, existence, inflow)
         own_note: "str | None" = _own_interpreter_note(repo)

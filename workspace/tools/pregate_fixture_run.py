@@ -113,6 +113,7 @@ green 이 깨져 여기서 드러난다(설계 §9-3 드리프트 하네스의 �
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -2472,6 +2473,201 @@ def _run_group_return_bundle(scratch: Path, failures: "list[str]") -> None:
               "F «hull/ 에 둔다» 1(«만든다» 없음) · draft 새 파일 자리 = 검사기 자리 · add_stub_texts 유닛 — 기대 일치")
 
 
+def _group_spec_unit_checks() -> "list[str]":
+    """현장 보고 밖 ⑤ 유닛 — `plan_tags`(다듬은 경로 · 후행 remove) · `check_import_existence(copy, plan, moves)`(옮긴 모듈의 기준선
+    경로 행은 새 자리로 · 묶음째 사라진 패키지 · 승격 폴더 넓힌 쌍 · 옮긴 update 칸 · 옛 자리 비후행 remove 는 ⑴ 그대로 · 이동 뒤 경로
+    행은 ⑴ «기준선 경로로 적는다») · `_rewrite_add_stubs`(나눔 import 로 밀린 생성 메서드 줄을 기록이 따름)."""
+    fails: "list[str]" = []
+    dp: "types.ModuleType" = _load_module(EXECUTOR, "_pregate_group_spec_units")
+    absent: "list[str]" = [n for n in ("plan_tags", "_rewrite_add_stubs") if not hasattr(dp, n)]
+    if absent:
+        return [f"[⑤ 유닛] design_pregate 에 {' · '.join(absent)} 없음"]
+    plan, errors = dp.parse_spec("<!-- machine: file-plan -->\n```paths\nadd ./a/b.py\nremove@L3 a/c.py\nupdate a//d.py\n```\n")
+    if plan is None or errors or dp.plan_tags(plan) != {"a/b.py": "add", "a/c.py": "remove", "a/d.py": "update"}:
+        fails.append(f"[⑤ 유닛] plan_tags ≠ 다듬은 경로 · 후행 remove — {errors} {plan and dp.plan_tags(plan)}")
+    p: str = "application.shop.domain_layer"
+    dl: str = "application/shop/domain_layer/"
+    moves: "dict[str, str]" = {f"{p}.ds.judge": f"{p}.ds.hull.judge", f"{p}.ds.vessel.speed": f"{p}.ds.speed",
+                               f"{p}.ds.depth": f"{p}.ds.hull.depth", f"{p}.ds.depth.depth": f"{p}.ds.hull.depth.depth",
+                               f"{p}.ds.depth.part": f"{p}.ds.hull.depth.part", f"{p}.sv.grade": f"{p}.sv.grp.grade",
+                               f"{p}.ds.gone": f"{p}.ds.hull.gone"}
+    with tempfile.TemporaryDirectory(prefix="pregate-group-spec-unit-") as tmp:
+        copy: Path = Path(tmp)
+        files: "dict[str, str]" = {   # 묶음 이동 «뒤» 사본 — 옛 자리는 없다
+            "application/__init__.py": "", "application/shop/__init__.py": "", dl + "__init__.py": "", dl + "ds/__init__.py": "",
+            dl + "ds/hull/__init__.py": "", dl + "ds/hull/judge.py": "def judge() -> int:\n    return 1\n",
+            dl + "ds/speed.py": "def speed() -> int:\n    return 1\n", dl + "ds/hull/gone.py": "def gone() -> int:\n    return 1\n",
+            dl + "ds/hull/depth/__init__.py": "from .depth import depth\n", dl + "ds/hull/depth/depth.py": "def depth() -> int:\n    return 1\n",
+            dl + "ds/hull/depth/part.py": "def part() -> int:\n    return 1\n", dl + "sv/__init__.py": "", dl + "sv/grp/__init__.py": "",
+            dl + "sv/grp/grade.py": "class Grade:\n    pass\n"}
+        for rel, text in files.items():
+            (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+            (copy / rel).write_text(text, encoding="utf-8")
+        base: "dp.Plan" = dp.Plan()
+        base.entries[dl + "sv/grade.py"] = dp.PlanEntry(path=dl + "sv/grade.py", tag="update", declared=["GradeBand"])
+        base.entries[dl + "ds/gone.py"] = dp.PlanEntry(path=dl + "ds/gone.py", tag="remove")
+        consumer: str = dl + "ds/hull/rate.py"
+        rows: "tuple[tuple[str, str, str, str], ...]" = (
+            # (라벨, stmt, 지도와, 지도 없이) — K 실존 · S′ 자기 update · ⑴ · ⑶ · M = ⑴ «이동 뒤 경로»
+            ("옮긴 모듈 from", f"from {p}.ds.judge import judge", "K", "⑴"),
+            ("옮긴 모듈 import", f"import {p}.ds.judge", "K", "⑴"),
+            ("옮긴 모듈 서브모듈 형", f"from {p}.ds import judge", "K", "⑶"),
+            ("묶음째 사라진 패키지 서브모듈 형(E4)", f"from {p}.ds.vessel import speed as s", "K", "⑴"),
+            ("묶음째 사라진 패키지 모듈(E4)", f"from {p}.ds.vessel.speed import speed", "K", "⑴"),
+            ("승격 폴더 넓힌 쌍 패키지(E6)", f"from {p}.ds.depth import depth", "K", "⑴"),
+            ("승격 폴더 넓힌 쌍 부품(E6)", f"from {p}.ds.depth.part import part", "K", "⑴"),
+            ("옮긴 update 칸 선언 이름", f"from {p}.sv.grade import GradeBand", "S′", "⑴"),
+            ("옮긴 모듈의 없는 이름", f"from {p}.ds.judge import nothing", "⑶", "⑴"),
+            ("옛 자리 비후행 remove 행", f"from {p}.ds.gone import gone", "⑴", "⑴"),
+            ("이동 뒤 경로 from", f"from {p}.ds.hull.judge import judge", "M", "K"),
+            ("이동 뒤 경로 import", f"import {p}.ds.hull.judge", "M", "K"),
+            ("이동 뒤 경로 서브모듈 형", f"from {p}.ds.hull import judge", "M", "K"))
+
+        def verdict(stmt: str, with_moves: bool) -> str:
+            one: "dp.Plan" = dp.Plan(entries=base.entries)
+            one.import_rows.append(dp.ImportRow(consumer=consumer, stmt=stmt))
+            r: "dp.ExistenceReport" = dp.check_import_existence(copy, one, moves if with_moves else None)
+            if r.defects:
+                return "M" if r.defects[0].detail.startswith(f"묶음 이동 뒤 경로 — 기준선 경로 `{p}.ds.judge` 로 적는다") else r.defects[0].stage
+            return "K" if r.confirmed else "S′" if r.self_update else "?"
+
+        for label, stmt, want, want_bare in rows:
+            got: "tuple[str, str]" = (verdict(stmt, True), verdict(stmt, False))
+            if got != (want, want_bare):
+                fails.append(f"[⑤ 유닛] 계약 실존 {label}: `{stmt}` → 지도와 {got[0]} · 없이 {got[1]} ≠ {want} · {want_bare}")
+        rate: str = dl + "ds/hull/rate.py"
+        sp, sp_errors = dp.parse_spec(
+            f"<!-- machine: file-plan -->\n```paths\nadd {rate}\n```\n\n<!-- machine: symbols -->\n```symbols\n{rate}::RateRule\n"
+            f"{rate}::RateRule.after_commit(self, base: int) -> int\n```\n\n<!-- machine: boundary-imports -->\n```imports\n"
+            f"{rate}  from {p}.ds import judge, speed\n```\n")
+        if sp is None or sp_errors:
+            return fails + [f"[⑤ 유닛] _rewrite_add_stubs 명세 파싱 실패 — {sp_errors}"]
+        stub: str = dp.render_stub(sp.entries[rate])
+        (copy / rate).write_text(stub, encoding="utf-8")
+        mat: "dict[str, object]" = {"materialized": [rate], "already_built": [], "unsimulated": [], "pruned_dirs": [],
+                                    "generated_methods": {rate: dp._generated_methods(ast.parse(stub))}}
+        dp._rewrite_add_stubs(copy, sp, mat, {f"{p}.ds.judge": f"{p}.ds.hull.judge"})
+        text: str = (copy / rate).read_text(encoding="utf-8")
+        before: "list[int]" = [m["lineno"] for m in dp._generated_methods(ast.parse(stub))]
+        after: "list[int]" = [m["lineno"] for m in mat["generated_methods"][rate]]
+        if f"from {p}.ds.hull import judge" not in text or after != [m["lineno"] for m in dp._generated_methods(ast.parse(text))] \
+                or after == before:
+            fails.append(f"[⑤ 유닛] _rewrite_add_stubs — 나눔 import 로 고친 글 · 생성 메서드 줄 기록 {before} → {after}:\n{text}")
+    return fails
+
+
+def _group_spec_repo(scratch: Path, name: str, flat_hull_vo: bool) -> Path:
+    """`mini_repo` + 부모 값 객체 `FitnessStats` · 이름 맞춤 서비스 묶음 `vessel/`(셋) · 부모의 `hull` 이름 서비스 둘 · 옮기지 않는
+    부모 서비스 `assess_tide` · 값 객체 `hull_*` — `flat_hull_vo` 면 부모에 둘(새 값 객체 하나와 함께 `hull/` 을 세움), 아니면 묶음
+    `hull/` 셋."""
+    repo: Path = scratch / name
+    shutil.copytree(FIXTURES / "mini_repo", repo)
+    files: "dict[str, str]" = {_GROUP_SV + "fitness_stats.py": _VO_SRC.format(name="FitnessStats"), _GROUP_DS + "vessel/__init__.py": ""}
+    if flat_hull_vo:
+        files.update({f"{_GROUP_SV}hull_{n}.py": _VO_SRC.format(name=f"Hull{n.capitalize()}") for n in ("grade", "depth")})
+    else:
+        files[_GROUP_SV + "hull/__init__.py"] = ""
+        files.update({f"{_GROUP_SV}hull/hull_{n}.py": _VO_SRC.format(name=f"Hull{n.capitalize()}") for n in ("grade", "depth", "paint")})
+    files.update({f"{_GROUP_DS}{rel}.py": _SVC_SRC.format(name=rel.rsplit("/", 1)[-1]) for rel in (
+        "vessel/judge_vessel_speed", "vessel/rank_vessel_crew", "vessel/count_vessel_cargo", "inspect_hull_paint",
+        "judge_hull_depth", "assess_tide")})
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", f"fixture-baseline+{name}")
+    return repo
+
+
+def _group_spec_text(blocks: "list[list[str]]", symbols: "list[str]", imports: "list[tuple[str, str]]") -> str:
+    out: str = "# 미니 설계 명세 — orders BC 묶음 자리 재료 (group-spec)\n"
+    for rows in blocks:
+        out += "\n## 파일 계획\n\n<!-- machine: file-plan -->\n```paths\n" + "".join(f"{r}\n" for r in rows) + "```\n"
+    out += "\n## 공개 심볼\n\n<!-- machine: symbols -->\n```symbols\n" + "".join(f"{s}\n" for s in symbols) + "```\n"
+    return out + "\n## 경계 import\n\n<!-- machine: boundary-imports -->\n```imports\n" + "".join(f"{a}  {b}\n" for a, b in imports) + "```\n"
+
+
+def _run_group_spec_bundle(scratch: Path, failures: "list[str]") -> None:
+    """현장 보고 밖 ⑤ — draft 와 pre-gate 가 같은 재료로 묶음 자리를 잰다. ⓐ file-plan 블록 둘(둘째 블록에 `hull/` 을 세우는 F2) ·
+    ⓑ `./` 로 적은 F2 — pre-gate 사본 이동 2쌍 · exit 0 · draft 새 파일 = 한 블록 · 맨 경로와 같음. ⓒ 이 실행이 옮기는 모듈을 기준선
+    경로로 적은 경계 import 셋 꼴(from · import · from 패키지 import 모듈) — 결손 0 · exit 0 / 이동 뒤 경로로 적으면 ⑴ «기준선 경로로
+    적는다» · exit 5. ⓓ 새 값 객체가 `hull/` 을 세워 옮기는 값 객체를 새 서비스가 돌려줌 — draft 자리(`hull/`)에 적으면 exit 0 · 부모에
+    적으면 #656 «묶음 `hull/` 에 둔다» 하나(= draft). ⓔ 그 옮기는 값 객체를 명세가 update — 자기 update 해소 · exit 0."""
+    fails: "list[str]" = _group_spec_unit_checks()
+    sv, ds, svp, dsp = _GROUP_SV, _GROUP_DS, _GROUP_PKG, "application.orders.domain_layer.domain_service"
+    fit, keel = ds + "judge_vessel_fitness.py", ds + "hull/rate_keel.py"
+    fit_sym, fit_imp = f"{fit}::judge_vessel_fitness(base: FitnessStats) -> FitnessStats", (fit, f"from {svp}.fitness_stats import FitnessStats")
+
+    def keel_of(path: str, grade: str) -> "tuple[str, list[tuple[str, str]]]":
+        return (f"{path}::rate_keel(base: FitnessStats) -> HullGrade",
+                [(path, f"from {svp}.fitness_stats import FitnessStats"), (path, f"from {svp}.{grade} import HullGrade")])
+
+    moved2: str = "묶음 이동(사본 · 앵커 커밋 전) 2쌍"
+    moved4: str = "묶음 이동(사본 · 앵커 커밋 전) 4쌍"
+    nested: "dict[str, object]" = {"repo": _group_spec_repo(scratch, "repo-group-spec", flat_hull_vo=False)}
+    flat: "dict[str, object]" = {"repo": _group_spec_repo(scratch, "repo-group-spec-vo", flat_hull_vo=True)}
+    k_sym, k_imp = keel_of(keel, "hull.hull_grade")
+    dot: str = "./" + keel
+    d_sym, d_imp = keel_of(dot, "hull.hull_grade")
+    paint: str = sv + "hull/hull_paint.py"
+    v_sym, v_imp = keel_of(keel, "hull_grade")
+    p_sym, p_imp = keel_of(ds + "rate_keel.py", "hull_grade")
+    new_path: str = f"{dsp}.hull.judge_hull_depth"
+    # (이름, 저장소, 명세) → 기대 (exit, 예보 줄, 사본 이동 줄, 계약 실존 ⑴ 문면, draft 새 파일 줄)
+    cases: "tuple[tuple[str, dict[str, object], str], ...]" = (
+        ("blocks", nested, _group_spec_text([[f"add {fit}"], [f"add {keel}"]], [fit_sym, k_sym], [fit_imp] + k_imp)),
+        ("dot", nested, _group_spec_text([[f"add {dot}"]], [d_sym], d_imp)),
+        ("baseline-paths", nested, _group_spec_text([[f"add {keel}"]], [k_sym], k_imp + [
+            (keel, f"from {dsp}.judge_hull_depth import judge_hull_depth"), (keel, f"import {dsp}.inspect_hull_paint"),
+            (keel, f"from {dsp} import judge_hull_depth")])),
+        ("moved-path", nested, _group_spec_text([[f"add {keel}"]], [k_sym], k_imp + [
+            (keel, f"from {new_path} import judge_hull_depth")])),
+        ("vo-draft-place", flat, _group_spec_text([[f"add {paint}", f"add {keel}"]], [f"{paint}::HullPaint {{value: str}}", v_sym], v_imp)),
+        ("vo-parent", flat, _group_spec_text([[f"add {paint}", f"add {ds}rate_keel.py"]], [f"{paint}::HullPaint {{value: str}}", p_sym],
+                                             p_imp)),
+        ("vo-update", flat, _group_spec_text([[f"add {paint}", f"update {sv}hull_grade.py", f"add {keel}"]],
+                                             [f"{paint}::HullPaint {{value: str}}", f"{sv}hull_grade.py::HullGradeBand {{value: str}}",
+                                              v_sym], v_imp + [(keel, f"from {svp}.hull_grade import HullGradeBand")])))
+    moved_line: str = f"⑴ 묶음 이동 뒤 경로 — 기준선 경로 `{dsp}.judge_hull_depth` 로 적는다"
+    want: "dict[str, tuple[int, list[str], bool, list[str], list[str]]]" = {
+        "blocks": (0, [], True, [], [f"새 파일 {fit} -> {fit}", f"새 파일 {keel} -> {keel}"]),
+        "dot": (0, [], True, [], [f"새 파일 {keel} -> {keel}"]),
+        "baseline-paths": (0, [], True, [], [f"새 파일 {keel} -> {keel}"]),
+        "moved-path": (5, [], True, [moved_line], [f"새 파일 {keel} -> {keel}"]),
+        "vo-draft-place": (0, [], True, [], [f"새 파일 {keel} -> {keel}", f"새 파일 {paint} -> {paint}"]),
+        "vo-parent": (2, [f"[#656] {ds}rate_keel.py: 묶음 `hull/` 에 둔다"], True, [],
+                      [f"새 파일 {ds}rate_keel.py -> {keel}", f"새 파일 {paint} -> {paint}"]),
+        "vo-update": (0, [], True, [], [f"새 파일 {keel} -> {keel}", f"새 파일 {paint} -> {paint}"])}
+    got: "dict[str, tuple[int, list[str], bool, list[str], list[str]]]" = {}
+    for name, where, text in cases:
+        repo: Path = where["repo"]   # type: ignore[assignment]
+        run: Path = scratch / f"group-spec-{name}"
+        run.mkdir()
+        (run / "refactor-scope.md").write_text(f"실행 · G0 승인 group-spec-{name}\n\n", encoding="utf-8")
+        spec: Path = run / "design-spec.md"
+        spec.write_text(text, encoding="utf-8")
+        draft: "subprocess.CompletedProcess[str]" = subprocess.run(
+            [sys.executable, "-I", str(EXECUTOR.parent / "folder_group.py"), "draft", str(repo), "--bc", "orders",
+             "--spec", str(spec), "--run", str(run)], capture_output=True, text=True)
+        proc: "subprocess.CompletedProcess[str]" = _run_pregate(spec, repo, scratch / f"pregate-report-group-spec-{name}.md")
+        pairs: str = moved4 if where is flat else moved2
+        got[name] = (proc.returncode, sorted(set(_FORECAST_TEXT_RE.findall(proc.stdout))), pairs in proc.stdout,
+                     [m.group(1) for m in re.finditer(r"^\s*`e-[0-9a-f]{12}` (⑴ 묶음 이동 뒤 경로 — 기준선 경로 `[\w.]+` 로 적는다)",
+                                                      proc.stdout, re.M)],
+                     [ln for ln in draft.stdout.splitlines() if ln.startswith("새 파일 ")] if draft.returncode == 0 else
+                     [f"draft exit {draft.returncode}: {draft.stderr.strip()[-200:]}"])
+        if got[name] != want[name]:
+            _dump(f"group-spec {name}", proc)
+    for name in want:
+        if got.get(name) != want[name]:
+            fails.append(f"group-spec(⑤) {name} 기대 {want[name]} ≠ 실측 {got.get(name)}")
+    failures.extend(fails)
+    if not fails:
+        print("group-spec(⑤): 블록 둘 · `./` F2 — 사본 이동 2쌍 · draft 새 파일 같음 · 기준선 경로 셋 꼴 결손 0 · 이동 뒤 경로 ⑴ · "
+              "옮기는 값 객체 반환 — draft 자리 exit 0 · 부모 #656 «hull/ 에 둔다» · 옮기는 update 칸 exit 0 · 유닛 — 기대 일치")
+
+
 def _sid(path: str) -> str:
     """선언 #541 행의 안정 ID — 실행기 `_stable_id` 와 같은 결합(sha256(규칙#+경로)[:12])을 러너가 독립으로 계산한다."""
     return hashlib.sha256(f"#541+{path}".encode("utf-8")).hexdigest()[:12]
@@ -3018,6 +3214,19 @@ _MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
      'and folder_group.recognize(copy / rel, hit[0].row) == "group")', "and True)"),
     ("F4-213 사본 묶음 이동이 add 를 빈 글로 잼(스텁 안 씀)", '            now.setdefault(p, stubs.get(p, ""))\n',
      '            now.setdefault(p, "")\n'),
+    # 현장 보고 밖 ⑤ — draft ↔ pre-gate 같은 재료
+    ("⑤ 같은 이름 machine 블록을 잇지 않음", "out.setdefault(name, []).extend(body)", "out.setdefault(name, body)"),
+    ("⑤ 태그 경로를 안 다듬음", 'return {"/".join(_plan_parts(p)): e.tag for p, e in plan.entries.items()}',
+     "return {p: e.tag for p, e in plan.entries.items()}"),
+    ("⑤ 실존에 이동 지도를 안 넘김", "check_import_existence(copy, plan, group_modules)", "check_import_existence(copy, plan)"),
+    ("⑤ 옮긴 모듈을 새 자리로 안 읽음",
+     'moved: str = folder_group._fq(dotted, moves) if got[0] == "missing" and moves else dotted', "moved: str = dotted"),
+    ("⑤ 옮긴 update 칸을 update 표면으로 안 읽음",
+     'if entry.tag == "update" and new[0] in ("module", "package") and new[1] is not None:', "if False:"),
+    ("⑤ 이동 뒤 경로 행을 받음(역지도 안 봄)",
+     'if got[0] in ("module", "package", "namespace-dir") and back and folder_group._fq(dotted, back) != dotted:', "if False:"),
+    ("⑤ add 스텁 import 를 안 고침", "            _rewrite_add_stubs(copy, plan, mat, group_modules)\n", "            pass\n"),
+    ("⑤ 고친 스텁의 생성 메서드 줄을 다시 안 잼", '            mat["generated_methods"][entry.path] = methods\n', "            pass\n"),
 )
 # 함께 커밋(2.36.0) 변이 — `--only-joint`(유닛 · G2 대조 장면 · pre-gate 리포트)가 붉어야 한다.
 _JOINT_MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
@@ -3053,6 +3262,7 @@ def _only_group(scratch: Path) -> "list[str]":
     _run_group_dissolve_bundle(scratch, failures)
     _run_group_marker_bundle(scratch, failures)
     _run_group_return_bundle(scratch, failures)
+    _run_group_spec_bundle(scratch, failures)
     return failures
 
 
@@ -3168,6 +3378,7 @@ def main(argv: "list[str]") -> int:
         _run_group_dissolve_bundle(scratch, failures)     # 합류 — 풀린 묶음의 빈 `__init__.py` 도 사본에서 지움
         _run_group_marker_bundle(scratch, failures)       # F4-183 — 묶음 표지 두 갈래(묶음 창 몫 · 새 파일만 묶음 #655)
         _run_group_return_bundle(scratch, failures)       # F4-213 — 새 도메인 서비스 자리: 사본 이동 · draft 가 add 스텁 글로
+        _run_group_spec_bundle(scratch, failures)         # 현장 보고 밖 ⑤ — draft ↔ pre-gate 같은 재료(블록 · 경로 · 묶음 이동 지도)
         _run_joint_bundle(scratch, failures)              # 2.36.0 함께 커밋 — G2 대조 장면 · pre-gate 리포트
 
         if failures:
