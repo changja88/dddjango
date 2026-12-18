@@ -1127,7 +1127,7 @@ def _window_binding_text(record: dict) -> str:
 def _stale_after_rebind(opened: dict, closes: "list[dict]") -> str:
     """rebind 한 follow · change 창의 마지막 close 가 그 rebind 앞 결속으로 판정됐으면 까닭 한 구(아니면 빈 글) — close 기록의 판정
     결속 칸(`g1_digest` · `g1_sha`)과 창 결속을 견주고, 그 칸이 없는 앞 판 기록은 마지막 close 시각이 마지막 rebind 시각보다 엄격히
-    뒤인지 본다(앞 판 기록 몫만 refactor_audit `_closed_windows` 와 같은 잣대 — 그쪽은 결속 칸을 보지 않고 늘 시각으로 가른다)."""
+    뒤인지 본다(refactor_audit `_closed_windows` 도 이것으로 가른다 — 두 도구 같은 잣대)."""
     rebinds: list = opened.get("rebinds") or []
     if opened.get("kind") not in ("follow", "change") or not rebinds or not closes:
         return ""
@@ -1182,7 +1182,7 @@ def cmd_open(folder: Path, repo: Path, kind: str, mode: str, slice_cell: "str | 
     if stale:
         raise RunError(f"창 w{windows[-1][0]} 을 rebind 한 뒤 close 를 다시 돌지 않았다({stale}) — 그 창 close 를 다시 돈 뒤에 새 창을 연다")
     n = (windows[-1][0] + 1) if windows else 1
-    binding: "_G1Binding | None" = _g1_binding(folder, repo) if kind in ("follow", "change") else None
+    binding: "_G1Binding | None" = _g1_binding(folder, repo, reason) if kind in ("follow", "change") else None
     slot: "_Slot | None" = _open_slot(folder, repo, kind, slice_cell, reason, ref, windows, binding) if mode == "refactor" else None
     head: str = _git(repo, "rev-parse", "--verify", "HEAD^{commit}").strip()
     dirty: "list[str]" = _dirty(repo)
@@ -4622,7 +4622,7 @@ class _G1Binding(NamedTuple):
     snap: dict
 
 
-def _g1_binding(folder: Path, repo: Path) -> _G1Binding:
+def _g1_binding(folder: Path, repo: Path, reason: "str | None" = None) -> _G1Binding:
     """follow · change 창 open · rebind(와 엄격 실행의 모든 open)의 결속 — 지금 명세가 마지막 `G1 변경판 확정` 과 다르면 실행 불능
     (창을 열지 · 바꾸지 않는다)."""
     digest, snap, confirmed, sha_now = _g1_state(folder, repo)
@@ -4630,7 +4630,9 @@ def _g1_binding(folder: Path, repo: Path) -> _G1Binding:
         raise RunError("`G1 변경판 확정` 줄이 없다 — follow · change 창은 G1 변경판 확정 뒤에 연다")
     mismatch: str = _spec_mismatch(confirmed, digest, sha_now)
     if mismatch:
-        raise RunError(f"{mismatch} — 창을 열지(허용 표를 바꾸지) 않는다")
+        way: str = ("(철회 창은 명세가 마지막 확정 그대로일 때 연다 — 재상정 반영 · 바꿈 G1′ 로 명세를 이미 고쳤으면 그 고침을 마지막 확정 "
+                    "판으로 되돌려 둔 채 철회 창을 열고 닫은 뒤 다시 고친다 · 그 판 바이트가 없으면(커밋 · 사본 없음) STOP)" if reason == "철회" else "")
+        raise RunError(f"{mismatch} — 창을 열지(허용 표를 바꾸지) 않는다{way}")
     return _G1Binding(confirmed, snap)
 
 
@@ -4720,7 +4722,7 @@ def _open_slot(folder: Path, repo: Path, kind: str, slice_cell: "str | None", re
                        "이 실행은 창마다 `--slice <슬라이스>` 를 적는다 — 명세 `## 슬라이스 계획` 의 슬라이스 칸")
     if ref and not reason:
         raise RunError("`--ref` 는 `--reason` 과 함께 적는다")
-    bound: _G1Binding = binding or _g1_binding(folder, repo)
+    bound: _G1Binding = binding or _g1_binding(folder, repo, reason)
     sid: str = ra.slice_id(slice_cell)
     branch: str = ra.slice_branch(sid)
     if not branch:
@@ -5423,6 +5425,13 @@ def _basis_items(basis: str) -> "set[str]":
     return items
 
 
+def _cut_v(v: dict, removed: "set[str]") -> bool:
+    """근거 항목(펼침)이 있고 모두 `ⓐ 재상정` · 보탬 `바꿈` 으로 뺀 항목인 V — 확정 전이든 뒤든 «뺀 V»(`재상정 반영` 이 빠진 V 에
+    대는 «근거 ⊆ 뺀 항목» 과 같은 잣대 · 뺀 항목과 산 항목이 섞인 V 는 뺀 V 가 아니다)."""
+    items: "set[str]" = _basis_items(str(v.get("basis", "")))
+    return bool(items) and items <= removed
+
+
 def _bound_v(folder: Path, label: str, opened: dict) -> "dict[str, dict]":
     """그 창이 결속한 확정 후보의 V — id → V(근거 칸 · 시험 줄). 결속 확정 · 후보를 못 읽으면 실행 불능(쓰려던 증거)."""
     ra = _audit_module()
@@ -5454,14 +5463,14 @@ def _removed_hits(folder: Path, label: str, opened: dict, last: dict, now_v: "se
     gone: "dict[str, tuple[set[str], list[dict]]]" = {}
     other: "dict[str, list[str]]" = {}
     for vid, v in bound.items():
-        if vid in now_v:
-            continue
-        items: "set[str]" = _basis_items(str(v.get("basis", ""))) & removed
-        if items:
+        items: "set[str]" = _basis_items(str(v.get("basis", "")))
+        if _cut_v(v, removed):
             gone[vid] = (items, list(v.get("tests", [])))
-        else:
+        elif items & removed or vid not in now_v:
+            note: str = (f"근거에 뺀 항목 {'·'.join(sorted(items & removed))} 과 산 항목 {'·'.join(sorted(items - removed))} 이 섞임"
+                         if items & removed else f"근거 {v.get('basis', '')}")
             for t in v.get("tests", []):
-                other.setdefault(str(t.get("case")), []).append(f"{vid}(근거 {v.get('basis', '')})")
+                other.setdefault(str(t.get("case")), []).append(f"{vid}({note})")
     mine: "dict[str, dict]" = {}
     kept: "set[str]" = set()
     why: "dict[str, list[str]]" = {}
@@ -5582,6 +5591,56 @@ def _withdraw_unit_bytes(data: "bytes | None", unit: str) -> bytes:
     return "".join(got.plain).encode("utf-8") if unit == "<module>" else got.defs.get(unit, b"")
 
 
+def _udiff(a: "bytes | None", b: "bytes | None") -> "list[str]":
+    """두 판의 unified diff 를 울타리 글로(감사 자료 — 앞 200 줄까지)."""
+    rows: "list[str]" = list(difflib.unified_diff((_text(a) or "").splitlines(), (_text(b) or "").splitlines(), "전", "후",
+                                                  lineterm=""))
+    if not rows:
+        return ["(바뀜 없음)"]
+    fence: str = "~~~~" if any(r.startswith("~~~") for r in rows) else "~~~"
+    return [fence + "diff", *rows[:200], *(["… (뒤 생략)"] if len(rows) > 200 else []), fence]
+
+
+def _withdraw_product(repo: Path, accepted: "dict[int, dict]", read_then: Reader, read_now: Reader, dirs: "set[str]"
+                      ) -> "tuple[list[str], list[str], list[str], bytes]":
+    """철회 창의 제품 되돌림 — 받은 집행 창 m 마다 m 이 바꾼 제품 파일(시험 · 산출물 폴더 밖)을 본다. 지금 = m 기준 원문이면 됐다.
+    m 이 뺀 V 몫만 집행했고 m 뒤 다른 창이 그 파일을 안 바꿨는데 철회 창도 그 파일을 건드리지 않았으면(잊음) red · 그 밖(철회 창이
+    건드렸지만 m 기준과 다름 — 일부만 · 산 항목 몫 남김 · 남은 V 몫과 같은 창 · 뒤 창도 바꿈)은 기계로 못 가르므로 보고 줄 + 감사 자료
+    «제품 되돌림»(그 창의 `철회` 키가 판정). (red, 보고, 자료 줄, 자료 파일 지금 digest 묶음 — 그 창 `철회` 키 후 digest 에 섞는다:
+    감사 뒤 같은 창에서 제품을 다시 바꾸면 키가 바뀌어 다시 판정받는다)."""
+    reds: "list[str]" = []
+    notes: "list[str]" = []
+    data: "list[str]" = []
+    pins: "list[str]" = []
+    for m, src in sorted(accepted.items()):
+        read_m, read_n = _window_reader(repo, src["opened"]), _window_reader(repo, src["next"])
+        names: "set[str]" = (_diff_names(repo, src["opened"]["head"], src["next"]["head"]) | set(_record_dirty(repo, src["opened"]))
+                             | set(_record_dirty(repo, src["next"])))
+        for p in sorted(names):
+            if p.startswith(EXCLUDED_PREFIXES) or _is_test_refactor(p, dirs):
+                continue
+            base, after = read_m(p), read_n(p)
+            if base == after:
+                continue
+            here, now = read_then(p), read_now(p)
+            if not src.get("mixed") and after == here:      # 기계로 가르는 꼴 — 뺀 V 몫만 집행 · 뒤 창 안 바꿈
+                if now == base:
+                    continue
+                if now == here:
+                    reds.append(f"{p} — 뺀 항목 V 의 제품 편집이 남았다: w{m} 이 바꾼 이 파일을 철회 창이 건드리지 않았다(철회 창은 "
+                                f"시험과 제품을 함께 되돌린다 — 이 파일의 w{m} 편집이 산 항목 몫뿐이면 그 편집도 함께 되돌린 뒤 G2 잔존반송 창으로 "
+                                "다시 고치거나 STOP)")
+                    continue
+            why: str = ("남은 V 몫도 같은 창에서 집행" if src.get("mixed") else "그 뒤 다른 창도 이 파일을 바꿈" if after != here
+                        else "철회 창이 건드렸으나 w" + str(m) + " 기준 원문과 다름 — 일부만 되돌렸거나 산 항목 몫을 남김")
+            notes.append(f"{p} — 제품 되돌림 판정 몫({why} — 기계로 못 가름) — 감사 `철회` 키가 자료 «제품 되돌림» 으로 본다")
+            data += [f"### `{p}` — w{m} 의 제품 편집(w{m} 기준 → 바로 뒤 창 기준)", "", *_udiff(base, after), "",
+                     f"### `{p}` — 이 철회 창의 되돌림(창 기준 → 지금)", "", *_udiff(here, now), "",
+                     f"### `{p}` — 남은 차분(w{m} 기준 → 지금)", "", *_udiff(base, now), ""]
+            pins.append(f"{p}\0{_digest(now)}")
+    return reds, notes, data, "\n".join(pins).encode("utf-8")
+
+
 def _withdraw_sources(folder: Path, n: int, opened: dict, kind: str, windows: "list[tuple[int, dict, list[dict]]]",
                       index: "dict[int, dict]", snap: dict) -> "tuple[dict[str, dict], dict[str, str]]":
     """철회 창 n 의 되돌림 기준 — (지금 경로 → 집행 창 m 의 기준 판 · 바로 뒤 창 기준 판(없으면 철회 창 자신) · 뺀 항목 집행,
@@ -5607,7 +5666,7 @@ def _withdraw_sources(folder: Path, n: int, opened: dict, kind: str, windows: "l
                 then, after, now = (forward_key(case, x).partition("::")[0] for x in (before, through, upto))
                 slot: dict = found.setdefault(now, {}).setdefault(m, {"window": m, "opened": o, "next": nxt, "then": then,
                                                                      "after": after, "hits": {}, "keys": {}, "kept": False,
-                                                                     "last": last})
+                                                                     "last": last, "mixed": bool(got.kept)})
                 slot["hits"][case] = hit
                 slot["keys"][case] = forward_key(case, upto)
             for case in got.kept:
@@ -5622,14 +5681,15 @@ def _withdraw_sources(folder: Path, n: int, opened: dict, kind: str, windows: "l
                 now = _moved_path(q, [p for p in upto if p not in before])
                 found.setdefault(now, {}).setdefault(m, {"window": m, "opened": o, "next": nxt, "then": q,
                                                          "after": _moved_path(q, [(o, c[-1])]), "hits": {}, "keys": {},
-                                                         "kept": False, "last": last})
+                                                         "kept": False, "last": last, "mixed": True})
     sources: "dict[str, dict]" = {path: next(iter(by.values())) for path, by in found.items() if len(by) == 1}
     refused: "dict[str, str]" = {path: f"집행 창이 둘 이상({' · '.join(f'w{m}' for m in sorted(by))}) — 한 철회 창은 집행 창 하나의 "
                                        "기준 원문으로만 되돌린다" for path, by in found.items() if len(by) > 1}
     for path, vs in others.items():
         if path not in found:
-            refused[path] = (f"{' · '.join(sorted(set(vs)))} — 근거 항목이 뺀 항목({', '.join(sorted(removed))})이 아니다"
-                             "(항목이 살아 있는 V 지움은 결속만 옮긴다)")
+            refused[path] = (f"{' · '.join(sorted(set(vs)))} — 근거 항목이 모두 뺀 항목({', '.join(sorted(removed))}) 안인 V 만 "
+                             "철회한다(항목이 살아 있는 V 지움은 결속만 옮긴다 · 섞인 근거 V 는 근거에서 뺀 항목을 지운 G1′ 으로 남기거나 산 항목도 "
+                             "재상정해 함께 철회하거나 STOP)")
     return sources, refused
 
 
@@ -5640,7 +5700,9 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
     open · rebind 때 동결한 허용 표를 쓴다. 엄격 변경 창(open 기록에 슬라이스)은 그 슬라이스 몫으로 좁힌 표로 판정하고 창 단위 «승인 변경
     미검출» 을 red 로 낸다 · 까닭 `재승인반영` 창은 동결한 확정 차분(open 기록 `diff`)의 더함 · 바뀜 몫만 받는다 · 까닭 `철회` 창은 집행 창
     기준 원문으로 되돌린 시험 파일 단위를 감사 키 `철회 <단위>` 로 받고(못 받는 파일은 까닭 줄 · 지금 판정) 걷은 집행 원소를 `withdrawn` 에
-    적는다(창 단위 미검출 밖). 앞 창 누계는 뒤 철회가 걷은 원소를 뺀다."""
+    적는다(창 단위 미검출 밖) · 받은 집행 창이 바꾼 제품 파일은 장치가 보아 철회 창이 건드리지 않은 잊음은 red 로, 건드렸으나 그 창
+    기준 원문과 다르거나 기계로 못 가르는 꼴(남은 V 몫과 같은 창 · 뒤 창도 바꿈)은 감사 요청 자료 «제품 되돌림» 으로 `철회` 키가 본다.
+    앞 창 누계는 뒤 철회가 걷은 원소를 뺀다."""
     kind: str = opened["kind"]
     label: str = KIND_LABELS[kind]
     head0: str = opened["head"]
@@ -5764,10 +5826,17 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
     withdraw_notes: "list[str]" = []
     back_units: "set[tuple[str, str]]" = set()
     restored: "list[Disposition]" = []
+    withdraw_reds: "list[str]" = []
+    withdraw_data: "list[str]" = []
     if opened.get("reason") == "철회" and sid is not None:   # 철회 창 — 집행 창 기준 원문으로 되돌린 시험 파일
         dirs_w: "set[str]" = _test_dirs(files_now) | _test_dirs(files_then)
         sources, refused = _withdraw_sources(folder, n, opened, kind, every, gone_index, snap)
-        kept_keys: "set[str]" = {forward_key(case, prior) for case in allow_table(snap).get("approved_cases", {})}
+        accepted: "dict[int, dict]" = {}
+        backs: "list[tuple[str, int, list[str], bytes | None, bytes | None]]" = []
+        cut_now: "set[str]" = set(_external("refactor_audit.scope_items", _audit_module().scope_items, folder).removed)
+        cut_ids: "set[str]" = {v["id"] for v in snap.get("V", []) if _cut_v(v, cut_now)}
+        kept_keys: "set[str]" = {forward_key(case, prior) for case, entry in allow_table(snap).get("approved_cases", {}).items()
+                                 if not (entry.get("V") and set(entry["V"]) <= cut_ids)}
         for p, (a, b) in sorted(changed.items()):
             if not p.endswith(".py") or not _is_test_refactor(p, dirs_w):
                 continue
@@ -5790,6 +5859,7 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
                 withdraw_notes.append(f"{p} — 철회 원문 복귀로 받지 않는다(w{src['window']} 기준 · {why or '바뀐 단위 없음'}) — 지금 판정")
                 continue
             m: int = src["window"]
+            accepted[m] = src
             for u in units:
                 old: "dict[str, list[str]]" = {c: list(h.get("old", [])) for c, h in src["hits"].items()
                                                if _key_in_unit(src["keys"][c], p, u) and h.get("old")}
@@ -5800,8 +5870,12 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
                 withdrawn.append({"window": m, "path": p, "unit": u, "old": old, "add": add, "cases_added": case_add,
                                   "cases_removed": case_rm})
                 back_units.add((p, u))
+            backs.append((p, m, units, a, b))
+        withdraw_reds, more_notes, withdraw_data, pin = _withdraw_product(repo, accepted, read_then, read_now, dirs_w)
+        withdraw_notes += more_notes
+        for p, m, units, a, b in backs:                   # 후 digest 에 자료 «제품 되돌림» 파일의 지금 digest(감사 뒤 제품이 바뀌면 키가 바뀜)
             unit_keys: "tuple[tuple[str, str, str], ...]" = tuple(
-                (f"{WITHDRAW_KEY}{u}", _digest(_withdraw_unit_bytes(a, u)), _digest(_withdraw_unit_bytes(b, u))) for u in units)
+                (f"{WITHDRAW_KEY}{u}", _digest(_withdraw_unit_bytes(a, u)), _digest(_withdraw_unit_bytes(b, u) + pin)) for u in units)
             restored.append(Disposition(p, p, "수정", SINGLE_AUDIT, f"철회 — w{m} 기준 원문으로 되돌림 {', '.join(units)}", unit_keys,
                                         "", (), False, {}, {}))
         back_paths: "set[str]" = {d.path for d in restored}
@@ -5822,6 +5896,7 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
     reds: "list[str]" = [f"{d.path} — {d.reason}" for d in disps if d.disposition == RED]
     notes: "list[str]" = [f"미승인 머지 {s} — 들여온 경로를 레인 편집으로 판정(approved-merges.txt 밖)" for s in unapproved]
     notes += withdraw_notes
+    reds += withdraw_reds
     side_reds, side_notes, removed_ok, cases_added, outside, removed_record = _side_rules(window)
     migration_reds, migration_notes, generated, existing_changed, migration_text = _migration_rules(window)
     reds += side_reds + migration_reds
@@ -5855,6 +5930,9 @@ def _close_refactor(folder: Path, repo: Path, run_dir: Path, n: int, opened: dic
         text, side = _audit_request_text(run, n, label, len(closes) + 1, disps, key_of, read_then, read_now, files_now,
                                          judged.is_test, (judge_allow or {}).get("approved_cases", {}) if allow else {},
                                          _request_head(opened, snap))
+        if withdraw_data:                                 # 철회 — 기계로 못 가른 제품 되돌림(철회 키 판정 자료)
+            text = (text.rstrip("\n") + "\n\n## 제품 되돌림(철회 — 기계로 못 가른 제품 파일 · `철회` 키 판정 자료)\n\n"
+                    + "\n".join(withdraw_data) + "\n")
         (run_dir / request).write_text(text, encoding="utf-8")
         for name, body in side.items():
             (run_dir / name).write_text(body, encoding="utf-8")
@@ -6062,7 +6140,7 @@ def _audit_request_text(run: str, n: int, label: str, round_no: int, disps: "lis
                         + (f" · 바꾼 자리 {len(sites)}(줄 {' · '.join(str(x) for x in sorted(set(sites)))})" if sites else "") + ")")
             elif unit[0].startswith(WITHDRAW_KEY):          # 철회 — 집행 창 기준 원문 복귀 · 그 뒤 다른 창이 안 바꿈은 장치가 확인했다
                 note = ("(철회 — 집행 창 기준 원문 그대로 · 그 뒤 다른 창이 바꾸지 않음은 장치 확인 — 가리킨 뺀 항목의 편집을 되돌린 것인지 본다 · "
-                        "아니면 «다름»(까닭 밖))")
+                        "자료 절 «제품 되돌림» 이 있으면 그 뺀 V 의 제품 몫이 되돌려졌고 남은 몫(남은 V · 산 항목 고침)은 그대로인지도 본다 · 아니면 «다름»(까닭 밖))")
             elif d.update_rows:
                 note = "(0T update 행이 승인한 범위 안이면 승인 후와 같음) — " + " ; ".join(f"0T update 행 — {r}" for r in d.update_rows)
             elif allowed_verdicts == (APPROVED_SAME,):
@@ -6480,7 +6558,8 @@ def _slice_execution(snap: dict, windows: "list[tuple[int, dict, list[dict]]]", 
         if vids and not any(o["slice"] == sid for _n, o, _l in changes):
             reds.append(f"슬라이스 {sid} 의 변경 창이 없다 — 승인 V {' · '.join(vids)}")
         if done[sid] < want[sid]:
-            reds.append(f"슬라이스 {sid} 승인 원소 {want[sid]} 중 집행 {done[sid]} — 주인 슬라이스의 변경 창이 집행하지 않았다")
+            reds.append(f"슬라이스 {sid} 승인 원소 {want[sid]} 중 집행 {done[sid]} — 주인 슬라이스의 변경 창이 집행하지 않았다"
+                        "(확정이 그 슬라이스에 V 를 더하거나 바꿨으면 `--reason 재승인반영 --ref <그 확정 시각>` 창으로 집행한다)")
     for n, o, last in changes:
         strays: "list[str]" = []
         for case, hit in last.get("approved_hits", {}).items():
@@ -6491,6 +6570,19 @@ def _slice_execution(snap: dict, windows: "list[tuple[int, dict, list[dict]]]", 
         strays += [f"연산 {key[:160]}" for key in sorted(set(last.get("ops", []))) if key in ops and o["slice"] not in at_home(ops[key])]
         reds += [f"슬라이스 밖 집행 — w{n}(슬라이스 {o['slice']}) {x}" for x in strays]
     return reds, " · 슬라이스별 집행 " + (" · ".join(f"{s} {done[s]}/{want[s]}" for s in slices) or "없음")
+
+
+def _cut_left(folder: Path, snap: dict) -> "list[str]":
+    """엄격 실행 verify — 근거에 뺀 항목(`ⓐ 재상정` 전체 제외 · 보탬 `바꿈`)이 든 V 가 지금 확정에 남았으면 red(그 항목을 명세에서
+    걷는 G1′ 이 아직 없다 — `changes --gate` 의 근거 대조와 같은 잣대를 G2 직전에 한 번 더)."""
+    removed: "set[str]" = set(_external("refactor_audit.scope_items", _audit_module().scope_items, folder).removed)
+    reds: "list[str]" = []
+    for v in snap.get("V", []):
+        gone: "set[str]" = _basis_items(str(v.get("basis", ""))) & removed
+        if gone:
+            reds.append(f"{v['id']} 근거의 뺀 항목 {'·'.join(sorted(gone))} 이 지금 확정에 남았다 — 그 항목을 걷는 G1′(재상정 반영 · "
+                        "바꿈 · 섞인 근거면 배너)이 없다(뺀 항목만이 근거인 V 의 집행된 몫은 그 앞에 `--reason 철회` 창으로 되돌린다)")
+    return reds
 
 
 def _verify_refactor(folder: Path, repo: Path) -> int:
@@ -6638,6 +6730,7 @@ def _verify_refactor(folder: Path, repo: Path) -> int:
         if strict:
             slice_reds, slice_text = _slice_execution(snap, live, [r.slice for r in _slice_plan(folder)])  # type: ignore[arg-type]
             reds += slice_reds
+            reds += _cut_left(folder, snap)
         carry: str = str(_external("refactor_audit.carry_tail", ra.carry_tail, folder))
         sha_text: str = f" · 명세 sha {confirmed.spec_sha}" if confirmed.spec_sha is not None else ""
         line_change = (f"바뀐 것 실행: 승인 V {len(allow['V'])}건 · 연산 승인 {sum(approved_ops.values())} "

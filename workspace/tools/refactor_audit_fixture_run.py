@@ -2120,6 +2120,14 @@ def closed_window_cases(fails: "list[str]", td: Path) -> None:
                 rebinds=[{"at": "2026-10-06T11:00:00Z", "from": "a", "to": "b"}])
     check("RD-W10 w5 마지막 close 가 마지막 rebind 보다 엄격히 뒤가 아님 → 그 창 증거 안 씀 → red(⑤ · V1 · V2)",
           cw.ch("--baseline", str(w6)), 2, lines=(v1_red, v2_red))
+    cw = CwLane(td, "cw10b")                                 # 10b 판정 결속 칸이 있는 close(2.46.9 ~) — 같은 초도 결속으로 가른다
+    head_a = cw.head()
+    head_b = cw.commit(s1_files, "S1")
+    cw.window(5, head_a, [dict(_cw_close(hits=s1_hits, added=[CW_GONE], at="2026-10-06T11:00:00Z"), g1_digest=cw.d)],
+              rebinds=[{"at": "2026-10-06T11:00:00Z", "from": "a", "to": "b"}])
+    w6 = cw.window(6, head_b)
+    check("RD-W10b w5 마지막 close 가 rebind 와 같은 초 · 판정 결속 칸 = 창 결속 → 그 창 증거로 씀 → green", cw.ch("--baseline", str(w6)), 0,
+          ("red 0", "닫힌 창 기준선 2(w5)"))
     # 11 마지막 close 차례
     cw, w6 = s1("cw11a", closes=[_cw_close(verdict="red", at="2026-10-06T10:30:00Z"), _cw_close(hits=s1_hits, added=[CW_GONE])])
     check("RD-W11a w5 close red → audit(마지막 audit) → 씀 → green", cw.ch("--baseline", str(w6)), 0, ("red 0", "닫힌 창 기준선 2(w5)"))
@@ -5161,6 +5169,465 @@ def closed_window_withdraw_cases(fails: "list[str]", td: Path) -> None:
                                                encoding="utf-8")
     expect(fails, "JW6 철회 창 기록 `withdrawn` 꼴 틀림 → 실행 불능(같은 글)", lane.ch(), 1,
            "철회 창 w2 close 기록의 `withdrawn` 칸 꼴이 틀리다 — 걷은 집행 원소를 셀 수 없다 — 닫힌 창 기준선을 고를 수 없다")
+
+
+# ── 철회를 G1′ 앞에(2.46.10 ②-a 덧 · 길 나) — 진짜 behavior_guard 창 기록 · 진짜 refactor_audit G1′ ──────────────────────
+JW_V3_B1: str = JN_V3.replace("근거 M1 #2", "근거 B1 #1")
+JW_RECON_M1: str = PL_RECON_M1.replace("20261004-1950", "20261006-1000").replace("(1950)", "(1000)")
+JW_UNDO_B1: str = _li_added("- B1 · 결정 = 미룸 · 출처 = 본인 직접(1000) · 바꿈 20261006-1000\n", "20261006-1000")
+JW_SRC: str = "application/demo/domain_layer/policy.py"
+JW_CTRL: str = "application/demo/driving_layer/api/thing/thing_controller.py"
+JW_API: str = "application/demo/test/test_thing_api.py"
+JW_R0: "tuple[str, str]" = ("def rule_0(x: int) -> int:\n    return x + 0", "def rule_0(x: int) -> int:\n    return x + 1")
+JW_R1: "tuple[str, str]" = ("def rule_1(x: int) -> int:\n    return x + 1", "def rule_1(x: int) -> int:\n    return x + 10")
+JW_R5: "tuple[str, str]" = ("def rule_5(x: int) -> int:\n    return x + 5", "def rule_5(x: int) -> int:\n    return 5 + x")
+JW_KEEP: str = (f"닫힌 창 w1 에서 집행된 V1 원소({CW_POLICY}::test_rule · «assert True»)가 지금 명세에 없다 — 집행된 원소는 다시 "
+                "쓰지 않는다")
+JW_WAY: str = ("(뺀 항목 {0} 의 V 다 — 이 G1′ 앞에 원 슬라이스 S1 의 `--reason 철회 --ref {0}` 창으로 w1 기준 원문으로 되돌린 뒤 다시 돈다 · "
+               "명세를 이미 고쳤으면 그 고침을 마지막 확정 판으로 되돌려 둔 채 철회 창을 연다)")
+JW_BACK: str = "제품 되돌림 판정 몫("
+JW_DATA: str = "## 제품 되돌림(철회 — 기계로 못 가른 제품 파일 · `철회` 키 판정 자료)"
+JW_FORGOT: str = ("{0} — 뺀 항목 V 의 제품 편집이 남았다: w{1} 이 바꾼 이 파일을 철회 창이 건드리지 않았다(철회 창은 시험과 제품을 함께 되돌린다 "
+                  "— 이 파일의 w{1} 편집이 산 항목 몫뿐이면 그 편집도 함께 되돌린 뒤 G2 잔존반송 창으로 다시 고치거나 STOP)")
+
+
+def _jw_expect(fails: "list[str]", label: str, got: "tuple[int, str]", code: int, *needles: str,
+               absent: "tuple[str, ...]" = ()) -> None:
+    """`expect` + 있으면 안 되는 글."""
+    extra: "list[str]" = [n for n in absent if n in got[1]]
+    expect(fails, label, (got[0] if not extra else 99, got[1]), code, *needles)
+    if extra:
+        fails.append(f"{label}: 있으면 안 되는 글 {extra}")
+
+
+def _jw_start(fails: "list[str]", td: Path, name: str, boost: bool = False, product=None) -> JoinLane:  # noqa: ANN001
+    """C1 확정(V1 · V2 · 보탬이면 V3 근거 B1) → w1 S1 집행(시험 · `product` 가 있으면 제품 policy.py 고침도) → w2 S2 집행 · 둘 다 닫고 감사."""
+    lane = JoinLane(td, name)
+    if boost:
+        lane.parts.append(_li_added(LI_B1))
+        lane.write()
+        lane.plan(vs=V1_TEXT + JN_V2 + JW_V3_B1, edits="없음\n", res=CH_ROW_M1 + CH_ROW_M2 + LI_ROW_V3, adm=JN_ADM + JN_ADM3,
+                  plan=PL_HEAD + JN_S13 + PL_S2)
+    else:
+        lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    lane.decide("20261006-0950", PL_USER.format("0950"))
+    expect(fails, f"{name} 바탕 C1 --gate", lane.confirm("20261006-0955"), 0)
+    expect(fails, f"{name} 바탕 w1 S1 open", lane.open("change", "--slice", "S1"), 0)
+    if product is not None:
+        src: Path = lane.repo / JW_SRC
+        src.write_text(product(src.read_text(encoding="utf-8")), encoding="utf-8")
+    body: str = JN_POLICY.replace("assert True", "assert 1 == 1")
+    lane.commit(CW_POLICY, body.replace("assert 2 == 2", "assert 3 == 3") if boost else body, "S1")
+    expect(fails, f"{name} 바탕 w1 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 1)
+    expect(fails, f"{name} 바탕 w2 S2 open", lane.open("change", "--slice", "S2"), 0)
+    lane.commit(JW_API, "def test_gone() -> None:\n    assert 410 == 410\n", "S2")
+    expect(fails, f"{name} 바탕 w2 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 2)
+    return lane
+
+
+def _jw_remove(lane: JoinLane, boost: bool) -> None:
+    """사용자 결정 — 재상정 M1(전체 제외) 또는 보탬 B1 답 바꿈(미룸)."""
+    lane.parts.append(JW_UNDO_B1 if boost else JW_RECON_M1)
+    lane.write()
+
+
+def _jw_g1(lane: JoinLane, boost: bool) -> "tuple[int, str]":
+    """뺀 항목 몫을 지운 G1′ — 재상정이면 `재상정 반영` 옮김 · 보탬 바꿈이면 본인 직접 결정."""
+    if boost:
+        lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", res=CH_ROW_M1 + CH_ROW_M2, adm=JN_ADM)
+        lane.decide("20261006-1010", PL_USER.format("1010"))
+    else:
+        lane.plan(vs=JN_V2, edits="없음\n", res=CH_ROW_M2, adm=JN_ADM.replace(PL_ADM_V1, ""), plan=PL_HEAD + PL_S2)
+        lane.decide("20261006-1010", PL_CARRY.format("20261006-0950", "재상정 반영"))
+    return lane.confirm("20261006-1015")
+
+
+def _jw_withdraw(lane: JoinLane, boost: bool, product_back=None) -> "tuple[tuple[int, str], tuple[int, str]]":  # noqa: ANN001
+    """원 슬라이스 S1 의 `철회` 창(w3) — 시험(과 `product_back` 이면 제품)을 w1 기준 원문으로 되돌리고 close → (open, close)."""
+    opened = lane.open("change", "--slice", "S1", "--reason", "철회", "--ref", "B1" if boost else "M1")
+    if product_back is not None:
+        src: Path = lane.repo / JW_SRC
+        src.write_text(product_back(src.read_text(encoding="utf-8")), encoding="utf-8")
+    text: str = (lane.repo / CW_POLICY).read_text(encoding="utf-8")
+    lane.commit(CW_POLICY, text.replace("assert 3 == 3", "assert 2 == 2") if boost else text.replace("assert 1 == 1", "assert True"),
+                "철회")
+    return opened, lane.guard("close")
+
+
+def _jw_verify(lane: JoinLane) -> "tuple[int, str]":
+    lane.suite()
+    return lane.guard("verify")
+
+
+def _jw_request(lane: JoinLane, n: int) -> str:
+    got: Path = lane.run_dir / f"w{n}-audit-request.md"
+    return got.read_text(encoding="utf-8") if got.is_file() else ""
+
+
+def withdraw_first_cases(fails: "list[str]", td: Path) -> None:
+    """이음(2.46.10 ②-a 덧 · 길 나) — 철회를 G1′ 앞에: 재상정 · 보탬 바꿈 뒤 먼저 `철회` 창(명세 = 마지막 확정)으로 되돌리고 그다음 G1′.
+    철회를 잊은 G1′ 은 보존 red 끝에 길 꼬리 · 명세를 먼저 고친 철회 open 은 길 한 구 · 같은 초 rebind 창도 증거 · verify 바닥 · 요지 축소 STOP ·
+    못 쓰는 닫힌 창은 G2 한 구를 막지 않는다."""
+    lane = _jw_start(fails, td, "jw7")
+    _jw_remove(lane, False)
+    opened, closed = _jw_withdraw(lane, False)
+    expect(fails, "JW7 재상정 M1 → 철회 창(G1′ 앞 · 명세 = 마지막 확정) open", opened, 0, " · 슬라이스 S1 · 까닭 철회(M1)")
+    expect(fails, "JW7 철회 close → 0(키 철회 test_rule)", closed, 0, "감사 요청 키 1")
+    _cb_audit(lane.f, JN_RUN, 3)
+    expect(fails, "JW7 재상정 반영 G1′ --gate → 0(걷은 원소는 보존 대조 밖)", _jw_g1(lane, False), 0, "red 0 · gate")
+    expect(fails, "JW7 verify → 0", _jw_verify(lane), 0, "요약: 동작 보존 green")
+    lane = _jw_start(fails, td, "jw8", boost=True)
+    _jw_remove(lane, True)
+    expect(fails, "JW8 보탬 B1 바꿈 → 철회 close → 0", _jw_withdraw(lane, True)[1], 0)
+    _cb_audit(lane.f, JN_RUN, 3)
+    expect(fails, "JW8 바꿈 G1′ --gate → 0", _jw_g1(lane, True), 0, "red 0 · gate")
+    expect(fails, "JW8 마지막 창(철회 w3) rebind → 0", lane.guard("rebind"), 0)
+    expect(fails, "JW8 철회 창 close 다시 → 0", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 3)
+    expect(fails, "JW8 verify → 0", _jw_verify(lane), 0, "요약: 동작 보존 green")
+    lane = _jw_start(fails, td, "jw9")
+    _jw_remove(lane, False)
+    expect(fails, "JW9 철회 없이 재상정 반영 G1′ → 2 + 철회 길 꼬리", _jw_g1(lane, False), 2, JW_KEEP + JW_WAY.format("M1"))
+    lane = _jw_start(fails, td, "jw10", boost=True)
+    _jw_remove(lane, True)
+    expect(fails, "JW10 철회 없이 바꿈 G1′ → 2 + 철회 길 꼬리(B1)", _jw_g1(lane, True), 2, JW_WAY.format("B1"))
+    lane = _jw_start(fails, td, "jw11")
+    lane.plan(vs=JN_V2, edits="없음\n", res=CH_ROW_M1.replace("| 변경 | — | V1 |", "| 해소 | — | — |") + CH_ROW_M2,
+              adm=JN_ADM.replace(PL_ADM_V1, ""), plan=PL_HEAD + PL_S2)
+    lane.decide("20261006-1010", PL_USER.format("1010"))
+    _jw_expect(fails, "JW11 항목이 산 V1 만 지운 G1′ → 2 · 길 꼬리 없음", lane.confirm("20261006-1015"), 2, JW_KEEP,
+               absent=("(뺀 항목 ", "섞인 V 다", "요지 축소로 뺀"))
+    lane = _jw_start(fails, td, "jw12", boost=True)
+    _jw_remove(lane, True)
+    expect(fails, "JW12 바꿈 → 철회 close → 0", _jw_withdraw(lane, True)[1], 0)
+    _cb_audit(lane.f, JN_RUN, 3)
+    a5: str = ("슬라이스 S1 승인 원소 2 중 집행 1 — 주인 슬라이스의 변경 창이 집행하지 않았다(확정이 그 슬라이스에 V 를 더하거나 바꿨으면 "
+               "`--reason 재승인반영 --ref <그 확정 시각>` 창으로 집행한다)")
+    floor: str = "V3 근거의 뺀 항목 B1 이 지금 확정에 남았다"
+    expect(fails, "JW12 철회 뒤 · G1′ 전 verify → 2(A5 꼬리 · 바닥)", _jw_verify(lane), 2, a5, floor)
+    lane.parts.append(_li_added(LI_B1.rstrip("\n") + " · 바꿈 20261006-1100\n", "20261006-1100"))
+    lane.write()
+    _jw_expect(fails, "JW12 답을 다시 보탬으로 → verify 2(바닥 없음)", _jw_verify(lane), 2, a5, absent=(floor,))
+    expect(fails, "JW12 보탬 창 open --ref B1", lane.open("change", "--slice", "S1", "--reason", "보탬", "--ref", "B1"), 0)
+    lane.commit(CW_POLICY, (lane.repo / CW_POLICY).read_text(encoding="utf-8").replace("assert 2 == 2", "assert 3 == 3"), "보탬 B1 다시")
+    expect(fails, "JW12 보탬 창 close → 0", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 4)
+    expect(fails, "JW12 끝 verify → 0", _jw_verify(lane), 0, "요약: 동작 보존 green")
+    lane = _jw_start(fails, td, "jw13")
+    _jw_remove(lane, False)
+    lane.plan(vs=JN_V2, edits="없음\n", res=CH_ROW_M2, adm=JN_ADM.replace(PL_ADM_V1, ""), plan=PL_HEAD + PL_S2)
+    expect(fails, "JW13 명세를 먼저 고친 채 철회 open → 1 + 길 한 구",
+           lane.open("change", "--slice", "S1", "--reason", "철회", "--ref", "M1"), 1,
+           "(철회 창은 명세가 마지막 확정 그대로일 때 연다 — 재상정 반영 · 바꿈 G1′ 로 명세를 이미 고쳤으면 그 고침을 마지막 확정 판으로 되돌려 "
+           "둔 채 철회 창을 열고 닫은 뒤 다시 고친다 · 그 판 바이트가 없으면(커밋 · 사본 없음) STOP)")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    expect(fails, "JW13 고침을 걷어 둔 뒤 철회 close → 0", _jw_withdraw(lane, False)[1], 0)
+    _cb_audit(lane.f, JN_RUN, 3)
+    expect(fails, "JW13 다시 고친 G1′ → 0", _jw_g1(lane, False), 0, "red 0 · gate")
+    expect(fails, "JW13 verify → 0", _jw_verify(lane), 0, "요약: 동작 보존 green")
+    lane = JoinLane(td, "jw16")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    lane.decide("20261006-0950", PL_USER.format("0950"))
+    expect(fails, "JW16 바탕 C1", lane.confirm("20261006-0955"), 0)
+    expect(fails, "JW16 바탕 w1 open", lane.open("change", "--slice", "S1"), 0)
+    lane.commit(CW_POLICY, JN_POLICY.replace("assert True", "assert 1 == 1"), "S1")
+    expect(fails, "JW16 바탕 w1 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 1)
+    v2b: str = JN_V2.replace("HTTP 소비 0", "HTTP 소비 0 · 문구 다듬음")
+    lane.plan(vs=V1_TEXT + v2b, edits="없음\n", adm=JN_ADM)
+    lane.decide("20261006-1000", PL_USER.format("1000"))
+    expect(fails, "JW16 G1′#2(V2 글만)", lane.confirm("20261006-1005"), 0)
+    expect(fails, "JW16 w1 rebind", lane.guard("rebind"), 0)
+    expect(fails, "JW16 w1 close 다시", lane.guard("close"), 0)
+    at: str = str((lane.rec(1).get("rebinds") or [{}])[-1].get("at"))
+    path: Path = lane.run_dir / "w1-close.json"
+    closes: list = json.loads(path.read_text(encoding="utf-8"))
+    closes[-1]["closed"] = at                              # 같은 초 — 시각만 rebind 시각으로(판정 결속 칸은 그대로 = 창 결속)
+    path.write_text(json.dumps(closes, ensure_ascii=False), encoding="utf-8")
+    expect(fails, "JW16 바탕 w2 open", lane.open("change", "--slice", "S2"), 0)
+    lane.commit(JW_API, "def test_gone() -> None:\n    assert 410 == 410\n", "S2")
+    expect(fails, "JW16 바탕 w2 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 2)
+    _jw_remove(lane, False)
+    lane.plan(vs=v2b, edits="없음\n", res=CH_ROW_M2, adm=JN_ADM.replace(PL_ADM_V1, ""), plan=PL_HEAD + PL_S2)
+    lane.decide("20261006-1010", PL_CARRY.format("20261006-1000", "재상정 반영"))
+    expect(fails, "JW16 rebind 와 같은 초 close 다시(결속 칸 = 창 결속) → 닫힌 창 w1 을 씀 → 철회 없이 재상정 반영 G1′ 2 + 길 꼬리",
+           lane.confirm("20261006-1015"), 2, JW_KEEP + JW_WAY.format("M1"))
+    lane = _jw_start(fails, td, "jw17")
+    _jw_remove(lane, False)
+    expect(fails, "JW17 재상정 M1 뒤 철회 · G1′ 없이 verify → 2(바닥)", _jw_verify(lane), 2,
+           "V1 근거의 뺀 항목 M1 이 지금 확정에 남았다 — 그 항목을 걷는 G1′(재상정 반영 · 바꿈 · 섞인 근거면 배너)이 없다")
+    expect(fails, "JW17 G2 앞 resolution --gate → 2", run(lane.repo, "resolution", str(lane.f), "--gate"), 2)
+    lane = JoinLane(td, "jw18")
+    lane.plan(vs=V1_TEXT + JN_V2 + JN_V3, edits="없음\n", res=CH_ROW_M1 + JN_RES3 + CH_ROW_M2, adm=JN_ADM + JN_ADM3,
+              plan=PL_HEAD + JN_S13 + PL_S2)
+    lane.decide("20261006-0950", PL_USER.format("0950"))
+    expect(fails, "JW18 바탕 C1", lane.confirm("20261006-0955"), 0)
+    expect(fails, "JW18 바탕 w1 open", lane.open("change", "--slice", "S1"), 0)
+    lane.commit(CW_POLICY, JN_POLICY.replace("assert True", "assert 1 == 1").replace("assert 2 == 2", "assert 3 == 3"), "S1")
+    expect(fails, "JW18 바탕 w1 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 1)
+    expect(fails, "JW18 바탕 w2 open", lane.open("change", "--slice", "S2"), 0)
+    lane.commit(JW_API, "def test_gone() -> None:\n    assert 410 == 410\n", "S2")
+    expect(fails, "JW18 바탕 w2 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 2)
+    lane.parts.append("\n## ⓐ 재상정 20261006-1000\n\n- M1 · 결정 = 요지 축소 · 남긴 요지 = #2 · 뺀 요지 = #1 → 별도 요청 · "
+                      "남김 근거 = 사용자 선택 · 출처 = 본인 직접(1000)\n")
+    lane.write()
+    expect(fails, "JW18 요지 축소(M1 #1) — 철회 open --ref M1 → 1(뺀 항목 아님)",
+           lane.open("change", "--slice", "S1", "--reason", "철회", "--ref", "M1"), 1, "`--ref M1` 가 가리키는")
+    lane.plan(vs=JN_V2 + JN_V3, edits="없음\n", res=CH_ROW_M1.replace("| 변경 | — | V1 |", "| 불가 | 재상정 제외 | — |") + JN_RES3
+              + CH_ROW_M2, adm=JN_ADM.replace(PL_ADM_V1, "") + JN_ADM3,
+              plan=PL_HEAD + "| S1 | 규칙 V3 | — | 규칙 하나 더 기대 | test_policy |\n" + PL_S2)
+    lane.decide("20261006-1010", PL_CARRY.format("20261006-0950", "재상정 반영"))
+    expect(fails, "JW18 요지 축소 반영 G1′(집행된 V1 걷음) → 2 + 요지 STOP 꼬리", lane.confirm("20261006-1015"), 2,
+           "(요지 축소로 뺀 요지 M1 #1 의 V 다 — 철회 창은 요지 단위를 받지 않는다(전체 제외 항목만): STOP)")
+    lane = _jw_start(fails, td, "jw24")
+    lane.edit_rec(1, lambda d: d["allow"].__setitem__("retain_files", ["application/demo/test/x_test.py"]))
+    usable: "list[int]" = [w.n for w in ra._closed_windows(lane.f, None)]
+    expect(fails, "JW24 못 쓰는 닫힌 창(w1 open 허용 표 고침) · G2 앞 verify → 0",
+           _jw_verify(lane) if usable == [2] else (9, f"쓸 수 있는 닫힌 창 {usable}(기대 [2])"), 0, "요약: 동작 보존 green")
+    expect(fails, "JW24 G2 앞 resolution --gate → 0(G2 한 구가 길 없이 막지 않음)",
+           run(lane.repo, "resolution", str(lane.f), "--gate"), 0)
+
+
+def withdraw_product_cases(fails: "list[str]", td: Path) -> None:
+    """이음(2.46.10 ②-a 덧) — 철회 창의 제품 되돌림: 철회 창이 안 건드린 제품 파일(잊음)은 red · 건드렸으나 기준과 다름 · 섞인 집행 창은
+    보고 줄 + 감사 요청 «제품 되돌림» 자료(w1 차분 · 철회 차분 · 남은 차분) · 자료 파일 지금 digest 는 철회 키에 결속."""
+    lane = JoinLane(td, "jw14")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    lane.decide("20261006-0950", PL_USER.format("0950"))
+    expect(fails, "JW14 바탕 C1", lane.confirm("20261006-0955"), 0)
+    expect(fails, "JW14 바탕 w1 open", lane.open("change", "--slice", "S1"), 0)
+    lane.commit(CW_POLICY, JN_POLICY.replace("assert True", "assert 1 == 1"), "S1")
+    expect(fails, "JW14 바탕 w1 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 1)
+    expect(fails, "JW14 바탕 w2 open", lane.open("change", "--slice", "S2"), 0)
+    ctrl: str = (lane.repo / JW_CTRL).read_text(encoding="utf-8")
+    (lane.repo / JW_CTRL).write_text(ctrl.replace("HttpError(404,", "HttpError(410,"), encoding="utf-8")
+    lane.commit(JW_API, "def test_gone() -> None:\n    assert 410 == 410\n", "S2 — 제품 + 새 시험")
+    expect(fails, "JW14 바탕 w2 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 2)
+    lane.parts.append("\n## ⓐ 재상정 20261006-1000\n\n- M2 · 결정 = 별도 요청 · 사유 = 다음 요청 · 출처 = 본인 직접(1000)\n")
+    lane.write()
+    expect(fails, "JW14 재상정 M2 → 철회 open(S2)", lane.open("change", "--slice", "S2", "--reason", "철회", "--ref", "M2"), 0)
+    (lane.repo / JW_API).unlink()
+    _git(lane.repo, "add", "-A", "application")
+    _git(lane.repo, "commit", "-qm", "철회 — 새 시험만")
+    expect(fails, "JW14 철회가 새 시험만 지움(제품 410 남음) → close 2", lane.guard("close"), 2, JW_FORGOT.format(JW_CTRL, 2))
+    (lane.repo / JW_CTRL).write_text(ctrl, encoding="utf-8")
+    _git(lane.repo, "add", "-A", "application")
+    _git(lane.repo, "commit", "-qm", "철회 — 제품도")
+    _jw_expect(fails, "JW14 같은 창에서 제품도 되돌림 → close 다시 0 · 보고 줄 없음", lane.guard("close"), 0, absent=(JW_BACK,))
+    _cb_audit(lane.f, JN_RUN, 3)
+    lane.plan(vs=V1_TEXT, edits="없음\n", res=CH_ROW_M1, adm="".join(JN_ADM.splitlines(keepends=True)[:3]), plan=PL_HEAD + PL_S1)
+    lane.decide("20261006-1010", "")
+    expect(fails, "JW14 G1′(재상정 반영) → 0", lane.confirm("20261006-1015"), 0, "red 0 · gate")
+    expect(fails, "JW14 verify → 0", _jw_verify(lane), 0, "요약: 동작 보존 green")
+    for key, left in (("JW15", False), ("JW15b", True)):
+        lane = JoinLane(td, key.lower())
+        lane.parts.append(_li_added(LI_B1))
+        lane.write()
+        lane.plan(vs=V1_TEXT + JN_V2 + JW_V3_B1, edits="없음\n", res=CH_ROW_M1 + CH_ROW_M2 + LI_ROW_V3, adm=JN_ADM + JN_ADM3,
+                  plan=PL_HEAD + JN_S13 + PL_S2)
+        lane.decide("20261006-0950", PL_USER.format("0950"))
+        expect(fails, f"{key} 바탕 C1", lane.confirm("20261006-0955"), 0)
+        expect(fails, f"{key} 바탕 w1 open", lane.open("change", "--slice", "S1"), 0)
+        src: Path = lane.repo / JW_SRC
+        src.write_text(src.read_text(encoding="utf-8").replace(*JW_R0).replace(*JW_R1), encoding="utf-8")
+        lane.commit(CW_POLICY, JN_POLICY.replace("assert True", "assert 1 == 1").replace("assert 2 == 2", "assert 3 == 3"),
+                    "S1 — V1 · V3 시험 + 제품(rule_0 · rule_1)")
+        expect(fails, f"{key} 바탕 w1 close", lane.guard("close"), 0)
+        _cb_audit(lane.f, JN_RUN, 1)
+        expect(fails, f"{key} 바탕 w2 open", lane.open("change", "--slice", "S2"), 0)
+        lane.commit(JW_API, "def test_gone() -> None:\n    assert 410 == 410\n", "S2")
+        expect(fails, f"{key} 바탕 w2 close", lane.guard("close"), 0)
+        _cb_audit(lane.f, JN_RUN, 2)
+        _jw_remove(lane, False)
+        got = _jw_withdraw(lane, False, None if left else (lambda t: t.replace(JW_R0[1], JW_R0[0])))[1]
+        _jw_expect(fails, f"{key} 섞인 집행 창(V1 · V3 함께) · 철회가 V1 시험{'만(rule_0 남김)' if left else ' + rule_0'} → close 0 + 보고 줄(남은 V "
+                   "몫도 같은 창) · red 아님", got, 0, f"{JW_SRC} — {JW_BACK}남은 V 몫도 같은 창에서 집행 — 기계로 못 가름)", absent=("red:",))
+        text: str = _jw_request(lane, 3)
+        expect(fails, f"{key} 감사 요청 «제품 되돌림» 절 · w1 차분", (0 if JW_DATA in text and "+    return x + 10" in text else 9, text[-1500:]), 0)
+    for key, product, back, code, needles, absent in (
+            ("JW20", (JW_R0, JW_R5), (JW_R0,), 0,
+             (f"{JW_SRC} — {JW_BACK}철회 창이 건드렸으나 w1 기준 원문과 다름 — 일부만 되돌렸거나 산 항목 몫을 남김 — 기계로 못 가름)",), ("red:",)),
+            ("JW21", (JW_R0, JW_R5), (JW_R0, JW_R5), 0, (), (JW_BACK, "red:")),
+            ("JW22", (JW_R0, JW_R5), (), 2, (JW_FORGOT.format(JW_SRC, 1),), ()),
+            ("JW23", (JW_R0, JW_R1), (JW_R0,), 0,
+             (f"{JW_SRC} — {JW_BACK}철회 창이 건드렸으나 w1 기준 원문과 다름 — 일부만 되돌렸거나 산 항목 몫을 남김 — 기계로 못 가름)",), ("red:",))):
+        lane = _jw_start(fails, td, key.lower(), product=lambda t, ps=product: _jw_apply(t, ps))
+        _jw_remove(lane, False)
+        got = _jw_withdraw(lane, False, lambda t, bs=back: _jw_apply(t, tuple((b, a) for a, b in bs)))[1]
+        _jw_expect(fails, f"{key} 철회 close → {code}", got, code, *needles, absent=absent)
+        if code:
+            continue
+        text = _jw_request(lane, 3)
+        if key == "JW23":                                  # 남은 차분 — 뺀 V 몫 가운데 남은 rule_1 고침만
+            left_block: str = text.partition(f"### `{JW_SRC}` — 남은 차분(w1 기준 → 지금)")[2].split("\n### ")[0]
+            expect(fails, "JW23 자료 «남은 차분» 에 남은 rule_1 고침만",
+                   (0 if "+    return x + 10" in left_block and "+    return x + 1\n" not in left_block else 9, text[-1500:]), 0)
+        _cb_audit(lane.f, JN_RUN, 3)
+        expect(fails, f"{key} 재상정 반영 G1′ → 0", _jw_g1(lane, False), 0, "red 0 · gate")
+        expect(fails, f"{key} verify → 0", _jw_verify(lane), 0, "요약: 동작 보존 green")
+    lane = _jw_start(fails, td, "jw25", product=lambda t: _jw_apply(t, (JW_R0, JW_R5)))
+    _jw_remove(lane, False)
+    expect(fails, "JW25 철회(rule_0 되돌림 · rule_5 남김) close → 0", _jw_withdraw(lane, False, lambda t: t.replace(JW_R0[1], JW_R0[0]))[1],
+           0, JW_BACK)
+    first: "list[str]" = [k for d in json.loads((lane.run_dir / "w3-close.json").read_text(encoding="utf-8"))[-1].get("dispositions", [])
+                          for k in d.get("keys") or []]
+    _cb_audit(lane.f, JN_RUN, 3)
+    src = lane.repo / JW_SRC
+    src.write_text("# 다시 손봄\n" + src.read_text(encoding="utf-8").replace(JW_R0[0], JW_R0[1]), encoding="utf-8")
+    _git(lane.repo, "add", "-A", "application")
+    _git(lane.repo, "commit", "-qm", "감사 뒤 rule_0 되살림")
+    expect(fails, "JW25 감사 뒤 같은 철회 창에서 제품을 다시 바꿈 → close 다시 0(감사 몫)", lane.guard("close"), 0, JW_BACK)
+    again: "list[str]" = [k for d in json.loads((lane.run_dir / "w3-close.json").read_text(encoding="utf-8"))[-1].get("dispositions", [])
+                          for k in d.get("keys") or []]
+    expect(fails, "JW25 철회 키 후 digest 가 바뀜(자료 파일 지금 digest 결속)", (0 if first and len(first) == len(again) and first != again
+                                                                        else 9, f"{first} → {again}"), 0)
+    expect(fails, "JW25 재상정 반영 G1′ → 0", _jw_g1(lane, False), 0, "red 0 · gate")
+    expect(fails, "JW25 앞 감사 기록이 바뀐 키에 맞지 않음 → verify 2", _jw_verify(lane), 2)
+
+
+def _jw_apply(text: str, pairs: "tuple[tuple[str, str], ...]") -> str:
+    for old, new in pairs:
+        text = text.replace(old, new, 1)
+    return text
+
+
+def mixed_basis_withdraw_cases(fails: "list[str]", td: Path) -> None:
+    """이음(2.46.10 ②-a 덧) JW19 — C 근거 흐름: 근거 C1~C3 인 V1 집행(시험 + 프로젝트 합성 세 파일) → C3 만 재상정 → 섞인 근거 철회 close
+    red(까닭 줄) · V1 을 걷는 G1′ 은 보존 red + 길 셋 꼬리 · 근거를 C1~C2 로 고쳐 남기면 0 · C1 · C2 도 재상정하고 `--ref C1,C2,C3` 철회가
+    시험만 되돌리면 대상 BC 밖 제품 파일 셋이 red → 같은 창에서 제품도 되돌리면 0 → V1 걷은 G1′ 0."""
+    base: "dict[str, str]" = {**DEPS_FILES, "framework/__init__.py": "", "framework/ninja/__init__.py": ""}
+    repo: Path = _project(td / "jw19", base)
+    folder, anchor = _res_folder(repo, [row(1, V_B9, where=C_LOC)], ["M1 | ddd-01#1 | 채택 | | "], name="20261113-1000-refactor-demo")
+    run_id: str = "20261113-1000"
+    scope: Path = folder / "refactor-scope.md"
+    parts: "list[str]" = [(f"실행 · G0 승인 {run_id} · 모드 리팩토링 · audit 20260927-0250 · build_anchor {anchor}\n\n" + CB_TABLE + CB_C
+                           + "\n- C1, C2, C3 · 결정 = ⓐ · 사유 = 픽스처 · 출처 = 본인 직접(1000)\n"
+                           "- M1 · 결정 = ⓑ · 사유 = 픽스처 · 출처 = 본인 직접(1000)\n")]
+
+    def spec(vs: str, edits: str, adm: str, plan: str) -> None:
+        (folder / "design-spec.md").write_text(
+            "# 설계 명세 — demo\n\n## 1. 처방\n\n프로젝트에 경로 앞 응답 꼴을 둔다.\n\n## 6. 영구 테스트 입장 표\n\n" + adm
+            + "\n## 7. 바뀌는 것 목록\n\n" + vs + "\n## 8. 다른 BC 편집 목록\n\n" + edits + plan + "\n## 9. 끝\n", encoding="utf-8")
+
+    def confirm(at: str, decided: str, lines: str) -> "tuple[int, str]":
+        """후보 → 결정 절 → --applied · resolution --gate · changes --gate → 확정 줄 — 첫 붉은 단계의 (exit, 출력)."""
+        before: "set[Path]" = set((folder / "g1").glob("*-candidate.json"))
+        made = run(repo, "changes", str(folder), "--candidate")
+        new: "list[Path]" = sorted(set((folder / "g1").glob("*-candidate.json")) - before)
+        if not new:
+            return made
+        cd: str = ra.snapshot_digest(json.loads(new[-1].read_text(encoding="utf-8")))
+        parts.append(f"\n## G1 변경 결정 {decided} · 후보 digest {cd}\n\n" + lines)
+        scope.write_text("".join(parts), encoding="utf-8")
+        for step in (("changes", "--applied", str(new[-1])), ("resolution", "--gate")):
+            got = run(repo, step[0], str(folder), *step[1:])
+            if got[0]:
+                return got
+        got = run(repo, "changes", str(folder), "--gate")
+        if got[0] == 0 and "최종 digest " in got[1]:
+            parts.append(f"- G1 변경판 확정 {at} · digest {got[1].split('최종 digest ', 1)[1].split()[0]} · 후보 {cd} · 명세 sha "
+                         f"{ra.spec_sha(folder)}\n")
+            scope.write_text("".join(parts), encoding="utf-8")
+        return got
+
+    gd = lambda *args: _cb_guard(repo, args[0], str(folder), *args[1:])  # noqa: E731
+    product: "dict[str, str]" = {"config/api.py": CB_DOC_API,
+                                 "framework/ninja/pre_route_responses.py": "\"\"\"경로 앞 응답(정본 자리 — 사례 대역).\"\"\"\n",
+                                 "framework/ninja/pre_route_response_table.py": "PRE_ROUTE_RESPONSES: tuple[dict[str, object], ...] = ()\n"}
+    scope.write_text("".join(parts), encoding="utf-8")
+    full_plan: str = PL_HEAD + CB_S1
+    spec(_cb_v("C1~C3", vid="V1", slice_="S1"), _cb_edits("V1"), CB_ADM_ONLY, full_plan)
+    sup: Path = folder / "behavior" / "support" / "20261113T010000Z"
+    sup.mkdir(parents=True)
+    (sup / "run-definition.json").write_text(json.dumps({"version": 1, "argvs": [["pytest"]], "env": {"PYTEST_ADDOPTS": None},
+                                                         "sources": ["Makefile:1"], "frozen_at": "20261113T010000Z"}), encoding="utf-8")
+    (sup / "g0-collect.json").write_text(json.dumps({"version": 1, "verdict": "지원"}), encoding="utf-8")
+    expect(fails, "JW19 바탕 C1(V1 근거 C1~C3)", confirm("2026-11-13 10:40", "2026-11-13 10:30",
+                                                       "- V1 · 결정 = 바꾼다 · 출처 = 본인 직접(1030)\n"), 0)
+    before_test: "str | None" = (repo / CB_TEST).read_text(encoding="utf-8") if (repo / CB_TEST).is_file() else None
+
+    def back_test() -> None:
+        if before_test is None:
+            (repo / CB_TEST).unlink()
+        else:
+            (repo / CB_TEST).write_text(before_test, encoding="utf-8")
+
+    expect(fails, "JW19 바탕 w1 S1 open", gd("open", "--kind", "change", "--mode", "refactor", "--slice", "S1"), 0)
+    for rel, body in {**product, CB_TEST: (before_test or "") + "\n\ndef test_pre_route_documented() -> None:\n    assert 401 in (401, 422)\n"
+                      }.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(body, encoding="utf-8")
+    _git(repo, "add", "-A", "config", "framework", "application")
+    _git(repo, "commit", "-qm", "S1")
+    expect(fails, "JW19 바탕 w1 close", gd("close"), 0)
+    _cb_audit(folder, run_id, 1)
+    parts.append("\n## ⓐ 재상정 2026-11-13 11:40 — 픽스처\n\n- C3 · 결정 = 별도 요청 · 사유 = 픽스처 · 출처 = 본인 직접(1140)\n")
+    scope.write_text("".join(parts), encoding="utf-8")
+    expect(fails, "JW19 C3 재상정 → 섞인 근거 철회 open", gd("open", "--kind", "change", "--mode", "refactor", "--slice", "S1", "--reason",
+                                                         "철회", "--ref", "C3"), 0)
+    back_test()
+    _git(repo, "add", "-A", "application")
+    _git(repo, "commit", "-qm", "철회 — 시험")
+    expect(fails, "JW19 섞인 근거 V1 철회 close → 2 + 까닭 줄", gd("close"), 2,
+           "w1 이 집행한 V1(근거에 뺀 항목 C3 과 산 항목 C1·C2 이 섞임) — 근거 항목이 모두 뺀 항목(C3) 안인 V 만 철회한다")
+    _git(repo, "revert", "--no-edit", "HEAD")
+    expect(fails, "JW19 되돌림을 걷어 철회 창 편집 0 → close 다시 0", gd("close"), 0)
+    _cb_audit(folder, run_id, 2)
+    keep: "list[str]" = list(parts)
+    spec("없음\n", "없음\n", "".join(CB_ADM_ONLY.splitlines(keepends=True)[:2]), PL_HEAD)
+    expect(fails, "JW19 V1 을 걷는 G1′ → 2 + 길 셋 꼬리", confirm("2026-11-13 12:10", "2026-11-13 12:00", ""), 2,
+           "(근거에 뺀 항목 C3 과 산 항목 C1·C2 이 섞인 V 다 — 철회 창이 받지 않는다: 근거에서 뺀 항목을 지운 G1′(배너 — 뺀 항목 몫이 같은 "
+           "편집에 들었는지 배너 물음에 한 줄)으로 남기거나, 산 항목도 재상정해 `--ref C1,C2,C3` 철회 창으로 함께 되돌리거나, STOP)")
+    parts[:] = keep
+    scope.write_text("".join(parts), encoding="utf-8")
+    spec(_cb_v("C1~C2", vid="V1", slice_="S1"), _cb_edits("V1"), CB_ADM_ONLY, full_plan)
+    expect(fails, "JW19 근거를 C1~C2 로 고쳐 남긴 G1′ → 0", confirm("2026-11-13 12:50", "2026-11-13 12:40",
+                                                              "- V1 · 결정 = 바꾼다 · 출처 = 본인 직접(1240)\n"), 0)
+    parts[:] = keep + ["- C1, C2 · 결정 = 별도 요청 · 사유 = 픽스처 · 출처 = 본인 직접(1300)\n"]
+    scope.write_text("".join(parts), encoding="utf-8")
+    spec(_cb_v("C1~C3", vid="V1", slice_="S1"), _cb_edits("V1"), CB_ADM_ONLY, full_plan)
+    expect(fails, "JW19 C1 · C2 도 재상정 → `--ref C1,C2,C3` 철회 open",
+           gd("open", "--kind", "change", "--mode", "refactor", "--slice", "S1", "--reason", "철회", "--ref", "C1,C2,C3"), 0)
+    back_test()
+    _git(repo, "add", "-A", "application")
+    _git(repo, "commit", "-qm", "철회 — 시험만")
+    expect(fails, "JW19 철회가 시험만 → close 2(대상 BC 밖 제품 파일 셋 잊음)", gd("close"), 2,
+           *(JW_FORGOT.format(rel, 1) for rel in sorted(product)))
+    (repo / "config/api.py").write_text(DEPS_FILES["config/api.py"], encoding="utf-8")
+    for rel in sorted(product)[1:]:
+        (repo / rel).unlink()
+    _git(repo, "add", "-A", "config", "framework", "application")
+    _git(repo, "commit", "-qm", "철회 — 제품도")
+    _jw_expect(fails, "JW19 같은 창에서 제품도 되돌림 → close 다시 0", gd("close"), 0, absent=(JW_BACK,))
+    _cb_audit(folder, run_id, 3)
+    spec("없음\n", "없음\n", "".join(CB_ADM_ONLY.splitlines(keepends=True)[:2]), PL_HEAD)
+    expect(fails, "JW19 V1 걷은 G1′ → 0", confirm("2026-11-13 13:30", "2026-11-13 13:20", ""), 0)
+
+
+def keep_way_cases(fails: "list[str]", td: Path) -> None:  # noqa: ARG001
+    """보존 red 길 꼬리 `_keep_way`(단위) — 근거가 모두 뺀 항목인 V(철회 길 · `C<a>~C<b>` 펼침) · 섞인 근거 V(길 셋) · 요지 축소로 뺀 요지의 V
+    (STOP) · 그 밖(산 항목 · 근거 없음 · 근거 칸 못 읽음) 빈 글."""
+    w = ra._PastWindow(4, {"slice": "S2"}, "w4-open.json", {}, {"V1": "M1 #1", "V2": "C3, C4", "V3": "M2 #1", "V4": "M5 #1",
+                                                                  "V5": "C1~C3", "V6": ""})
+    cut: list = [frozenset({"M1", "C3", "C1", "C2"}), {"M2": ra.Reduction("M2", [2], [1], "별도 요청", "20261006-1000", "")}]
+    for vid, want in (
+            ("V1", "(뺀 항목 M1 의 V 다 — 이 G1′ 앞에 원 슬라이스 S2 의 `--reason 철회 --ref M1` 창으로 w4 기준 원문으로 되돌린 뒤 다시 돈다 · "
+                   "명세를 이미 고쳤으면 그 고침을 마지막 확정 판으로 되돌려 둔 채 철회 창을 연다)"),
+            ("V2", "(근거에 뺀 항목 C3 과 산 항목 C4 이 섞인 V 다 — 철회 창이 받지 않는다: 근거에서 뺀 항목을 지운 G1′(배너 — 뺀 항목 몫이 같은 "
+                   "편집에 들었는지 배너 물음에 한 줄)으로 남기거나, 산 항목도 재상정해 `--ref C3,C4` 철회 창으로 함께 되돌리거나, STOP)"),
+            ("V3", "(요지 축소로 뺀 요지 M2 #1 의 V 다 — 철회 창은 요지 단위를 받지 않는다(전체 제외 항목만): STOP)"),
+            ("V4", ""), ("V5", "(뺀 항목 C1·C2·C3 의 V 다 — 이 G1′ 앞에 원 슬라이스 S2 의 `--reason 철회 --ref C1,C2,C3` 창으로"),
+            ("V6", ""), ("V9", "")):
+        got: str = ra._keep_way(td, w, vid, cut)
+        ok: bool = got.startswith(want) if want else got == ""
+        expect(fails, f"RD-KW {vid} 보존 red 길 꼬리", (0 if ok else 9, got), 0)
 
 
 # ── 새-2 — 갈래 `framework 새 모듈` · `프로젝트 합성` 닫힌 목록 ───────────────────────────────────────
@@ -8962,6 +9429,15 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
      "closed_window_withdraw_cases"),
     ("꼴 틀린 `withdrawn` 을 실행 불능 대신 빈 색인으로", (('            raise ToolError(f"{exc} — 닫힌 창 기준선을 고를 수 없다") from None',
                                                  "            index = {}"),), "closed_window_withdraw_cases"),
+    # 철회 G1′ 앞(2.46.10 ②-a 덧) — 보존 red 길 꼬리 · 근거 칸 · rebind 잣대
+    ("보존 red 길 꼬리 끔(JW9)", (("                            + _keep_way(folder, w, vid, cut))", '                            + "")'),),
+     "withdraw_first_cases"),
+    ("길 꼬리 — 섞인 근거 V 에도 철회 길(RD-KW V2)", (("    if gone == items:\n", "    if gone:\n"),), "keep_way_cases"),
+    ("닫힌 창 증거에 결속 판 V 근거 칸 안 실음(JW9)",
+     (('executed, {v["id"]: str(v.get("basis", "")) for v in snap.get("V", [])}))', "executed, {}))"),), "withdraw_first_cases"),
+    ("rebind 판정을 결속 칸 대신 늘 시각으로(RD-W10b)", (('        if rebinds and "g1_digest" in last:', "        if False:"),),
+     "closed_window_cases"),
+    ("길 꼬리 — 요지 축소 갈래 끔(RD-KW V3)", (("    if dropped and not gone:", "    if False:"),), "keep_way_cases"),
 )
 def _worker_cap() -> int:
     """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
@@ -9083,6 +9559,10 @@ def main() -> int:
         strict_window_cases(fails, td)
         join_flow_cases(fails, td)
         closed_window_withdraw_cases(fails, td)
+        withdraw_first_cases(fails, td)
+        withdraw_product_cases(fails, td)
+        mixed_basis_withdraw_cases(fails, td)
+        keep_way_cases(fails, td)
         framework_new_cases(fails, td)
         compose_closed_cases(fails, td)
         deps_cases(fails, td)

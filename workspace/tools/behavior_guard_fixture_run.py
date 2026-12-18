@@ -4269,7 +4269,7 @@ def _vs(vid: str, case: "str | None" = None, old: "str | None" = None, slice_: s
 
 
 SL_V1: dict = _vs("V1", f"{TP}::test_a", SL_A)
-SL_V2: dict = _vs("V2", f"{TP}::test_b", SL_B, "S2")
+SL_V2: dict = dict(_vs("V2", f"{TP}::test_b", SL_B, "S2"), basis="M2 #1")
 
 
 def _plan(*slices: str, **cells: dict) -> "list[dict]":
@@ -5558,7 +5558,8 @@ def sv5(td: str) -> "list[str]":
     x.verify("SV5 0T 만", 0, "요약: 동작 보존 green")
     v3 = _vs("V3", f"{SL_OTHER}::test_o", SL_A, "S1")
     x.bind(_snap(SL_V1, SL_V2, v3, update=(SL_ROW_T,)), 2, SL_PLAN, {"S1": {"v": ["V3"], "plan_row": ""}})
-    x.verify("SV5 S1", 2, f"확정 {SL_AT[2]} 이 슬라이스 S1 를 건드렸다(V 1)", "슬라이스 S1 승인 원소 2 중 집행 1")
+    x.verify("SV5 S1", 2, f"확정 {SL_AT[2]} 이 슬라이스 S1 를 건드렸다(V 1)", "슬라이스 S1 승인 원소 2 중 집행 1",
+             "(확정이 그 슬라이스에 V 를 더하거나 바꿨으면 `--reason 재승인반영 --ref <그 확정 시각>` 창으로 집행한다)")
     x.win("SV5", 4, "change", "S1", (SL_OTHER, SL_A, "assert product() == 10"), reason="재승인반영", ref=SL_AT[2])
     x.verify("SV5 뒤", 0, "요약: 동작 보존 green", "까닭 2(편집고침 1 · 재승인반영 1)", "슬라이스별 집행 S1 2/2 · S2 1/1")
     return x.fails
@@ -5852,7 +5853,7 @@ def sr6(td: str) -> "list[str]":
     """클래스 케이스 — TestCheck::test_a(뺀 V1 · S1) · ::test_b(남은 V2 · S2) → 철회가 test_a 메서드만 되돌림(머리 그대로 — 메서드 단위)
     → close 0 · 키 `철회 TestCheck::test_a` → verify green."""
     va = _vs("V1", f"{TP}::TestCheck::test_a", SL_A)
-    vb = _vs("V2", f"{TP}::TestCheck::test_b", SL_B, "S2")
+    vb = dict(_vs("V2", f"{TP}::TestCheck::test_b", SL_B, "S2"), basis="M2 #1")
     x = _recon(td, snap=_snap(va, vb), now=_snap(vb), files={TP: SR_CLS})
     x.win("SR6", 3, "change", "S1", (TP, "assert product() == 10", SL_A), reason="철회", ref="M1")
     x.need("SR6 키", _keys(x.last()) == [("철회 TestCheck::test_a", ["기대 의미 그대로"])], x.last().get("dispositions"))
@@ -6001,8 +6002,8 @@ def sr16(td: str) -> "list[str]":
     x = _recon(td, "B1")
     x.open("SR16", "change", "S1", 0, reason="철회", ref="B1")
     x.edit(TP, "assert product() == 10", SL_A)
-    x.close("SR16", 2, f"{TP} — {SR_NOTE}w1 이 집행한 V1(근거 M1 #1) — 근거 항목이 뺀 항목(B1)이 아니다(항목이 살아 있는 V 지움은 결속만 "
-            "옮긴다)) — 지금 판정")
+    x.close("SR16", 2, f"{TP} — {SR_NOTE}w1 이 집행한 V1(근거 M1 #1) — 근거 항목이 모두 뺀 항목(B1) 안인 V 만 철회한다(항목이 살아 있는 "
+            "V 지움은 결속만 옮긴다 · 섞인 근거 V 는 근거에서 뺀 항목을 지운 G1′ 으로 남기거나 산 항목도 재상정해 함께 철회하거나 STOP)) — 지금 판정")
     return x.fails
 
 
@@ -6183,6 +6184,178 @@ def _respec(x: _Lane, text: str) -> None:
 
 
 SL_SHA: str = "지금 명세가 마지막 `G1 변경판 확정` 과 다르다 — 명세 sha "
+SR_PROD: str = "application/core/product.py"
+SR_RET: "tuple[str, str]" = ("    return 9\n", "    return 10\n")             # 제품 고침 하나(w1 · 뺀 V1 몫)
+SR_OLD: "tuple[str, str]" = ("class Old:\n    pass\n", "class Old:\n    y = 2\n")   # 제품 고침 둘
+SR_BACK: str = "제품 되돌림 판정 몫("
+SR_DATA: str = "## 제품 되돌림(철회 — 기계로 못 가른 제품 파일 · `철회` 키 판정 자료)"
+
+
+def _block(text: str, head: str) -> str:
+    """감사 요청 자료의 `### <head>` 블록 몸(다음 `###` 앞까지) — 없으면 빈 글."""
+    return text.partition(f"### {head}")[2].split("\n### ")[0] if f"### {head}" in text else ""
+
+
+def _product_run(td: str, *w1_product: "tuple[str, str]", w2_product: "tuple[tuple[str, str], ...]" = (),
+                 snap: "dict | None" = None) -> _Lane:
+    """w1(S1)이 V1(test_a)과 제품 `product.py` 고침을 · w2(S2)가 V2(test_b)와 `w2_product` 를 집행해 닫힌 레인 → 재상정 M1(G1′ 앞 —
+    명세 = 마지막 확정)."""
+    x = _Lane(td, snap or _snap(SL_V1, SL_V2))
+    x.win("바탕", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), *((SR_PROD, a, b) for a, b in w1_product))
+    x.win("바탕", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"), *((SR_PROD, a, b) for a, b in w2_product))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    return x
+
+
+def sr27(td: str) -> "list[str]":
+    """(길 나) 철회를 G1′ 앞에 — 재상정 M1 · 지금 확정에 V1 이 남은 채(명세 = 마지막 확정) `철회 --ref M1` 창이 test_a 를 되돌림 → close 0 ·
+    `withdrawn` 에 w1 의 V1 원소 · 키 `철회 test_a`(근거가 모두 뺀 항목인 V 는 확정 전에도 뺀 V · 남은 V 단위 대조에서도 빠짐)."""
+    x = _two_done(td)
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.open("SR27", "change", "S1", 0, " · 슬라이스 S1 · 까닭 철회(M1)", reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR27", 0, "개별 감사 1", absent=(SR_NOTE,))
+    got: dict = x.last()
+    x.need("SR27 withdrawn", [(e["window"], e["unit"], e["old"]) for e in got.get("withdrawn", [])]
+           == [(1, "test_a", {f"{TP}::test_a": [SL_A]})], got.get("withdrawn"))
+    x.need("SR27 키", _keys(got) == [("철회 test_a", ["기대 의미 그대로"])], got.get("dispositions"))
+    return x.fails
+
+
+def sr28(td: str) -> "list[str]":
+    """(길 나) 섞인 근거 V — V1 근거 `C3, C4` · 뺀 항목은 C3 만 → `철회 --ref C3` 되돌림 → close 2 + 까닭 줄(섞임 · 모두 뺀 항목인 V 만 ·
+    길 셋)."""
+    x = _two_done(td, _snap(dict(SL_V1, basis="C3, C4"), SL_V2))
+    x.items(adopted=["M2", "C3", "C4"], removed=["C3"])
+    x.open("SR28", "change", "S1", 0, reason="철회", ref="C3")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR28", 2, f"{TP} — {SR_NOTE}w1 이 집행한 V1(근거에 뺀 항목 C3 과 산 항목 C4 이 섞임) — 근거 항목이 모두 뺀 항목(C3) 안인 V "
+            "만 철회한다(항목이 살아 있는 V 지움은 결속만 옮긴다 · 섞인 근거 V 는 근거에서 뺀 항목을 지운 G1′ 으로 남기거나 산 항목도 재상정해 "
+            "함께 철회하거나 STOP)) — 지금 판정")
+    return x.fails
+
+
+def sr29(td: str) -> "list[str]":
+    """제품 되돌림 · 뒤 창 — w1 이 뺀 V1 몫으로 `product.py` 를 · w2(S2)도 같은 파일을 고침 → 철회가 시험과 w1 몫을 되돌림 → close 0 + 보고 줄
+    (그 뒤 다른 창도 바꿈 — 기계로 못 가름) + 감사 요청 «제품 되돌림» 절(w1 차분 · 철회 차분 · 남은 차분) · red 없음."""
+    x = _product_run(td, SR_RET, w2_product=(SR_OLD,))
+    x.open("SR29", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(SR_PROD, SR_RET[1], SR_RET[0])
+    x.close("SR29", 0, f"{SR_PROD} — {SR_BACK}그 뒤 다른 창도 이 파일을 바꿈 — 기계로 못 가름) — 감사 `철회` 키가 자료 «제품 되돌림» 으로 본다",
+            absent=(SR_NOTE, "red:"))
+    text: str = _request(x.repo, 3)
+    x.need("SR29 자료 절", SR_DATA in text, text[-1500:])
+    x.need("SR29 w1 차분", "+    return 10" in _block(text, f"`{SR_PROD}` — w1 의 제품 편집(w1 기준 → 바로 뒤 창 기준)"), text[-1500:])
+    x.need("SR29 철회 차분", "+    return 9" in _block(text, f"`{SR_PROD}` — 이 철회 창의 되돌림(창 기준 → 지금)"), text[-1500:])
+    return x.fails
+
+
+def sr30(td: str) -> "list[str]":
+    """verify 바닥 — 근거 `C3, C4` 인 V1 이 지금 확정에 남은 채 C3 재상정(G1′ 없음) → verify 2 «V1 근거의 뺀 항목 C3 이 지금 확정에
+    남았다»(섞인 근거도) · 재상정 전 verify 는 green."""
+    x = _two_done(td, _snap(dict(SL_V1, basis="C3, C4"), SL_V2))
+    x.verify("SR30 재상정 전", 0, "요약: 동작 보존 green")
+    x.items(adopted=["M2", "C3", "C4"], removed=["C3"])
+    x.verify("SR30", 2, "V1 근거의 뺀 항목 C3 이 지금 확정에 남았다 — 그 항목을 걷는 G1′(재상정 반영 · 바꿈 · 섞인 근거면 배너)이 없다"
+             "(뺀 항목만이 근거인 V 의 집행된 몫은 그 앞에 `--reason 철회` 창으로 되돌린다)")
+    return x.fails
+
+
+def sr31(td: str) -> "list[str]":
+    """0T 철회 창 — 0T 창은 제품을 바꾸지 않아 제품 되돌림 보고 줄 · 자료 절이 없다(update 행 M3 을 뺀 확정 → 0T `철회 --ref M3` → close 0)."""
+    plan = _plan("0T", "0C", "0F", "S1")
+    row = (f"{SL_THIRD}::test_t", None)
+    x = _Lane(td, _snap(SL_V1, update=(row,)), plan=plan)
+    x.win("SR31", 1, "test", "0T", (SL_THIRD, SL_A, "assert product() == 9.0"))
+    x.win("SR31", 2, "change", "S1", (TP, SL_A, "assert product() == 10"), (SR_PROD, *SR_RET))
+    x.items(adopted=["M1", "M3"], removed=["M3"])
+    x.open("SR31", "test", "0T", 0, reason="철회", ref="M3")
+    x.edit(SL_THIRD, "assert product() == 9.0", SL_A)
+    x.close("SR31", 0, "개별 감사 1", absent=(SR_NOTE, SR_BACK, "red:"))
+    x.need("SR31 자료 절 없음", SR_DATA not in _request(x.repo, 3), "")
+    return x.fails
+
+
+def sr32(td: str) -> "list[str]":
+    """제품 되돌림 일부만 — w1 이 뺀 V1 몫으로 제품 두 자리(`return` · `class Old`)를 고침 → 철회가 시험과 `return` 만 되돌림 → close 0 + 보고
+    줄(건드렸으나 w1 기준과 다름) + 자료 «남은 차분(w1 기준 → 지금)» 에 남은 `class Old` 고침만(감사 `철회` 키 몫)."""
+    x = _product_run(td, SR_RET, SR_OLD)
+    x.open("SR32", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(SR_PROD, SR_RET[1], SR_RET[0])
+    x.close("SR32", 0, f"{SR_PROD} — {SR_BACK}철회 창이 건드렸으나 w1 기준 원문과 다름 — 일부만 되돌렸거나 산 항목 몫을 남김 — 기계로 못 가름)",
+            absent=(SR_NOTE, "red:"))
+    text: str = _request(x.repo, 3)
+    left: str = _block(text, f"`{SR_PROD}` — 남은 차분(w1 기준 → 지금)")
+    x.need("SR32 남은 차분", "-    pass" in left and "+    y = 2" in left and "return 10" not in left and "-    return" not in left, text[-1800:])
+    return x.fails
+
+
+def sr33(td: str) -> "list[str]":
+    """감사 결속 — SR32 꼴 철회(G1′ 뒤 차례) close 0 → 감사 → verify green → 같은 철회 창에서 제품을 다시 바꿈 → close 다시 0 · `철회 test_a`
+    키 후 digest 가 바뀜(자료 파일 지금 digest 를 섞음) → 앞 감사 기록이 맞지 않아 verify red."""
+    x = _product_run(td, SR_RET, SR_OLD)
+    x.bind(_snap(SL_V2), 1, SL_PLAN, {"S1": {"v_removed": ["V1"]}})
+    x.open("SR33", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(SR_PROD, SR_RET[1], SR_RET[0])
+    x.close("SR33", 0, SR_BACK)
+    first: "list[str]" = [k for d in x.last().get("dispositions", []) for k in d["keys"]]
+    x.audit(3)
+    x.verify("SR33 감사 뒤", 0, "요약: 동작 보존 green")
+    x.edit(SR_PROD, SR_RET[0], "    return 11\n")
+    x.close("SR33 다시", 0, SR_BACK)
+    again: "list[str]" = [k for d in x.last().get("dispositions", []) for k in d["keys"]]
+    x.need("SR33 키 후 digest 바뀜", len(first) == len(again) == 1 and first[0].split(" · 후 ")[0] == again[0].split(" · 후 ")[0]
+           and first != again, (first, again))
+    x.verify("SR33 제품 다시 바꾼 뒤", 2)
+    return x.fails
+
+
+def sr34(td: str) -> "list[str]":
+    """제품 되돌림 잊음 — w1 이 뺀 V1 몫으로 `product.py` 를 고침 → 철회가 시험만 되돌림 → close 2 «… 철회 창이 건드리지 않았다(… 산 항목
+    몫뿐이면 그 편집도 함께 되돌린 뒤 G2 잔존반송 창으로 다시 고치거나 STOP)» → 같은 창에서 제품도 되돌림 → close 다시 0 · 보고 줄 · 자료 절
+    없음."""
+    x = _product_run(td, SR_RET)
+    x.open("SR34", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR34", 2, f"{SR_PROD} — 뺀 항목 V 의 제품 편집이 남았다: w1 이 바꾼 이 파일을 철회 창이 건드리지 않았다(철회 창은 시험과 제품을 "
+            "함께 되돌린다 — 이 파일의 w1 편집이 산 항목 몫뿐이면 그 편집도 함께 되돌린 뒤 G2 잔존반송 창으로 다시 고치거나 STOP)")
+    x.edit(SR_PROD, SR_RET[1], SR_RET[0])
+    x.close("SR34 제품도", 0, "개별 감사 1", absent=(SR_NOTE, SR_BACK, "red:"))
+    x.need("SR34 자료 절 없음", SR_DATA not in _request(x.repo, 3), "")
+    return x.fails
+
+
+def sr35(td: str) -> "list[str]":
+    """철회 창 open 이 «명세 ≠ 마지막 확정» 으로 막히면 길 한 구(그 고침을 마지막 확정 판으로 되돌려 둔 채 · 판 바이트 없으면 STOP) — 다른 까닭
+    창의 같은 막힘에는 그 구가 없다."""
+    x = _two_done(td)
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    _respec(x, "# 명세\n\n재상정 반영으로 먼저 고친 처방.\n")
+    way: str = ("창을 열지(허용 표를 바꾸지) 않는다(철회 창은 명세가 마지막 확정 그대로일 때 연다 — 재상정 반영 · 바꿈 G1′ 로 명세를 이미 "
+                "고쳤으면 그 고침을 마지막 확정 판으로 되돌려 둔 채 철회 창을 열고 닫은 뒤 다시 고친다 · 그 판 바이트가 없으면(커밋 · 사본 없음) "
+                "STOP)")
+    x.open("SR35", "change", "S1", 1, SL_SHA, way, reason="철회", ref="M1")
+    x.check("SR35 잔존반송", _rguard(x.repo, "open", "--kind", "change", "--mode", "refactor", "--slice", "S1", "--reason", "편집고침",
+                                    "--ref", "코디:없음"), 1, SL_SHA, absent=("철회 창은 명세가",))
+    return x.fails
+
+
+def sr36(td: str) -> "list[str]":
+    """섞인 집행 창 — w1 이 뺀 V1(test_a)과 남은 V4(다른 파일 test_o · M2)를 함께 집행하며 `product.py` 를 고침 → 철회가 test_a 만 되돌리고
+    제품은 그대로 → close 0 + 보고 줄(남은 V 몫도 같은 창에서 집행 — 기계로 못 가름) + 자료 절(감사 `철회` 키가 판정 · red 아님)."""
+    v4 = dict(_vs("V4", f"{SL_OTHER}::test_o", SL_A), basis="M2 #1")
+    x = _Lane(td, _snap(SL_V1, v4, SL_V2))
+    x.win("SR36", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (SL_OTHER, SL_A, "assert product() == 10"), (SR_PROD, *SR_RET))
+    x.win("SR36", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.open("SR36", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.close("SR36", 0, f"{SR_PROD} — {SR_BACK}남은 V 몫도 같은 창에서 집행 — 기계로 못 가름)", absent=(SR_NOTE, "red:"))
+    x.need("SR36 자료 절", SR_DATA in _request(x.repo, 3), "")
+    return x.fails
 
 
 def b1(td: str) -> "list[str]":
@@ -6332,7 +6505,7 @@ SLICE_CASES: "dict[str, Callable[[str], list[str]]]" = {
         sw21b, sw22, sw22b, sw22c, sw23, sw24, sw25, sw26, sw27, sw28, sw29, sw30, sw30b, sw31, sw32, sw33, sw34, sw34b, sw35, sw36, sw37,
         sw38, sw39, sw40, sw41, sv1, sv2, sv3, sv4, sv5, sv6, sv7, sv8, sv9, sv10, sv11, sv12, sv12b, sv12c, sv12d, sv12e, sv12f, sv12g,
         sr1, sr2, sr3, sr4, sr5, sr6, sr7, sr8, sr9, sr10, sr11, sr12, sr13, sr14, sr15, sr16, sr17, sr18, sr19, sr20, sr21, sr22, sr23,
-        sr24, sr25, sr26)}
+        sr24, sr25, sr26, sr27, sr28, sr29, sr30, sr31, sr32, sr33, sr34, sr35, sr36)}
 BIND_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (b1, b2, b3, b4, b5)}
 ORIGIN_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (o1, o2)}
 STRICT_GROUPS: "dict[str, dict[str, Callable[[str], list[str]]]]" = {"slice": SLICE_CASES, "bind": BIND_CASES, "origin": ORIGIN_CASES}
@@ -6965,8 +7138,8 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("철회 — 정의 밖 줄 차례만 바뀜 거절 끔", "behavior_guard.py", "slice#SR19", (("        if now_a == now_b:\n", "        if False:\n"),)),
     ("철회 — 집행 창을 뺀 항목 V 집행과 무관하게 고름", "behavior_guard.py", "slice#SR25", (
         ("            for case, hit in got.mine.items():", '            for case, hit in last.get("approved_hits", {}).items():'),)),
-    ("철회 — 근거 항목 좁힘 끔(지금 확정에 없는 V 모두 뺀 V)", "behavior_guard.py", "slice#SR16", (
-        ('_basis_items(str(v.get("basis", ""))) & removed', "set(removed)"),)),
+    ('철회 — 뺀 V 를 근거에 뺀 항목이 하나라도 들면으로(섞인 근거도 뺀 V)', "behavior_guard.py", 'slice#SR28', (
+        ('    return bool(items) and items <= removed', '    return bool(items & removed)'),)),
     ("철회 — close 기록 withdrawn 안 적음", "behavior_guard.py", "slice#SR1+SR21", (('        closes[-1]["withdrawn"] = withdrawn', "        pass"),)),
     ("철회 — close 앞 창 누계에서 걷은 원소 안 뺌", "behavior_guard.py", "slice#SR21", (
         ('    prior: "list[tuple[dict, dict]]" = [(o, _live_last(m, c[-1], gone_index)) for m, o, c in every if c]',
@@ -6985,6 +7158,37 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("철회 — 꼴 틀린 withdrawn 을 건너뜀(실행 불능 끔)", "behavior_guard.py", "slice#SR24", (
         ('            raise RunError(f"철회 창 w{n} close 기록의 `withdrawn` 칸 꼴이 틀리다 — 걷은 집행 원소를 셀 수 없다") from None',
          "            continue"),)),
+    # 철회 G1′ 앞(길 나 · 2.46.10 ②-a 덧) — 뺀 V · 제품 되돌림 · verify 바닥 · 길 글
+    ("철회 — G1′ 앞 뺀 V(지금 확정에 남음)를 안 봄", "behavior_guard.py", "slice#SR27", (
+        ('        items: "set[str]" = _basis_items(str(v.get("basis", "")))\n        if _cut_v(v, removed):',
+         '        if vid in now_v:\n            continue\n        items: "set[str]" = _basis_items(str(v.get("basis", "")))\n'
+         "        if _cut_v(v, removed):"),)),
+    ("철회 — 남은 V 단위 대조에서 뺀 V 케이스를 안 뺌", "behavior_guard.py", "slice#SR27", (
+        ('                                 if not (entry.get("V") and set(entry["V"]) <= cut_ids)}', "                                 if True}"),)),
+    ("철회 — 철회 창 open 막힘에 길 한 구 끔", "behavior_guard.py", "slice#SR35", (('if reason == "철회" else "")', 'if False else "")'),)),
+    ("A5 — 슬라이스별 집행 red 에 재승인반영 길 끔", "behavior_guard.py", "slice#SV5", (
+        ('"(확정이 그 슬라이스에 V 를 더하거나 바꿨으면 `--reason 재승인반영 --ref <그 확정 시각>` 창으로 집행한다)")', '"")'),)),
+    ("철회 — 제품 되돌림 대조 끔", "behavior_guard.py", "slice#SR34", (
+        ("        withdraw_reds, more_notes, withdraw_data, pin = _withdraw_product(repo, accepted, read_then, read_now, dirs_w)",
+         '        withdraw_reds, more_notes, withdraw_data, pin = [], [], [], b""'),)),
+    ("철회 — 제품 잊음(철회 창이 안 건드림) red 갈래 끔", "behavior_guard.py", "slice#SR34",
+     (("                if now == here:\n", "                if False:\n"),)),
+    ("철회 — 섞인 집행 창 표지 안 봄", "behavior_guard.py", "slice#SR36", (
+        ('            if not src.get("mixed") and after == here:', "            if after == here:"),)),
+    ("철회 — 감사 요청 «제품 되돌림» 절 안 씀", "behavior_guard.py", "slice#SR29+SR36", (("        if withdraw_data:", "        if False:"),)),
+    ("verify 바닥 끔", "behavior_guard.py", "slice#SR30", (("            reds += _cut_left(folder, snap)", "            pass"),)),
+    ("verify 바닥을 근거가 모두 뺀 항목인 V 로 좁힘", "behavior_guard.py", "slice#SR30", (
+        ("        if gone:\n            reds.append(f\"{v['id']} 근거의 뺀 항목",
+         "        if gone and gone == _basis_items(str(v.get(\"basis\", \"\"))):\n            reds.append(f\"{v['id']} 근거의 뺀 항목"),)),
+    ("철회 — 건드렸으나 기준 원문과 다른 제품 파일도 red", "behavior_guard.py", "slice#SR32",
+     (("                if now == here:\n", "                if now != base:\n"),)),
+    ("철회 — 되돌림 끝난 제품 파일도 보고 줄", "behavior_guard.py", "slice#SR34", (("                if now == base:\n                    continue\n", ""),)),
+    ("철회 — 자료 «남은 차분» 블록 빠뜨림", "behavior_guard.py", "slice#SR32", (('*_udiff(base, now), ""]', '"(지움)"]'),)),
+    ("철회 — 철회 키 후 digest 에 자료 제품 파일 지금 digest 안 섞음", "behavior_guard.py", "slice#SR33", (
+        ("_digest(_withdraw_unit_bytes(b, u) + pin)", "_digest(_withdraw_unit_bytes(b, u))"),)),
+    ("철회 — 잊음 red 에 «함께 되돌린 뒤 G2 잔존반송» 길 끔", "behavior_guard.py", "slice#SR34", (
+        ('산 항목 몫뿐이면 그 편집도 함께 되돌린 뒤 G2 잔존반송 창으로 "\n                                "다시 고치거나 STOP)")',
+         '산 항목 몫뿐이면 "\n                                "STOP)")'),)),
 )
 
 

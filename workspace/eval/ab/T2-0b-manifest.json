@@ -746,11 +746,11 @@
         "codex-dddjango/skills/dddjango/SKILL.md": "faf25e09a45ad80b91d6267076a3a63809528b8915cd50371b3cbd06d8983f1b",
         "dddjango/commands/dddjango.md": "c574a766e468946194d679f330c30eafb76328a2563291436f8e32f045ff1f2f",
         "dddjango/commands/refactor.md": "c09a98e3fad8d9b75cca3b0160b2483601c89856d48d61eacad6cacd4101242d",
-        "dddjango/scripts/behavior_guard.py": "4335baf0177c7f8c74c4396c1da96264f1e8b18a48be27ccd8b2942abddc39f3",
+        "dddjango/scripts/behavior_guard.py": "4b7db796e206e7f22284225192f6b152005c49f7406c16dae02ec0c899062658",
         "dddjango/scripts/behavior_support.py": "1763c546abea4cff5401efbc99b209a34d03df17fc7167a1986f889eebc067d3",
         "dddjango/scripts/design_pregate.py": "8bba95b77096c6b838d2447e081ca5f0de478f40f126fcf5ab6b387288684fa7",
         "dddjango/scripts/pytest_probe/dddjango_collect_probe.py": "b95dd1a5581b1dc3320a8d9f0f1ac29c1cee28a68c02244abe3705cdee51833b",
-        "dddjango/scripts/refactor_audit.py": "238199cabde26cfe1b3f37ca38e5655cd15d98903547be44e4d8295c723b1986",
+        "dddjango/scripts/refactor_audit.py": "7bb63357ef45047f84ca59c5adb840b7916eed6bf428f4805aa53661d8796214",
         "dddjango/scripts/regen_core.py": "eaf002957dc5e2346e9cb15f249c393a83f2b8feae74d00ba207e17594b5f9a0",
         "dddjango/scripts/registry_gate.py": "8c0f380bc3833cdc326612e399cdbda47a15356357f8a5247ae881b77334ed91",
         "dddjango/scripts/rulepack.py": "f2144bc50f99cda8bc259a6250b642f605ffa7d1d5c1f8ebb57564cabce4abd3"
@@ -769,7 +769,7 @@
         "codex-dddjango/skills/dddjango/SKILL.md"
       ],
       "n_files": 11,
-      "tree_sha256": "a40ce659f2a25b30b48dae8d35673d029090e5f98d3f844a396be1d0f14f503f",
+      "tree_sha256": "6895f7452e41a1a1a31baf43bfeef2b3daaa37fb71851c3e755d80cdcd6d74f5",
       "why": "3암이 공유하는 실행 경로. 암 사이 차이는 스위치 둘뿐이어야 하고, 그 «둘뿐»을 성립시키는 것이 이 파일들의 동일성이다."
     },
     "plugin_payload": {
@@ -1021,11 +1021,11 @@
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
     "cache-codex": "83c061eb47b22c36426e30cedb06ed68b1e56af4781b6a4f8fc294dbefd55474",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.9/skills/dddjango/scripts",
-    "source-claude": "be88d01fb7234b911eba4f8b7eda255b6c87ca0d4210b5a1d313d7dc50311e09",
-    "source-codex": "be88d01fb7234b911eba4f8b7eda255b6c87ca0d4210b5a1d313d7dc50311e09"
+    "source-claude": "9a718f39023f50739164edbb11aad27cc52860710461907924d2cc64878e4e2c",
+    "source-codex": "9a718f39023f50739164edbb11aad27cc52860710461907924d2cc64878e4e2c"
   },
-  "sealed_commit": "ec09bc3d72b9b26c54d5d1a87e4da7a6d976be52",
-  "self_sha256": "6ecd6811f4e6fccd76d06332a0950f9be27e21e13d774625e5921d9f659549ff",
+  "sealed_commit": "1a81c7ab0e47ab535e4cc4284fcd30e4cd6a0437",
+  "self_sha256": "8909fe65b18aa18e1ab2d7a6dea7330697cb6ba989a93a0cf3d352689c428441",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

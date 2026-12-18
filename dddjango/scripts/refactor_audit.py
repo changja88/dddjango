@@ -3605,11 +3605,13 @@ def _utc(value: object) -> "datetime | None":
 class _PastWindow:
     """닫힌 변경 창 하나의 증거(F-B1R-5) — 번호 · open 기록 · 그 창에서 집행이 결속된 원소 {(V id, 갈래, 케이스, 동사, o): 덧값}."""
 
-    def __init__(self, n: int, opened: dict, where: str, executed: "dict[tuple, object]") -> None:
+    def __init__(self, n: int, opened: dict, where: str, executed: "dict[tuple, object]",
+                 basis: "dict[str, str] | None" = None) -> None:
         self.n: int = n
         self.opened: dict = opened
         self.where: str = where
         self.executed: "dict[tuple, object]" = executed
+        self.basis: "dict[str, str]" = basis or {}            # 결속 판 V id → 근거 칸(보존 red 의 길 꼬리)
 
 
 def _window_elements(snap: dict) -> "dict[tuple, list[tuple[str, object]]]":
@@ -3660,11 +3662,47 @@ def _strict_window_snap(folder: Path, opened: dict, guard: object) -> "dict | No
     return None
 
 
+def _basis_items(basis: str) -> "set[str]":
+    """V 근거 칸 → 항목 번호(`M<k>` · `B<k>` · `C<k>` · `C<a>~C<b>` 펼침) — 재상정 반영 대조와 같은 읽기."""
+    items: "set[str]" = set(re.findall(r"\b[MBC]\d+\b", basis))
+    for lo, hi in re.findall(r"C(\d+)\s*~\s*C(\d+)", basis):
+        items |= {f"C{k}" for k in range(int(lo), int(hi) + 1)}
+    return items
+
+
+def _keep_way(folder: Path, w: _PastWindow, vid: str, cut: list) -> str:
+    """보존 red 의 길 꼬리 — 근거 항목이 모두 뺀 항목인 V 면 «이 G1′ 앞에 철회 창» · 뺀 항목과 산 항목이 섞인 V 면 길 셋(뺀 항목 지운
+    G1′ 배너 · 산 항목도 재상정해 함께 철회 · STOP) · 요지 축소로 뺀 요지의 V 면 STOP · 그 밖 빈 글. `cut` = [뺀 항목, 요지 축소](처음 붉을
+    때 한 번 읽음)."""
+    items: "set[str]" = _basis_items(w.basis.get(vid, ""))
+    if not items:
+        return ""
+    if not cut:
+        cut += [scope_items(folder).removed, _scope(folder)[3]]
+    gone: "set[str]" = items & cut[0]
+    dropped: "list[str]" = [f"{mid} #{k}" for mid, k in re.findall(r"\b(M\d+)\s*#\s*(\d+)", w.basis.get(vid, ""))
+                            if mid in cut[1] and int(k) in cut[1][mid].dropped]
+    if dropped and not gone:
+        return (f"(요지 축소로 뺀 요지 {' · '.join(dropped)} 의 V 다 — 철회 창은 요지 단위를 받지 않는다(전체 제외 항목만): STOP)")
+    if gone == items:
+        sid: str = str(w.opened.get("slice") or "")
+        refs: str = ",".join(sorted(items))
+        return (f"(뺀 항목 {'·'.join(sorted(items))} 의 V 다 — 이 G1′ 앞에 원 슬라이스{' ' + sid if sid else ''} 의 "
+                f"`--reason 철회 --ref {refs}` 창으로 w{w.n} 기준 원문으로 되돌린 뒤 다시 돈다 · 명세를 이미 고쳤으면 그 고침을 마지막 확정 "
+                "판으로 되돌려 둔 채 철회 창을 연다)")
+    if gone:
+        return (f"(근거에 뺀 항목 {'·'.join(sorted(gone))} 과 산 항목 {'·'.join(sorted(items - gone))} 이 섞인 V 다 — 철회 창이 받지 "
+                "않는다: 근거에서 뺀 항목을 지운 G1′(배너 — 뺀 항목 몫이 같은 편집에 들었는지 배너 물음에 한 줄)으로 남기거나, 산 항목도 "
+                f"재상정해 `--ref {','.join(sorted(items))}` 철회 창으로 함께 되돌리거나, STOP)")
+    return ""
+
+
 def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
     """이 실행의 쓸 수 있는 닫힌 변경 창(F-B1R-5 · 설계 v2 §1-1 · §1-2) — 번호(정수) 차례 · 열린 창(그리고 `upto`) 앞만.
 
-    닫힌 창 = 마지막 close 판정 green · audit · 그 마지막 close 가 마지막 rebind 보다 엄격히 뒤(시각을 못 읽으면 안 씀 · close 기록의
-    판정 결속 칸은 보지 않는다 — rebind 와 close 다시가 같은 초면 behavior_guard 는 닫힌 창으로 보아도 여기서는 뺀다: 멈추는 쪽). 그 창
+    닫힌 창 = 마지막 close 판정 green · audit · rebind 한 창이면 그 마지막 close 가 rebind 뒤 결속으로 판정됨(close 기록에 판정 결속 칸이
+    있으면 behavior_guard `_stale_after_rebind` 로 가른다 — 같은 초도 가른다 · 칸 없는 앞 판 기록은 마지막 rebind 보다 시각이 엄격히 뒤 ·
+    시각을 못 읽으면 안 씀). 그 창
     `g1_digest` 의 `G1 변경판 확정` 줄 → 후보 → `_expected_applied` 로 결속 판을 되살려 `allow_table` 이 open allow 와 같을 때만
     쓴다(다르면 · 못 찾으면 안 씀 · open 기록에 없는 2.43.0 칸은 대조 밖 — `_same_allow`) · 엄격 창(open 기록에 `slice`)은 그 확정의
     반영판과 그 슬라이스 계획 행으로 되살린다(`_strict_window_snap`). 집행 결속은 그 결속 판의 원소마다 —
@@ -3745,7 +3783,11 @@ def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
         closed_at = _utc(last["closed"])
         if not isinstance(rebinds, list) or closed_at is None:
             continue
-        if rebinds:
+        if rebinds and "g1_digest" in last:              # 판정 결속 칸이 있는 close(2.46.9 ~) — behavior_guard 와 같은 잣대(같은 초도)
+            guard = guard or _guard_module()
+            if guard._stale_after_rebind(opened, closes):
+                continue                                     # rebind 앞 결속으로 판정 — 증거로 쓰지 않는다
+        elif rebinds:
             at = _utc(rebinds[-1].get("at")) if isinstance(rebinds[-1], dict) else None
             if at is None or not closed_at > at:
                 continue                                     # rebind 뒤 판정이 아니다 — 증거로 쓰지 않는다
@@ -3797,7 +3839,7 @@ def _closed_windows(folder: Path, upto: "int | None") -> "list[_PastWindow]":
             if done:
                 for vid, extra in owners:
                     executed[(vid, kind, case, verb, o)] = extra
-        out.append(_PastWindow(n, opened, open_path.name, executed))
+        out.append(_PastWindow(n, opened, open_path.name, executed, {v["id"]: str(v.get("basis", "")) for v in snap.get("V", [])}))
     return out
 
 
@@ -3967,12 +4009,14 @@ def _semantic_reds(project: Path, folder: Path, spec: SpecChanges,
                     if old is not None and _SPACE.sub("", old) not in flat:
                         reds.append(f"{tag} 바뀌는 기대 «{old[:60]}» 원문이 기준 판 케이스에 없다"
                                     + (f"({where})" if key else consumed_by(v.vid, t.case, t.verb, old)))
+    cut: list = []                                           # 뺀 항목 · 요지 축소(처음 붉을 때 한 번 읽음)
     for w in past:                                           # §1-4 집행된 원소의 보존
         for (vid, kind, case, verb, o), extra in sorted(w.executed.items(), key=lambda kv: str(kv[0])):
             if (vid, kind, case, verb, o, extra) not in now_elements:
                 what: str = (f"«{o}»" if kind == "old" else "add 케이스" if kind == "add" else "remove 케이스" if kind == "remove"
                              else f"기대 추가 {extra}")
-                reds.append(f"닫힌 창 w{w.n} 에서 집행된 {vid} 원소({case} · {what})가 지금 명세에 없다 — 집행된 원소는 다시 쓰지 않는다")
+                reds.append(f"닫힌 창 w{w.n} 에서 집행된 {vid} 원소({case} · {what})가 지금 명세에 없다 — 집행된 원소는 다시 쓰지 않는다"
+                            + _keep_way(folder, w, vid, cut))
     bc: str = _run_bc(folder)
     owned: "dict[str, tuple[str, ...]]" = (_lane_edit_paths(project, bc)
                                            if any(e["kind"] in DEPS_EDIT_KINDS for e in spec.edits) else {})
