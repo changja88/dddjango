@@ -2371,7 +2371,7 @@
       ]
     },
     "dddjango/agents/discipline-reviewer.md/s005/b5": {
-      "h": "c4bf83217a979a2e",
+      "h": "cb60bbc0bf4391cc",
       "n": 1,
       "works": [
         "R-0897",
@@ -3418,7 +3418,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s006/b11": {
-      "h": "8a0485de6d448496",
+      "h": "4d060c62558a55cf",
       "n": 2,
       "works": [
         "R-3486",
@@ -4321,7 +4321,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b11": {
-      "h": "b3d2721fd6e3da5a",
+      "h": "350103e58905ead2",
       "n": 15,
       "works": [
         "R-3533",
@@ -4365,7 +4365,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b14": {
-      "h": "665fd138de2d1219",
+      "h": "562efef4e3a63a5c",
       "n": 6,
       "works": [
         "R-3587",
@@ -4381,7 +4381,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b15": {
-      "h": "e526081098fdf4e6",
+      "h": "8b812c3f1274490b",
       "n": 4,
       "works": [
         "R-3535",
@@ -15118,7 +15118,7 @@
     },
     {
       "path": "ontology/rules/agent-discipline-reviewer.ttl",
-      "sha256": "cb8bf716f8a19ab5fa5e78957fa76df18b7442e1def4178636b1ee9382461f6f"
+      "sha256": "d2b5a2dc2a16b6be8e001fae747e716c16af4f4da8967643c2dccbe680ff6ecf"
     },
     {
       "path": "ontology/rules/architecture-api-final.ttl",
@@ -15146,7 +15146,7 @@
     },
     {
       "path": "ontology/rules/command-dddjango.ttl",
-      "sha256": "9931da36e1fe526f19a12fb99deeabdc62337483f92161c7b5507d0258a1fdeb"
+      "sha256": "e156f5ae79443e25d3c5d56a40f3536b60ce379c62ce89d7de35d19bd995ff27"
     },
     {
       "path": "ontology/rules/discipline-cleancode-final.ttl",
@@ -84331,8 +84331,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3498@2026-11-25",
-      "label": "슬라이스 0 제외 STOP·오탐 STOP 답은 ⓐ 재상정 절 append(그 STOP 의 기록·결정 칸 = 처분 이름(선택지 문구·강조 아님) · 첫 낱말 닫힌 어휘 6 — 요지 축소 포함) — ⓐ 동결 예외·사후 개정 아님 · 명세 반영은 architect 재호출(확정 뒤면 G1 ⑥ 재상정 반영 길로 새 확정 줄) · 보탬 항목도 이 절로 뺌 · 남은 ⓐ(보탬 포함)·불편 0 인 정리 요청은 종료",
+      "expression": "https://numchida.com/ns/djr#R-3498@2026-12-18",
+      "label": "슬라이스 0 제외 STOP·오탐 STOP 답은 ⓐ 재상정 절 append(그 STOP 의 기록·결정 칸 = 처분 이름(선택지 문구·강조 아님) · 첫 낱말 닫힌 어휘 6 — 요지 축소 포함) — ⓐ 동결 예외·사후 개정 아님 · 명세 반영은 architect 재호출(확정 뒤면 G1 ⑥ 재상정 반영 길로 새 확정 줄 · 확정 뒤 반영 전 집행된 몫은 철회 창 먼저) · 보탬 항목도 이 절로 뺌 · 남은 ⓐ(보탬 포함)·불편 0 인 정리 요청은 종료",
       "norm_kind": "Obligation",
       "order_rank": 1225,
       "overrides": [],
@@ -85039,8 +85039,8 @@
       "block_order": 15,
       "checkers": [],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3536@2026-11-25",
-      "label": "M>0 이거나 보탬 잔존 m>0 → 원 창 종류(0T|0C|0F|변경) · 원 슬라이스(지금 계획에서 지운 행이어도) 새 창(--reason 잔존반송 --ref) 반송 1회 → close → residual 재실행(반송이 코드를 바꿨으면 5번 감사·테스트·suite·6번 게이트 재실행 뒤에만 G2) → 그래도 남으면 ⓐ 재상정 STOP(보탬 항목도 · 뺀 항목 변경은 --reason 철회 창 · 확정 뒤 명세 반영은 재상정 반영 길 새 확정 줄 뒤)",
+      "expression": "https://numchida.com/ns/djr#R-3536@2026-12-18",
+      "label": "M>0 이거나 보탬 잔존 m>0 → 원 창 종류(0T|0C|0F|변경) · 원 슬라이스(지금 계획에서 지운 행이어도) 새 창(--reason 잔존반송 --ref) 반송 1회 → close → residual 재실행(반송이 코드를 바꿨으면 5번 감사·테스트·suite·6번 게이트 재실행 뒤에만 G2) → 그래도 남으면 ⓐ 재상정 STOP(보탬 항목도 · 뺀 항목 변경은 --reason 철회 창을 먼저 닫은 뒤 명세 반영(확정 뒤면 재상정 반영 길 새 확정 줄)) · G2 앞 resolution --gate",
       "norm_kind": "Obligation",
       "order_rank": 1544,
       "overrides": [],
@@ -86952,8 +86952,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3642@2026-12-17",
-      "label": "G1 ⑥ pre-gate·arrange·resolution --gate·changes --gate exit 0 → G1 변경판 확정 <시각> · digest · 후보 · 명세 sha 줄(창 결속 기준 — open·rebind·close·suite·verify 가 digest 와 명세 sha 대조 · sha 빠지면 실행 불능 · sha 없는 줄은 옛 후보만) · --gate 는 ⑤ 다시 · 무배너 길 둘(G1 답 반영 · 재상정 반영) · 확정 뒤 반송·그 밖 명세 바뀜은 G1′ 배너 · G1′ 같은 순서 · 열린 창 중이면 changes 모든 꼴(기본·--candidate·--applied·--gate)에 --baseline <그 창 w<n>-open.json>(집행이 결속된 원소는 그 창 기준선) · 확인 뒤 열린 창·마지막으로 닫은 창(다음 창 전)이 follow/change 이고 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 rebind(닫은 창은 rebind 뒤 다음 창 전에 close 다시 · test/code 는 close 가 확정 대조 · 그 뒤 다른 창을 열었으면 재승인반영 창)",
+      "expression": "https://numchida.com/ns/djr#R-3642@2026-12-18",
+      "label": "G1 ⑥ pre-gate·arrange·resolution --gate·changes --gate exit 0 → G1 변경판 확정 <시각> · digest · 후보 · 명세 sha 줄(창 결속 기준 — open·rebind·close·suite·verify 가 digest 와 명세 sha 대조 · sha 빠지면 실행 불능 · sha 없는 줄은 옛 후보만) · --gate 는 ⑤ 다시 · 무배너 길 둘(G1 답 반영 · 재상정 반영) · 확정 뒤 반송·그 밖 명세 바뀜은 G1′ 배너 · G1′ 같은 순서 · 열린 창 중이면 changes 모든 꼴(기본·--candidate·--applied·--gate)에 --baseline <그 창 w<n>-open.json>(집행이 결속된 원소는 그 창 기준선) · 확인 뒤 열린 창·마지막으로 닫은 창(다음 창 전)이 follow/change 이고 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 rebind(닫은 창은 rebind 뒤 다음 창 전에 close 다시 · test/code 는 close 가 확정 대조 · 그 뒤 다른 창을 열었으면 재승인반영 창) · 재상정 반영 전 집행된 뺀 V 는 철회 창 먼저(집행된 원소 red 의 길 꼬리) · rebind 는 그 창 몫만 — 밖 닫힌 슬라이스 바뀜은 재승인반영 창",
       "norm_kind": "Obligation",
       "order_rank": 1540,
       "overrides": [],
@@ -87747,7 +87747,7 @@
       ],
       "document": "dddjango/agents/discipline-reviewer.md",
       "expression": "https://numchida.com/ns/djr#R-3686@2026-12-17",
-      "label": "개명 키 감사 — 개명 — 이름 뜻(기대 의미 그대로) · 이름 밖 편집 있음/없음·옛 글자 n자리 표지부터 · 옛 이름·옛 id 를 관찰하는 자리로 뜻이 바뀌면 다름 · 옮김 키 감사 — 원문 그대로인가 · 이름 → 옛 묶임/새 묶임 표에서 새 자리도 같은 것에 묶이는가(다르게 묶이거나 남은 시험의 풀이가 바뀌면 다름) · 철회 키 감사 — 철회 <단위>(기대 의미 그대로 · 원문 복귀·뒤 창 안 바꿈은 장치 확인) · 가리킨 뺀 항목의 편집인지만(아니면 다름 «까닭 밖»)",
+      "label": "개명 키 감사 — 개명 — 이름 뜻(기대 의미 그대로) · 이름 밖 편집 있음/없음·옛 글자 n자리 표지부터 · 옛 이름·옛 id 를 관찰하는 자리로 뜻이 바뀌면 다름 · 옮김 키 감사 — 원문 그대로인가 · 이름 → 옛 묶임/새 묶임 표에서 새 자리도 같은 것에 묶이는가(다르게 묶이거나 남은 시험의 풀이가 바뀌면 다름) · 철회 키 감사 — 철회 <단위>(기대 의미 그대로 · 원문 복귀·뒤 창 안 바꿈은 장치 확인) · 가리킨 뺀 항목의 편집인지 · 제품 되돌림 자료면 뺀 몫이 되돌려졌고 남은 몫은 그대로인지(아니면 다름 «까닭 밖»)",
       "norm_kind": "Obligation",
       "order_rank": 787,
       "overrides": [],
@@ -89632,8 +89632,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3792@2026-11-25",
-      "label": "보탬 문 — G0 승인 뒤 G2 승인 전 늦게 찾은 대상 BC 안 · 이 실행이 내용을 고치지 않은 줄의 앵커 판 흠(ⓐ · 잔존 반송 · 이미 처분한 흠 · 검사기 빚 밖 · 규칙 문구에 잇는 것만)은 누가 찾았든 사용자 직접 물음(함께 고침 / 별도 요청 / 미룸 · 대리 · 미리 적은 일괄 답 불가 · 같은 흠 다시 안 물음) · 이 실행이 내용을 고친 줄 · 편집 때문에 틀리게 된 줄의 흠은 편집고침 · `## ⓐ 보탬 <시각>` 절 결정 줄 정형(B<n> · 쉼표 목록 · 바꿈 표지) · 보탬 = ⓐ 항목(N 밖 따로 셈) → 첫 G1 전이면 그 G1 · 뒤면 G1′ → 보탬 창 · 바꿈으로 빠진 항목은 철회 창으로 되돌림 · 별도 요청 · 미룸 = G2 배너",
+      "expression": "https://numchida.com/ns/djr#R-3792@2026-12-18",
+      "label": "보탬 문 — G0 승인 뒤 G2 승인 전 늦게 찾은 대상 BC 안 · 이 실행이 내용을 고치지 않은 줄의 앵커 판 흠(ⓐ · 잔존 반송 · 이미 처분한 흠 · 검사기 빚 밖 · 규칙 문구에 잇는 것만)은 누가 찾았든 사용자 직접 물음(함께 고침 / 별도 요청 / 미룸 · 대리 · 미리 적은 일괄 답 불가 · 같은 흠 다시 안 물음) · 이 실행이 내용을 고친 줄 · 편집 때문에 틀리게 된 줄의 흠은 편집고침 · `## ⓐ 보탬 <시각>` 절 결정 줄 정형(B<n> · 쉼표 목록 · 바꿈 표지) · 보탬 = ⓐ 항목(N 밖 따로 셈) → 첫 G1 전이면 그 G1 · 뒤면 G1′ → 보탬 창 · 바꿈으로 빠진 항목은 철회 창으로 먼저 되돌린 뒤 명세 몫을 걷음(G1′) · 별도 요청 · 미룸 = G2 배너",
       "norm_kind": "Obligation",
       "order_rank": 1542,
       "overrides": [],
@@ -89672,7 +89672,7 @@
       ],
       "document": "dddjango/commands/dddjango.md",
       "expression": "https://numchida.com/ns/djr#R-3794@2026-12-17",
-      "label": "창 까닭 닫힌 목록 — 편집고침·검사반영·잔존반송·철회·끝맞춤·정렬맞춤·재승인반영·보탬 밖 까닭과 까닭 없는 지난 차례 창 금지 · 까닭마다 종류·슬라이스(편집고침·검사반영 = 그 편집이 걸린 슬라이스 · 끝맞춤·정렬맞춤 0C 는 계획에 없어도 됨)·--ref 판형(끝맞춤·정렬맞춤은 ref 없음) · 편집고침 = 이 실행이 내용을 고친 줄의 흠(앵커 판부터 있었어도)·편집 때문에 틀리게 된 줄의 흠·변경 창 밖 감사 다름 철회 · 철회 = 뺀 항목 변경 · 시험 쪽은 집행 창 기준 원문 복귀만(단위 = 최상위 정의·머리 그대로인 클래스는 메서드·정의 밖 줄은 줄 단위 · 집행 뒤 다른 창 안 바꿈 · 남은 V 케이스 단위·재료 아님 · 파일 집행 창 하나) · 키 철회 <단위> · 되돌린 집행은 집행 셈에서 빠짐 · 못 받으면 까닭 줄·지금 판정 · 철회 창은 창 단위 미검출 밖 · 마이그레이션 지움 STOP · 재승인반영 = 새 확정이 앞 확정과 견줘 바꾼 슬라이스의 더함·바뀜 몫만(빠짐은 결속만 옮김 · 안 바꿨으면 안 열림) · 보탬 = ⓐ 보탬 B 항목 · 까닭 창은 차례를 옮기지 않음 · 변경 창은 까닭이 있어도 그 슬라이스 몫만 · framework 새 모듈은 차례 안 0C 창 · S 뒤 고침은 code 까닭 창 여섯",
+      "label": "창 까닭 닫힌 목록 — 편집고침·검사반영·잔존반송·철회·끝맞춤·정렬맞춤·재승인반영·보탬 밖 까닭과 까닭 없는 지난 차례 창 금지 · 까닭마다 종류·슬라이스(편집고침·검사반영 = 그 편집이 걸린 슬라이스 · 끝맞춤·정렬맞춤 0C 는 계획에 없어도 됨)·--ref 판형(끝맞춤·정렬맞춤은 ref 없음) · 편집고침 = 이 실행이 내용을 고친 줄의 흠(앵커 판부터 있었어도)·편집 때문에 틀리게 된 줄의 흠·변경 창 밖 감사 다름 철회 · 철회 = 뺀 항목 변경 · 시험 쪽은 집행 창 기준 원문 복귀만(단위 = 최상위 정의·머리 그대로인 클래스는 메서드·정의 밖 줄은 줄 단위 · 집행 뒤 다른 창 안 바꿈 · 남은 V 케이스 단위·재료 아님 · 파일 집행 창 하나) · 키 철회 <단위> · 되돌린 집행은 집행 셈에서 빠짐 · 못 받으면 까닭 줄·지금 판정 · 철회 창은 창 단위 미검출 밖 · 뺀 V = 근거 항목이 모두 뺀 항목(G1′ 앞에도) · 철회 창은 명세 = 마지막 확정일 때 · 시험과 제품 함께 되돌림(제품은 기계 대조 · 못 가르면 철회 키 자료) · 마이그레이션 지움 STOP · 재승인반영 = 새 확정이 앞 확정과 견줘 바꾼 슬라이스의 더함·바뀜 몫만(빠짐은 결속만 옮김 · 안 바꿨으면 안 열림) · 보탬 = ⓐ 보탬 B 항목 · 까닭 창은 차례를 옮기지 않음 · 변경 창은 까닭이 있어도 그 슬라이스 몫만 · framework 새 모듈은 차례 안 0C 창 · S 뒤 고침은 code 까닭 창 여섯",
       "norm_kind": "Prohibition",
       "order_rank": 1516,
       "overrides": [],
