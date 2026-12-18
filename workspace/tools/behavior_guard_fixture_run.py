@@ -6358,6 +6358,22 @@ def sr36(td: str) -> "list[str]":
     return x.fails
 
 
+def sr37(td: str) -> "list[str]":
+    """커밋하는 실행 — w1(S1)이 V1 과 제품 `product.py` 를 고치고 닫힌 뒤 산출물 폴더(`.dddjango/` — 창 · 감사 기록 · 명세)를 커밋 → w2(S2) →
+    재상정 M1 → 철회가 시험과 제품을 함께 되돌림 → close 0(제품 대조는 산출물 폴더를 보지 않는다 — 보고 줄 · red 없음)."""
+    x = _Lane(td, _snap(SL_V1, SL_V2))
+    x.win("SR37", 1, "change", "S1", (TP, SL_A, "assert product() == 10"), (SR_PROD, *SR_RET))
+    _git(x.repo, "add", "-A", "-f", ".dddjango")
+    _git(x.repo, "commit", "-qm", "산출물 폴더 커밋")
+    x.win("SR37", 2, "change", "S2", (TP, SL_B, "assert product() + 0 == 10"))
+    x.items(adopted=["M1", "M2"], removed=["M1"])
+    x.open("SR37", "change", "S1", 0, reason="철회", ref="M1")
+    x.edit(TP, "assert product() == 10", SL_A)
+    x.edit(SR_PROD, SR_RET[1], SR_RET[0])
+    x.close("SR37", 0, "개별 감사 1", absent=(SR_NOTE, SR_BACK, "제품 편집이 남았다", "red:"))
+    return x.fails
+
+
 def b1(td: str) -> "list[str]":
     """F4-205 — 확정 뒤 명세 글이 바뀌면(승인판 digest 같음) 네 종류 open 과 test · code · follow · change close 가 실행 불능."""
     fails: "list[str]" = []
@@ -6505,7 +6521,7 @@ SLICE_CASES: "dict[str, Callable[[str], list[str]]]" = {
         sw21b, sw22, sw22b, sw22c, sw23, sw24, sw25, sw26, sw27, sw28, sw29, sw30, sw30b, sw31, sw32, sw33, sw34, sw34b, sw35, sw36, sw37,
         sw38, sw39, sw40, sw41, sv1, sv2, sv3, sv4, sv5, sv6, sv7, sv8, sv9, sv10, sv11, sv12, sv12b, sv12c, sv12d, sv12e, sv12f, sv12g,
         sr1, sr2, sr3, sr4, sr5, sr6, sr7, sr8, sr9, sr10, sr11, sr12, sr13, sr14, sr15, sr16, sr17, sr18, sr19, sr20, sr21, sr22, sr23,
-        sr24, sr25, sr26, sr27, sr28, sr29, sr30, sr31, sr32, sr33, sr34, sr35, sr36)}
+        sr24, sr25, sr26, sr27, sr28, sr29, sr30, sr31, sr32, sr33, sr34, sr35, sr36, sr37)}
 BIND_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (b1, b2, b3, b4, b5)}
 ORIGIN_CASES: "dict[str, Callable[[str], list[str]]]" = {f.__name__.upper(): f for f in (o1, o2)}
 STRICT_GROUPS: "dict[str, dict[str, Callable[[str], list[str]]]]" = {"slice": SLICE_CASES, "bind": BIND_CASES, "origin": ORIGIN_CASES}
@@ -7189,6 +7205,8 @@ _NEW_MUTATIONS: "tuple[tuple[str, str, str, tuple[tuple[str, str], ...]], ...]" 
     ("철회 — 잊음 red 에 «함께 되돌린 뒤 G2 잔존반송» 길 끔", "behavior_guard.py", "slice#SR34", (
         ('산 항목 몫뿐이면 그 편집도 함께 되돌린 뒤 G2 잔존반송 창으로 "\n                                "다시 고치거나 STOP)")',
          '산 항목 몫뿐이면 "\n                                "STOP)")'),)),
+    ("철회 — 제품 되돌림 대조가 산출물 폴더(.dddjango/)도 봄", "behavior_guard.py", "slice#SR37", (
+        ("            if p.startswith(EXCLUDED_PREFIXES) or _is_test_refactor(p, dirs):", "            if _is_test_refactor(p, dirs):"),)),
 )
 
 
