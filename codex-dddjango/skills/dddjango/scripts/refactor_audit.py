@@ -3427,8 +3427,8 @@ def _g1_lines(folder: Path) -> "list[tuple[int, str]]":
 
 
 def _is_g1_head(line: str) -> bool:
-    """`#` 제목 줄이고 `G1 변경 결정` 을 담았나(판형과 무관 — 판형 밖이면 실행 불능을 내려고 넓게 잡는다)."""
-    return bool(re.match(r"^#+\s", line)) and G1_DECISION_HEAD in line
+    """`#` 제목 줄이고 `G1 변경 결정`(`G1′ 변경 결정` 도)을 담았나(판형과 무관 — 판형 밖이면 실행 불능을 내려고 넓게 잡는다)."""
+    return bool(re.match(r"^#+\s", line)) and G1_DECISION_HEAD in line.replace("G1′", "G1")
 
 
 def _is_g1_conf(line: str) -> bool:
@@ -4156,6 +4156,26 @@ def _run_bc(folder: Path) -> str:
     return Plan(folder / "audit" / audit_ts).bc
 
 
+_DECISION_START: "re.Pattern[str]" = re.compile(r"^[-*]?\s*(V\d+)\b")       # 결정 절 안 이 꼴 줄은 모두 결정 줄로 읽는다
+_DECISION_LINE: "re.Pattern[str]" = re.compile(r"^[-*]?\s*(V\d+)\s*·\s*결정\s*=\s*(바꾼다|안 바꾼다)\s*·\s*출처\s*=\s*(\S.*)$")
+_DECISION_FORM_RED: str = "refactor-scope.md {}행 G1 결정 줄이 `V<n> · 결정 = 바꾼다 | 안 바꾼다 · 출처 = …` 가 아니다"
+
+
+def _off_form_lines(lines: "list[tuple[int, str]]", start: int, level: int) -> "list[tuple[int, str]]":
+    """`start` 행 결정 절 안 `V<n>` 으로 시작하는데 결정 줄 판형 밖인 줄 → [(행, V)] — `_g1_decisions` 와 같은 잣대."""
+    out: "list[tuple[int, str]]" = []
+    for no, ln in lines:
+        if no <= start:
+            continue
+        hm = re.match(r"^(#+)\s", ln)
+        if hm and len(hm.group(1)) <= level:
+            break
+        vm = _DECISION_START.match(ln)
+        if vm and not _DECISION_LINE.match(ln):
+            out.append((no, vm.group(1)))
+    return out
+
+
 def _g1_decisions(folder: Path, upto: "int | None" = None) -> "tuple[str | None, dict[str, tuple[str, str, int]], list[str]]":
     """마지막(`upto` 행이 있으면 그 행 앞 마지막) `## G1 변경 결정 <시각> · 후보 digest <12>` 절 → (후보 digest, V → (결정, 출처, 행), 형식 red).
 
@@ -4175,11 +4195,11 @@ def _g1_decisions(folder: Path, upto: "int | None" = None) -> "tuple[str | None,
         hm = re.match(r"^(#+)\s", ln)
         if hm and len(hm.group(1)) <= level:
             break
-        if not re.match(r"^[-*]?\s*V\d+\b", ln):
+        if not _DECISION_START.match(ln):
             continue
-        m = re.match(r"^[-*]?\s*(V\d+)\s*·\s*결정\s*=\s*(바꾼다|안 바꾼다)\s*·\s*출처\s*=\s*(\S.*)$", ln)
+        m = _DECISION_LINE.match(ln)
         if not m:
-            reds.append(f"refactor-scope.md {no}행 G1 결정 줄이 `V<n> · 결정 = 바꾼다 | 안 바꾼다 · 출처 = …` 가 아니다")
+            reds.append(_DECISION_FORM_RED.format(no))
             continue
         if m.group(1) in out:
             reds.append(f"refactor-scope.md {no}행 {m.group(1)} 결정 줄이 둘 이상이다")
@@ -5116,8 +5136,9 @@ def _gate_applied_reds(folder: Path, now: dict, spec: SpecChanges) -> "list[str]
 
 
 class ConfirmOff(NamedTuple):
-    """마지막 `G1 변경판 확정` 줄 ↔ 결정 절 어긋남 — form: 그 절 결정 줄 판형 · 출처 · 앞 결정 옮김 / approval: 후보의 밖 동작 V 결정 줄 ·
-    확정 digest = 후보 − «안 바꾼다» V / late: 그 확정 뒤 결정 절의 답(V 마다 가장 뒤 답)이 확정 반영판과 다름."""
+    """마지막 `G1 변경판 확정` 줄 ↔ 결정 절 어긋남 — form: 그 절 결정 줄 판형 · 출처 · 앞 결정 옮김 · 그 뒤 결정 절의 판형 밖 `V<n>` 줄 /
+    approval: 후보의 밖 동작 V 결정 줄(판형 밖 줄의 V 는 form 몫) · 확정 digest = 후보 − «안 바꾼다» V / late: 그 확정 뒤 결정 절의 답(V 마다
+    가장 뒤 답)이 확정 반영판과 다름."""
     form: "list[str]"
     approval: "list[str]"
     late: "list[str]"
@@ -5127,12 +5148,15 @@ class ConfirmOff(NamedTuple):
 
 def confirm_reds(folder: Path) -> ConfirmOff:
     """마지막 `G1 변경판 확정` 줄이 그 결정 절 그대로인가(엄격 실행의 창 open · rebind · verify) — `changes --gate` exit 0 뒤에 쓴 줄이고
-    결정 줄을 그 뒤 고치지 않았으면 form · approval 은 늘 빈 목록. 결정 절 · 후보만 읽는다(명세 · 코드 · 재상정 줄은 안 읽는다)."""
+    결정 줄을 그 뒤 고치지 않았으면 form(그 뒤 결정 절의 판형 밖 줄 빼고) · approval 은 늘 빈 목록. 결정 절 · 후보만 읽는다(명세 · 코드 ·
+    재상정 줄은 안 읽는다)."""
     folder = Path(folder)
-    conf, cno, _hno, _hlv = _conf_positions(folder)[-1]
+    conf, cno, hno, hlv = _conf_positions(folder)[-1]
     _cand, answers, form = _g1_decisions(folder, cno)
+    lines: "list[tuple[int, str]]" = _g1_lines(folder)
+    broken: "set[str]" = {v for _no, v in _off_form_lines(lines, hno, hlv)}   # 판형 밖 줄로 답한 V — form 이 갈 길을 낸다
     cand: dict = load_candidate(folder, conf.candidate)
-    unasked: "set[str]" = {v["id"] for v in cand["V"] if "밖 동작" in v["kinds"]} - set(answers)
+    unasked: "set[str]" = {v["id"] for v in cand["V"] if "밖 동작" in v["kinds"]} - set(answers) - broken
     approval: "list[str]" = [f"후보의 밖 동작 {vid} 에 G1 결정 줄이 없다" for vid in sorted(unasked, key=lambda k: int(k[1:]))]
     denied: "set[str]" = {v for v, (d, _s, _n) in answers.items() if d == "안 바꾼다"}
     applied: dict = _expected_applied(cand, denied)
@@ -5140,11 +5164,11 @@ def confirm_reds(folder: Path) -> ConfirmOff:
         approval.append(f"확정 digest {conf.digest} ≠ G1 결정판 {snapshot_digest(applied)}(후보 {conf.candidate} − 안 바꾼 V "
                         f"{' · '.join(sorted(denied)) or '없음'})")
     kept: "set[str]" = {v["id"] for v in applied["V"]}
-    lines: "list[tuple[int, str]]" = _g1_lines(folder)
     final: "dict[str, tuple[str, str]]" = {}
     for no, level, at, _c in _decision_heads(folder):
         if no > cno:
             final.update({v: (d, at) for v, d in _section_decisions(lines, no, level).items()})
+            form += [_DECISION_FORM_RED.format(n) + f"(그 확정 뒤 `{G1_DECISION_HEAD} {at}` 절)" for n, _v in _off_form_lines(lines, no, level)]
     late: "list[str]" = [f"그 확정 뒤 `{G1_DECISION_HEAD} {at}` 절이 {v} 를 «{d}» 로 답했는데 확정에 {'남았다' if v in kept else '없다'}"
                          for v, (d, at) in sorted(final.items(), key=lambda kv: int(kv[0][1:])) if (d == "안 바꾼다") == (v in kept)]
     return ConfirmOff(form, approval, late, conf.at, conf.digest)

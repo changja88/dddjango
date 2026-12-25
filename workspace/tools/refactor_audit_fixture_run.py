@@ -5824,8 +5824,10 @@ def confirm_binding_cases(fails: "list[str]", td: Path) -> None:
     expect(fails, "RD-KB14 V2 를 뺀 확정", lane.confirm("20261006-0955"), 0)
     _kb_s1(fails, lane)
     lane.decide("20261006-1100", "- V2 · 결정 = 바꾼다 · 출처 = 본인 직접(1100)\n")
-    expect(fails, "RD-KB14 확정 뒤 절이 뺀 V2 를 «바꾼다» 로(④ ~ ⑥ 없음) → verify red", _kb_verify(lane), 2,
-           "V2 를 «바꾼다» 로 답했는데 확정에 없다")
+    expect(fails, "RD-KB14 확정 뒤 절이 뺀 V2 를 «바꾼다» 로(④ ~ ⑥ 없음) → verify red(재상정으로 뺀 항목 — 되살리지 못하는 갈 길)",
+           _kb_verify(lane), 2, "V2 를 «바꾼다» 로 답했는데 확정에 없다", "이 실행에서 되살리지 못한다", "새 결정 절에 «안 바꾼다» 를 받거나 STOP")
+    lane.decide("20261006-1200", KB_NO_V2.format("1200"))
+    expect(fails, "RD-KB14b 사용자에게 알려 새 결정 절 «안 바꾼다» → verify green", _kb_verify(lane), 0, KB_GREEN)
     lane = _kb_start(td, "kb15")
     lane.confirm("20261006-0955")
     _kb_s1(fails, lane)
@@ -5838,7 +5840,7 @@ def confirm_binding_cases(fails: "list[str]", td: Path) -> None:
     lane.parts.append("- V2 는 S2 에서 집행한다(메모)\n")
     lane.write()
     expect(fails, "RD-KB16 확정 뒤 결정 절 안 `V2 …` 메모 줄 → open 실행 불능(판형 갈 길)", lane.open("change", "--slice", "S1"), 1,
-           "결정 줄로 읽는다", "메모 줄이면 결정 절 밖으로 옮긴다")
+           "결정 줄로 읽는다", "메모 줄은 결정 절 밖으로 옮긴다")
     lane.parts[-1] = "\n## 진행 메모\n\n- V2 는 S2 에서 집행한다(메모)\n"
     lane.write()
     expect(fails, "RD-KB16b 그 줄을 결정 절 밖으로 → S1 open", lane.open("change", "--slice", "S1"), 0)
@@ -5877,6 +5879,63 @@ def confirm_binding_cases(fails: "list[str]", td: Path) -> None:
     _kb_hand(lane, "20261006-1010")
     expect(fails, "RD-KB19 한 케이스를 나눠 가진 V3 만 뺀 손 확정 → verify red(V 하나라도)", _kb_verify(lane), 2, "이 집행한 V3 몫",
            "같은 케이스의 남은 V2 몫은 그대로 둔다")
+    # 옛 원문을 바꾸는 밖 동작 V1(update) 집행 → «V1 안 바꾼다» · 철회 건너뛴 손 확정 → verify 집행 몫(옛 원문 갈래) → 글대로 철회 → green
+    two: str = "- V1 · 결정 = {0} · 출처 = 본인 직접({1})\n- V2 · 결정 = 바꾼다 · 출처 = 본인 직접({1})\n"
+    lane = JoinLane(td, "kb20")
+    lane.plan(vs=V1_TEXT.replace("내부 약속", "밖 동작").replace("update(coder)", "update(acceptance-tester)") + "  - 영향: 받는 쪽 0 · HTTP 소비 0\n"
+              + JN_V2, edits="없음\n", adm=JN_ADM.replace("update | coder", "update | acceptance-tester"))
+    lane.decide("20261006-0950", two.format("바꾼다", "0950"))
+    expect(fails, "RD-KB20 V1(밖 동작 · 옛 원문을 바꿈) · V2 확정", lane.confirm("20261006-0955"), 0)
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    lane.parts.append("\n## ⓐ 재상정 20261006-1000\n\n- M1 · 결정 = 별도 요청 · 사유 = V1 안 바꿈 · 출처 = 본인 직접(1000)\n")
+    lane.write()
+    lane.decide("20261006-1005", two.format("안 바꾼다", "1005"))
+    row = (f"| M1 | 1 | 규칙 이름 흩어짐 | 불가 | 변경 미승인 | refactor-scope.md:{_kb_line(lane, 'V1 · 결정 = 안 바꾼다')} — G1 결정 안 바꾼다 "
+           "| — | — |\n")
+    lane.plan(vs=JN_V2, edits="없음\n", res=row + CH_ROW_M2, plan=PL_HEAD + PL_S2,
+              adm="".join(ln for ln in JN_ADM.splitlines(keepends=True) if "규칙 함수 반환 기대" not in ln))
+    _kb_hand(lane, "20261006-1010")
+    expect(fails, "RD-KB20 V1 옛 원문을 바꾼 집행 뒤 철회를 건너뛴 손 확정 → verify red(집행 몫 — 옛 원문)", _kb_verify(lane), 2,
+           "이 집행한 V1 몫")
+    expect(fails, "RD-KB20b 글대로 철회 창(S1 · M1) open", lane.open("change", "--slice", "S1", "--reason", "철회", "--ref", "M1"), 0)
+    lane.commit(CW_POLICY, JN_POLICY, "철회")
+    expect(fails, "RD-KB20b 철회 창 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, 3)
+    expect(fails, "RD-KB20b changes --gate green", lane.ch("--gate"), 0)
+    expect(fails, "RD-KB20b verify → green", _kb_verify(lane), 0, KB_GREEN)
+    # 확정 뒤 결정 절의 답 줄이 판형 밖 — 뒤 절도 확정 절과 같은 판형 잣대(form) · 고치면 뒤 답 대조가 읽는다
+    for label, name, bad in (("RD-KB21", "kb21", "- V2 · 결정 = 안바꾼다 · 출처 = 본인 직접(1100)\n"),
+                             ("RD-KB21b", "kb21b", "- V2 안 바꾼다(사용자 1100)\n")):
+        lane = _kb_start(td, name)
+        lane.confirm("20261006-0955")
+        _kb_s1(fails, lane)
+        lane.decide("20261006-1100", bad)
+        expect(fails, f"{label} 확정 뒤 결정 절의 답 줄이 판형 밖 → S2 open 실행 불능(판형 갈 길)", lane.open("change", "--slice", "S2"), 1,
+               "가 아니다(그 확정 뒤 `G1 변경 결정 20261006-1100` 절)", "판형이 깨진 결정 줄은 판형대로 고치고")
+        expect(fails, f"{label} verify → red", _kb_verify(lane), 2, "가 아니다(그 확정 뒤 `G1 변경 결정 20261006-1100` 절)")
+    _kb_flip(lane, "- V2 안 바꾼다(사용자 1100)", KB_NO_V2.format("1100").rstrip("\n"))
+    expect(fails, "RD-KB21c 그 줄을 판형대로 → S2 open 실행 불능(뒤 답 갈 길)", lane.open("change", "--slice", "S2"), 1,
+           "V2 를 «안 바꾼다» 로 답했는데 확정에 남았다")
+    lane = _kb_start(td, "kb21d")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    lane.parts.append(f"\n## G1′ 변경 결정 20261006-1100 · 후보 digest {lane.cand}\n\n" + KB_NO_V2.format("1100"))
+    lane.write()
+    expect(fails, "RD-KB21d 확정 뒤 절 머리를 `## G1′ 변경 결정` 으로 → S2 open 실행 불능(머리 판형)", lane.open("change", "--slice", "S2"), 1,
+           "절 머리가 판형")
+    # 확정 절의 판형 밖 답 줄 + 손 확정 — 갈 길은 판형 하나(«결정 줄이 없다» 를 함께 내지 않는다) · 고치면 다음 어긋남 · 대리 답은 G1′ 배너
+    lane = _kb_start(td, "kb22", "- V2 · 결정 = 안바꾼다 · 출처 = 본인 직접(0950)\n")
+    _kb_hand(lane, "20261006-0955")
+    _jw_expect(fails, "RD-KB22 확정 절의 답 줄이 판형 밖 + 손 확정 → open 실행 불능(판형 갈 길만)", lane.open("change", "--slice", "S1"), 1,
+               "G1 결정 줄이 `V<n> · 결정 = 바꾼다 | 안 바꾼다 · 출처 = …` 가 아니다", "판형이 깨진 결정 줄은 판형대로 고치고",
+               absent=("G1 결정 줄이 없다",))
+    _kb_flip(lane, "결정 = 안바꾼다", "결정 = 안 바꾼다")
+    expect(fails, "RD-KB22b 그 줄을 판형대로 → open 실행 불능(새 확정 갈 길)", lane.open("change", "--slice", "S1"), 1, "≠ G1 결정판", KB_NEW)
+    lane = _kb_start(td, "kb22c", "- V2 · 결정 = 바꾼다 · 출처 = 코디네이터 판단\n")
+    _kb_hand(lane, "20261006-0955")
+    expect(fails, "RD-KB22c 대리 답(출처) + 손 확정 → open 실행 불능(줄만 고치지 않고 G1′ 배너로 묻는 갈 길)", lane.open("change", "--slice", "S1"),
+           1, "가 본인 직접 · 사용자 원문이 아니다", "줄만 고치지 않고 G1′ 배너로 그 V 를 물어")
 
 
 # ── 새-2 — 갈래 `framework 새 모듈` · `프로젝트 합성` 닫힌 목록 ───────────────────────────────────────
@@ -9724,6 +9783,17 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str] | tuple[str,
      "confirm_binding_cases", "behavior_guard.py"),
     ("확정 결속 — 갈 길 늘 «새 확정»(RD-KB4)", (('        ran: bool = any(o.get("g1_digest") == off.digest',
                                          '        ran: bool = False and any(o.get("g1_digest") == off.digest'),),
+     "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 뒤 결정 절 판형 대조 끔(RD-KB21)", (('            form += [_DECISION_FORM_RED.format(n) + f"(그 확정 뒤',
+                                              '            form += [] and [_DECISION_FORM_RED.format(n) + f"(그 확정 뒤'),),
+     "confirm_binding_cases"),
+    ("확정 결속 — 판형 밖 줄의 V 도 «결정 줄이 없다»(RD-KB22)", (("- set(answers) - broken", "- set(answers)"),), "confirm_binding_cases"),
+    ("확정 결속 — `G1′ 변경 결정` 머리를 결정 절로 안 읽음(RD-KB21d)",
+     (('G1_DECISION_HEAD in line.replace("G1′", "G1")', "G1_DECISION_HEAD in line"),), "confirm_binding_cases"),
+    ("확정 결속 — 집행 몫 대조가 옛 원문 갈래를 안 봄(RD-KB20)",
+     (('            if (set(hit.get("old", [])) & set(entry.get("expect_old", [])) or int(hit.get("add", 0)) > 0',
+       '            if (int(hit.get("add", 0)) > 0'),), "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 뒤 답 갈 길에서 «되살리지 못한다» 출구 지움(RD-KB14)", (('이 실행에서 되살리지 못한다 — "', '— "'),),
      "confirm_binding_cases", "behavior_guard.py"),
     ("확정 결속 — 갈 길 늘 «이미 집행»(RD-KB1)", (('        ran: bool = any(o.get("g1_digest") == off.digest',
                                           '        ran: bool = True or any(o.get("g1_digest") == off.digest'),),
