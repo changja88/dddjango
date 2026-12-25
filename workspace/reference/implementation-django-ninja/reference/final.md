@@ -690,7 +690,10 @@ version, namespace가 실제로 다른 계약 scope라면 G1에서 scope와 공�
 - `<Bc>ErrorCode(StrEnum)` 하나
 - 공통 `FrameworkErrorSchema`를 상속하고 slot 6의 식별자 필드 하나만 `<Bc>ErrorCode`로 좁히는 `<Bc>ErrorSchema` 하나
 - 반복해서 반환할 사건별 concrete `ErrorSchema` subclass
-- BC가 공개하는 모든 식별자 문자열 값은 프로젝트 전체 code-profile inventory에서 중복되지 않는 값
+- BC가 공개하는 모든 식별자 문자열 값. 자기 Enum 안에서 한 번만 선언하고, 프로젝트 전체 code-profile
+  inventory에서 다른 BC와 겹치지 않는다. 여러 BC가 같은 사건을 같은 뜻으로 공개하는 값만 예외다 — G1에서
+  slot 8 `공유 오류` 줄(값 · 그 값을 쓰는 code 프로필 BC 전부 · 뜻)로 승인받고, BC마다 자기 `<Bc>ErrorCode`에
+  같은 값으로 선언한다(공용 모듈로 올리거나 다른 BC에서 import하지 않는다)
 
 ```python
 # application/order/driving_layer/api/bc_error_schema.py

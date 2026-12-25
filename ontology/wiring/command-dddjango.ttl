@@ -1050,3 +1050,5 @@ djr:R-3795 djr:delegatedTo <https://numchida.com/ns/djr#a/command-dddjango> ;
 
 djr:R-3796 djr:delegatedTo <https://numchida.com/ns/djr#a/command-dddjango> ;
     djr:enforcedBy <https://numchida.com/ns/djr#c/behavior_guard.py> .
+
+djr:R-3801 djr:delegatedTo <https://numchida.com/ns/djr#a/command-dddjango> .

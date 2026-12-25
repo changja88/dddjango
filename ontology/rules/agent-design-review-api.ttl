@@ -1102,6 +1102,14 @@ djr:R-3780 a djr:Obligation ;
     prov:specializationOf djr:R-3780 ;
     djr:revision 1 .
 
+djr:R-3799 a djr:Obligation ;
+    skos:prefLabel "slot 8 — 공유 오류 줄의 뜻 대조(같은 사건 · 같은 클라이언트 할 일 · 적힌 status 차이의 까닭) · 다르면 blocker · BC 목록과 까닭 빠짐은 discipline-reviewer"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-3799@2026-12-25> .
+
+<https://numchida.com/ns/djr#R-3799@2026-12-25> a djr:Expression ;
+    prov:specializationOf djr:R-3799 ;
+    djr:revision 1 .
+
 <https://numchida.com/ns/djr#d/dddjango/agents/design-review-api.md> a djr:Document ;
     skos:prefLabel "agent-design-review-api"@ko .
 
@@ -1488,8 +1496,8 @@ djr:R-3780 a djr:Obligation ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/design-review-api.md/s006> ;
     djr:kind djr:kind-norm ;
     djr:order 9 ;
-    djr:statesNorm djr:R-2667, djr:R-2668, djr:R-2669, djr:R-2670 ;
-    djr:text "8. **`BC ErrorCode`**: `dddjango-code-json`은 client-distinguishable하고 observable한 최소 public code의 단일 string Enum인지 본다. 여러 internal failures는 한 code를 공유할 수 있고 같은 code에서 안정적이어야 할 body field는 slot 6/10이 지정한 것만 요구한다. `title` property를 발명하지 않는다. `preserve-established`는 observed profile-native code taxonomy/Enum 또는 evidenced `none | not applicable`인지 보고 BC Enum을 강제하지 않는다.\n"@ko .
+    djr:statesNorm djr:R-2667, djr:R-2668, djr:R-2669, djr:R-2670, djr:R-3799 ;
+    djr:text "8. **`BC ErrorCode`**: `dddjango-code-json`은 client-distinguishable하고 observable한 최소 public code의 단일 string Enum인지 본다. 여러 internal failures는 한 code를 공유할 수 있고 같은 code에서 안정적이어야 할 body field는 slot 6/10이 지정한 것만 요구한다. `title` property를 발명하지 않는다. `preserve-established`는 observed profile-native code taxonomy/Enum 또는 evidenced `none | not applicable`인지 보고 BC Enum을 강제하지 않는다. `dddjango-code-json`의 `공유 오류` 줄은 적힌 BC들의 사건과 클라이언트가 할 일이 정말 같은지 본다 — 다르면 blocker이고 다른 값을 쓰게 한다. status가 다른 까닭이 적혀 있으면 그 까닭으로도 같은 일인지 본다. BC 목록이 맞는지와 까닭이 빠졌는지는 discipline-reviewer가 본다.\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/design-review-api.md/s007> a djr:Section ;
     djr:headingSnapshot "## 경계"@ko ;

@@ -2520,6 +2520,14 @@ djr:R-3778 a djr:Obligation ;
     prov:specializationOf djr:R-3778 ;
     djr:revision 1 .
 
+djr:R-3798 a djr:Obligation ;
+    skos:prefLabel "slot 8 — 새로 더하는 code-json 값마다 다른 code 프로필 BC 와 대조한 결과(겹침 없음 · 공유 오류 줄) · 공유 오류는 같은 사건 · 같은 클라이언트 할 일만 · 줄에 그 값을 쓰는 BC 전부 · status 가 다르면 까닭 · concrete 이름은 BC 마다 다르게"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-3798@2026-12-25> .
+
+<https://numchida.com/ns/djr#R-3798@2026-12-25> a djr:Expression ;
+    prov:specializationOf djr:R-3798 ;
+    djr:revision 1 .
+
 <https://numchida.com/ns/djr#d/dddjango/agents/design-architect.md> a djr:Document ;
     skos:prefLabel "agent-design-architect"@ko .
 
@@ -2938,8 +2946,8 @@ djr:R-3778 a djr:Obligation ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/design-architect.md/s005> ;
     djr:kind djr:kind-norm ;
     djr:order 9 ;
-    djr:statesNorm djr:R-1609, djr:R-1610, djr:R-3778 ;
-    djr:text "8. **`BC ErrorCode`**: `dddjango-code-json`이면 error-BC별 단일 string Enum과 최소한의 literal public code 목록을 기록하며 public BC error가 없는 BC만 `none`일 수 있다. `preserve-established`이면 관찰된 profile-native code taxonomy/Enum artifact 또는 evidence가 있는 `none | not applicable`을 기록하고 `BC ErrorCode`를 강제하지 않는다. 공개 · 내부 두 scope 가 한 BC `ErrorCode` 를 쓰면 내부 창구만 쓰는 식별자도 공개 문서의 enum 에 보인다 — 가리려면 공개 창구가 선언하는 concrete 를 모두 `Literal` 로 좁힌다(의무 아님 · 공개 경로가 BC base 를 선언하면 가릴 수 없다). 가리지 않으면 내부 식별자를 더하는 일을 slot 4 의 공개 문서 변경으로 적는다.\n"@ko .
+    djr:statesNorm djr:R-1609, djr:R-1610, djr:R-3778, djr:R-3798 ;
+    djr:text "8. **`BC ErrorCode`**: `dddjango-code-json`이면 error-BC별 단일 string Enum과 최소한의 literal public code 목록을 기록하며 public BC error가 없는 BC만 `none`일 수 있다. `preserve-established`이면 관찰된 profile-native code taxonomy/Enum artifact 또는 evidence가 있는 `none | not applicable`을 기록하고 `BC ErrorCode`를 강제하지 않는다. 공개 · 내부 두 scope 가 한 BC `ErrorCode` 를 쓰면 내부 창구만 쓰는 식별자도 공개 문서의 enum 에 보인다 — 가리려면 공개 창구가 선언하는 concrete 를 모두 `Literal` 로 좁힌다(의무 아님 · 공개 경로가 BC base 를 선언하면 가릴 수 없다). 가리지 않으면 내부 식별자를 더하는 일을 slot 4 의 공개 문서 변경으로 적는다. `dddjango-code-json` 에서 이번 명세가 BC `ErrorCode` 에 새로 더하는 값(글자를 바꾼 값 포함)은 다른 code 프로필 BC 의 `ErrorCode` 값(이번 명세가 함께 더하는 값 포함)과 대조하고, 값마다 `겹침 없음(오류 모듈 n개 대조)` 또는 `공유 오류: <값> — <bc>, <bc>[, …] — <사건 · 클라이언트가 할 일>` 한 줄을 적는다. 공유 오류는 사건이 같고 클라이언트가 할 일도 같을 때만 쓰고, 아니면 다른 값을 쓴다. `<bc>` 는 BC 폴더 이름이고, 이 명세대로 구현한 뒤 그 값을 쓰는 code 프로필 BC 를 모두 적는다. status 가 다른 BC 가 있으면 그래도 같은 일인 까닭을 줄 끝에 적는다. 이미 여러 BC 에 있는 값은 BC 목록이 그대로면 적지 않아도 된다. 공유 오류의 concrete 클래스 이름은 BC 마다 다르게 짓는다.\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/design-architect.md/s006> a djr:Section ;
     djr:headingSnapshot "## 리뷰 반영·충돌 중재"@ko ;

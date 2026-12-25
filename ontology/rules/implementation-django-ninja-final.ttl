@@ -331,12 +331,18 @@ djr:R-0038 a djr:Obligation ;
     djr:revision 1 .
 
 djr:R-0039 a djr:Obligation ;
-    skos:prefLabel "BC 공개 식별자 문자열의 프로젝트 전역 유일성"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-0039@2026-08-19> .
+    skos:prefLabel "BC 공개 식별자 문자열 — 자기 Enum 안에서 한 번 · 다른 BC 와 겹침은 G1 이 승인한 공유 오류 줄만(BC 마다 자기 ErrorCode 에 선언)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-0039@2026-12-25> .
 
 <https://numchida.com/ns/djr#R-0039@2026-08-19> a djr:Expression ;
     prov:specializationOf djr:R-0039 ;
     djr:revision 1 .
+
+<https://numchida.com/ns/djr#R-0039@2026-12-25> a djr:Expression ;
+    prov:specializationOf djr:R-0039 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-0039@2026-08-19> ;
+    djr:revision 2 ;
+    djr:revisionKind djr:revision-amendment .
 
 djr:R-0040 a djr:Obligation ;
     skos:prefLabel "BC base 식별자 field의 공통 metadata 보존·Enum 좁힘"@ko ;
@@ -3900,7 +3906,7 @@ djr:R-3787 a djr:Permission ;
     djr:kind djr:kind-norm ;
     djr:order 12 ;
     djr:statesNorm djr:R-0039 ;
-    djr:text "- BC가 공개하는 모든 식별자 문자열 값은 프로젝트 전체 code-profile inventory에서 중복되지 않는 값\n\n"@ko .
+    djr:text "- BC가 공개하는 모든 식별자 문자열 값. 자기 Enum 안에서 한 번만 선언하고, 프로젝트 전체 code-profile\n  inventory에서 다른 BC와 겹치지 않는다. 여러 BC가 같은 사건을 같은 뜻으로 공개하는 값만 예외다 — G1에서\n  slot 8 `공유 오류` 줄(값 · 그 값을 쓰는 code 프로필 BC 전부 · 뜻)로 승인받고, BC마다 자기 `<Bc>ErrorCode`에\n  같은 값으로 선언한다(공용 모듈로 올리거나 다른 BC에서 import하지 않는다)\n\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2/b13> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2> ;

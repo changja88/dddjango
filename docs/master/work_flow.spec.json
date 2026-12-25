@@ -628,7 +628,7 @@
       "title": "온톨로지가 있는 곳",
       "items": [
         "커맨드 1 · 에이전트 7 · 스킬 11(SKILL.md+reference) = 30문서의 참조성 549절이 그래프의 렌더 투영물(graph-owned 마커)",
-        "규범 Work 3,797(의무 2,590 · 금지 796 · 예외 206 · 허용 168 · 우선 37) — rulepack.json도 works 3,797",
+        "규범 Work 3,801(의무 2,594 · 금지 796 · 예외 206 · 허용 168 · 우선 37) — rulepack.json도 works 3,801",
         "규범 수정은 ontology/rules/ 정본에서 → 게이트 → 렌더 재투영 → 원장(LEDGER) — graph-owned 절 직접 수정은 훅이 막는다",
         "rulepack은 리팩토링 모드의 refactor_audit가 리뷰어의 규범 인용을 대조할 때 읽는다 — 6′ 재생성 루프도 읽지만 기본 off"
       ]

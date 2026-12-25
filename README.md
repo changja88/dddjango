@@ -256,7 +256,8 @@ slot 6이 지정한 식별자 field 하나를 그 Enum으로 좁힌 `<Bc>ErrorSc
 `str`에서 자기 Enum으로 바꾸고 공통 annotation의 nullable 구조·required/default·`Field(...)`
 metadata를 보존한다. concrete는 새 필드·validator·`model_config`를 추가하지 않고, 필드를
 재선언할 때 annotation/nullability와 `Field(...)` metadata를 그대로 반복한 채 승인된 공통
-필드의 사건별 기본값만 고정한다.
+필드의 사건별 기본값만 고정한다. 여러 BC가 같은 사건을 같은 뜻으로 공개하는 식별자 값은
+설계 승인(G1)의 `공유 오류` 줄로 승인받아 BC마다 같은 값을 선언한다.
 
 ```python
 class OrderErrorCode(StrEnum):

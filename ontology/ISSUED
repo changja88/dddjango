@@ -3795,3 +3795,7 @@ R-3794	2026-11-25	rules/command-dddjango.ttl
 R-3795	2026-11-25	rules/command-dddjango.ttl
 R-3796	2026-11-25	rules/command-dddjango.ttl
 R-3797	2026-11-25	rules/agent-discipline-reviewer.ttl
+R-3798	2026-12-25	rules/agent-design-architect.ttl
+R-3799	2026-12-25	rules/agent-design-review-api.ttl
+R-3800	2026-12-25	rules/agent-discipline-reviewer.ttl
+R-3801	2026-12-25	rules/command-dddjango.ttl

@@ -264,3 +264,5 @@ djr:R-3739 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-ap
 djr:R-3779 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api> .
 
 djr:R-3780 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api>, <https://numchida.com/ns/djr#a/command-dddjango> .
+
+djr:R-3799 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api> .
