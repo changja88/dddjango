@@ -370,11 +370,7 @@
     "codex": {
       "checked": 35,
       "mismatch": [
-        "codex-dddjango/skills/dddjango-design-architect/SKILL.md",
-        "codex-dddjango/skills/dddjango-design-review-api/SKILL.md",
-        "codex-dddjango/skills/dddjango-discipline-reviewer/SKILL.md",
-        "codex-dddjango/skills/dddjango/SKILL.md",
-        "codex-dddjango/skills/implementation-django-ninja/references/final.md"
+        "codex-dddjango/.codex-plugin/plugin.json"
       ],
       "missing": [],
       "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.10",
@@ -782,7 +778,7 @@
       "files": {
         ".agents/plugins/marketplace.json": "bc134ae724e1e23019506c756bc3d2a0e6dfdc25f7dbaf55881e7edf173457f9",
         ".claude-plugin/marketplace.json": "2ab8baa47e88eb8fd0b51644b7e1e422c6e3f194520476db4ee1b1a8a693c4c4",
-        "codex-dddjango/.codex-plugin/plugin.json": "c480ddf87df8c627dc26334b70916422fc9e9b24b6fd2d56a6f0984eb7402445",
+        "codex-dddjango/.codex-plugin/plugin.json": "53f278f42861e08b1d6db67b2d96269bb17797957cecabaa29ff2c54f57838e6",
         "codex-dddjango/skills/architecture-api/SKILL.md": "9c84f2980580cf67385b1b3905693f0db364a6796903a67242698be27ac64c03",
         "codex-dddjango/skills/architecture-api/references/final.md": "dfd649ab8b4fe5b259908c302f40ffd1a574b532a65cfef365570fb7b869d650",
         "codex-dddjango/skills/architecture-db/SKILL.md": "b1560b89855acd55e0722ddd0ad7e808b4679adb899d1b75364bb4ffe8521e1d",
@@ -816,7 +812,7 @@
         "codex-dddjango/skills/implementation-django/references/final.md": "455118a85120830d2dc36bfe8f4d63efd398dca9ac711b42085767baa223f03d",
         "codex-dddjango/skills/implementation-python/SKILL.md": "0174757ef864c0072ea2dcce511ea15dc43525cd66466b656adfd4de9f0f159b",
         "codex-dddjango/skills/implementation-python/references/final.md": "1f4478a6524fee722042945a7954a997cbff78b31287cab9c098d5fe1385d004",
-        "dddjango/.claude-plugin/plugin.json": "4652f46b7193bf458114f41f876f560c797c4ee0743cd4f3f8c80117efda307e",
+        "dddjango/.claude-plugin/plugin.json": "cde10045538b6ddbc3543f39337e99e722671e917e168ab8084fde9c01b4210b",
         "dddjango/agents/acceptance-tester.md": "38cd2023dfd3e30e4669b63f38ded791172ce9d3456c22586cd96bdac91f4c75",
         "dddjango/agents/coder.md": "5c171f9de6cbd7bef833caf540c777a6ee101e93c723e38ac7e050897060bc0f",
         "dddjango/agents/design-architect.md": "8fec02ed7646f3f4692bc4aad74f384ec4a7849a13f9ba632502cdeba601a8d7",
@@ -858,7 +854,7 @@
         ".agents/plugins/marketplace.json"
       ],
       "n_files": 66,
-      "tree_sha256": "74a2419b2e8182cb62142a077d679f4070a94697fcea0439efc301c4a46a9e46",
+      "tree_sha256": "2609350bbda57ebc278a29fa3a9bf80b10528ba710c06e2b84839c053c0c06df",
       "why": "절차서가 **부르는 것들**. 서브에이전트 정의와 규범 산문(`references/final.md`)이 여기 있다 — 그중 ninja §6.1·§6.2 와 ddd §3.2 는 파일럿 이관 대상 클러스터 그 자체다. 절차서만 동결하고 이것들을 두면 봉투만 봉인하고 내용물을 열어 둔 것이다. 산문이 런 사이에 바뀌면 세 암이 같은 규범을 상대한 것이 아니게 되고, `coder.md` 한 줄이 바뀌면 처치와 무관하게 산출물이 달라진다."
     },
     "preregistration": {
@@ -875,7 +871,7 @@
     "protocol": {
       "files": {
         "Makefile": "33c415d9eb14426252487b1260e47c003e97a68fb6a38dfe73472f8c3a3aed6a",
-        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "3eb39dd1fa8986e5086122890428559fec3dc778f76675039b154738abec9e17",
+        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "826b75517da16d4acf76ead8e05834ccd2ef8d2b919066c4d1f2ffc92815488f",
         "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a1e7f8bad155639a73040b99ece36dbea18bc1e6d90c43fc01619bb28b36fb7f",
         "workspace/plan/templates/request-template.md": "91e36658afbe86279053f2da2f66ea310f50439bf0121ba86fa6ade164441c0f",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
@@ -890,7 +886,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "ec2192b1c77c4e3ffbd4d1a46b44ba769ab2e1370cb9e4b27a2b1e1bf8068f02",
+      "tree_sha256": "34ca765f819435d5cd22d217ff3896ac36451301868dd6e94bf3cd450c7ce0d5",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -1001,8 +997,8 @@
     "n_files": 50
   },
   "plugin_versions": {
-    "claude": "2.46.10",
-    "codex": "2.46.10"
+    "claude": "2.46.11",
+    "codex": "2.46.11"
   },
   "schema": "t2-0b-manifest/1",
   "schemas": {
@@ -1025,13 +1021,13 @@
   "script_trees": {
     "cache-claude": "8d94a1e5ef7a2d1b6c4d22ae2c0c657b5ac40a401490a1f721bcdc0c2f2693e7",
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.7/scripts",
-    "cache-codex": "d89780ade4e0f28fdf1b1b1c72f8aeae6bacca3058c1fbdd60103038e0f66d6f",
+    "cache-codex": "7a06997d19c5b5d1a444c6e3443b243e8baeda8fe9e0050d3324518f82c2c893",
     "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.10/skills/dddjango/scripts",
     "source-claude": "7a06997d19c5b5d1a444c6e3443b243e8baeda8fe9e0050d3324518f82c2c893",
     "source-codex": "7a06997d19c5b5d1a444c6e3443b243e8baeda8fe9e0050d3324518f82c2c893"
   },
-  "sealed_commit": "7c8c3c5cd7a1a7e6808e9beef4f3d9e9ea59189c",
-  "self_sha256": "00e9cd8ec336ba07bafb9d43d208cd4e6ff57a42e482fa967f986a668da6af68",
+  "sealed_commit": "366936856299a00cda8f840c826b9efc8293cf28",
+  "self_sha256": "f0aa7eeda46cbae63797f0b3413e8a946aa6e6aa4da90809cbf89bd2b51c04a6",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
