@@ -2470,7 +2470,7 @@ framework-owned 401/403/route 404/422/429/`HttpError`/500은 별도 입장 행�
 
 **경로 앞 응답 표의 행**(`implementation-django-ninja` §6.2)은 표를 만들거나 행을 바꾸는 실행에서 그 프로젝트에
 붙는 행마다(Ninja 기본 행 포함) 별도 입장 행을 둔다. 정본 파일(`framework/ninja/pre_route_responses.py`)만 지금 판으로
-다시 옮기는 실행은 여기 들지 않는다 — 그 실행이 `CursorPagination` 을 경로에 새로 걸면 그 경로의 깨진 cursor 422
+다시 옮기는 실행은 여기 들지 않는다 — 그 실행이 `CursorPagination`(파생 포함)을 경로에 새로 걸면 그 경로의 깨진 cursor 422
 행(`NinjaInvalidCursorOut`) 하나만 두고, 표의 행도 바꾸면 위 문장대로 한다.
 그 답을 실제로 일으켜 표의 Schema 로 본문 꼴을 엄격 검증하고
 (`<Schema>.model_validate_json(response.content, strict=True)` — 값을 고정하지 않는다 · 몸통 Schema 가 없는 행은

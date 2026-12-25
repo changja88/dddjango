@@ -1004,7 +1004,7 @@ framework status는 `response=`에 BC 오류로도 다른 Schema 로도 선언�
   `# noqa: <규칙>` 이나 파일 단위 무시로 둔다(코드를 바꾸는 자동 고침은 검사기가 막는다). 옛 판(2.37.0 · 2.38.0 ·
   2.45.0 · 2.45.1) 정본도 받는다 — 표에 `exempt_pattern` 이 없으면 바꾸지 않아도 된다(그 칸은 2.45.0 부터의 정본만
   받는다 · 422 항목의 `ctx` 는 2.45.1 부터, 깨진 cursor 의 422 와 validator 를 단 쿼리 · 머리 · 쿠키 · 경로 입력의
-  422 는 2.46.12 부터의 정본만 문서에 적는다). 다만 `CursorPagination` 을 경로에 새로 거는데 이 파일에
+  422 는 2.46.12 부터의 정본만 문서에 적는다). 다만 `CursorPagination`(파생 포함)을 경로에 새로 거는데 이 파일에
   `NinjaInvalidCursorOut` 이 없으면 설계 slot 1 에 `change` 로 적고 지금 판 정본으로 다시 옮긴다(그때 더할 행 시험은
   `implementation-test` §19.2.1). 붙이는 함수 `add_pre_route_responses(api, schema)` 와 Ninja 기본 행
   `NINJA_RESPONSES` · 그 몸통 Schema 가 여기 있다.

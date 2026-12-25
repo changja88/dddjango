@@ -1,7 +1,7 @@
 """페이지 나누기 — cursor 가 깨진 답은 Ninja `CursorPagination` 이 직접 내는 다른 422 꼴이다. 422 는 줄을 읽기 전에 나므로 DB 가 없다."""
 from typing import Any
 
-from ninja import Field, Router, Schema
+from ninja import Field, Query, Router, Schema
 from ninja.pagination import CursorPagination, PageNumberPagination, paginate
 from ninja_extra import api_controller, route
 from ninja_extra.pagination import paginate as extra_paginate
@@ -38,6 +38,10 @@ class UnusedHybridPagination(PageNumberPagination, CursorPagination):
     pass
 
 
+class OwnCursorFilter(Schema):
+    cursor: str | None = None
+
+
 router = Router()
 
 
@@ -47,9 +51,9 @@ def by_cursor(request):
     return []
 
 
-@router.get("/cursor-capped", response={200: list[RowOut]})
+@router.get("/{int:shelf}/cursor-capped", response={200: list[RowOut]})
 @paginate(CappedCursorPagination, ordering=("id",))
-def by_capped_cursor(request):
+def by_capped_cursor(request, shelf: int):
     return []
 
 
@@ -65,10 +69,10 @@ def by_number(request):
     return []
 
 
-# 이름만 `cursor` 인 제 쿼리 칸 — 이 꼴의 422 가 나지 않는다
+# 이름만 `cursor` 인 제 Schema 칸 — 이 꼴의 422 가 나지 않는다
 @router.get("/own-cursor", response={200: dict})
-def own_cursor(request, cursor: str | None = None):
-    return {"cursor": cursor}
+def own_cursor(request, filters: Query[OwnCursorFilter]):
+    return {"cursor": filters.cursor}
 
 
 @api_controller("/pages")

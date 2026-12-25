@@ -88,7 +88,7 @@ def by_number(request, number: Annotated[int, AfterValidator(small)]):
 
 
 @router.get("/header", response={200: dict})
-def by_header(request, x_code: Annotated[str | None, AfterValidator(lambda v: no_x(v or ""))] = Header(None)):
+def by_header(request, q: str = "", x_code: Annotated[str | None, AfterValidator(lambda v: no_x(v or ""))] = Header(None)):
     return {}
 
 

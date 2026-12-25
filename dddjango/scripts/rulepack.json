@@ -916,7 +916,7 @@
       ]
     },
     "dddjango/agents/design-architect.md/s005/b2": {
-      "h": "c14df9c95e4d731a",
+      "h": "24e2c833f290335f",
       "n": 1,
       "works": [
         "R-1585",
@@ -1566,7 +1566,7 @@
       ]
     },
     "dddjango/agents/design-review-api.md/s006/b2": {
-      "h": "f7ce1d99eb0f4f62",
+      "h": "bbc3764effe51330",
       "n": 1,
       "works": [
         "R-2646",
@@ -11204,7 +11204,7 @@
       ]
     },
     "dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2/b37": {
-      "h": "9789876a3f9f9ac0",
+      "h": "4828bc54172bb879",
       "n": 32,
       "works": [
         "R-3749"
@@ -14918,7 +14918,7 @@
       ]
     },
     "dddjango/skills/implementation-test/references/final.md/s095-19.2.1/b4": {
-      "h": "4b26f069c9de8112",
+      "h": "3b3d6c859dc69299",
       "n": 17,
       "works": [
         "R-3752"
@@ -15106,11 +15106,11 @@
     },
     {
       "path": "ontology/rules/agent-design-architect.ttl",
-      "sha256": "7cd09b5ae5438ce4e1aa23338551d4ab4adb7a64057a37601f5152b82209c7bd"
+      "sha256": "bc14ba782f767fd389ca60086b49ac697fa0826c300aa68e92034f8838309c72"
     },
     {
       "path": "ontology/rules/agent-design-review-api.ttl",
-      "sha256": "6b61719c69af0ab9e617e8b5d68f5f7ef80cad95b0e4c591a6486b33be59af04"
+      "sha256": "253d54d9ac8b4dc1b0fd4d85b097a6b625b4f1fe44c924eea7abe205299fb7b1"
     },
     {
       "path": "ontology/rules/agent-design-review-db.ttl",
@@ -15182,7 +15182,7 @@
     },
     {
       "path": "ontology/rules/implementation-django-ninja-final.ttl",
-      "sha256": "1b158c8fd0ae5d67318e275a859cc5d1082e63db15e355e98d2b785c5e08ac1a"
+      "sha256": "b91a7af9947634b2757439a003aca25eb2445c1c4256c64253a54d5bc75fce5c"
     },
     {
       "path": "ontology/rules/implementation-django-ninja-skill.ttl",
@@ -15210,7 +15210,7 @@
     },
     {
       "path": "ontology/rules/implementation-test-final.ttl",
-      "sha256": "7f20c20e0c0f6b3ccd8054f7931c54934aac5ce7dce6af3d3599ccc44c62e318"
+      "sha256": "f6fe01ed28c8df915bce24dce92689e90ef5597dbe6ef2455c84dd429da53f58"
     },
     {
       "path": "ontology/rules/implementation-test-skill.ttl",
@@ -50806,7 +50806,7 @@
       "checkers": [],
       "document": "dddjango/agents/design-architect.md",
       "expression": "https://numchida.com/ns/djr#R-1585@2026-12-26",
-      "label": "slot 1 — contract scope inventory 열거 · 경로 앞 응답 파일 둘·루트 API 클래스의 경로와 action(reuse | create | change · CursorPagination 을 새로 거는데 있는 정본 파일에 NinjaInvalidCursorOut 이 없으면 change)",
+      "label": "slot 1 — contract scope inventory 열거 · 경로 앞 응답 파일 둘·루트 API 클래스의 경로와 action(reuse | create | change · CursorPagination 을 새로 거는데 있는 정본 파일에 NinjaInvalidCursorOut 이 없으면 change — 더할 행 시험은 깨진 cursor 422 하나)",
       "norm_kind": "Obligation",
       "order_rank": 273,
       "overrides": [],
@@ -69378,7 +69378,7 @@
       ],
       "document": "dddjango/agents/design-review-api.md",
       "expression": "https://numchida.com/ns/djr#R-2646@2026-12-26",
-      "label": "slot 1 — surface·profile·instance/namespace/version·BC/error-BC·module·경로 앞 응답 파일 둘·루트 API 클래스(경로·action · CursorPagination 을 새로 거는데 있는 정본 파일에 NinjaInvalidCursorOut 이 없으면 change)·consumer/OpenAPI evidence·module sharing 열거 확인",
+      "label": "slot 1 — surface·profile·instance/namespace/version·BC/error-BC·module·경로 앞 응답 파일 둘·루트 API 클래스(경로·action · CursorPagination 을 새로 거는데 있는 정본 파일에 NinjaInvalidCursorOut 이 없으면 change — 행 시험도 깨진 cursor 422 하나만 봄)·consumer/OpenAPI evidence·module sharing 열거 확인",
       "norm_kind": "Obligation",
       "order_rank": 526,
       "overrides": [],

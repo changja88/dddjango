@@ -109,16 +109,16 @@ DOCS: "dict[str, dict[str, list[int]]]" = {
         "POST /api/gate/hook/{kind}": [200, 503],                    # exempt_pattern POST
         "PUT /api/gate/hook/{kind}": [200, 403, 503],                # 같은 경로 PUT — 403 그대로
         "GET /api/pages/cursor": [200, 400, 422, 503],               # Ninja CursorPagination — 422 꼴 둘
-        "GET /api/pages/cursor-capped": [200, 400, 422, 503],        # 파생의 파생이 `Input` 을 새로 씀
+        "GET /api/pages/{shelf}/cursor-capped": [200, 400, 422, 503],  # 파생의 파생이 `Input` 을 새로 씀 · 첫 입력 모델은 경로 변수
         "GET /api/pages/cursor-sized": [200, 400, 422, 503],         # `Input` 을 인스턴스에서 만듦
         "GET /api/pages/number": [200, 400, 422, 503],               # PageNumberPagination — 422 꼴 하나
-        "GET /api/pages/own-cursor": [200, 400, 503],                # 이름만 cursor 인 제 칸 — 422 없음
+        "GET /api/pages/own-cursor": [200, 400, 503],                # 이름만 cursor 인 제 Schema 칸 — 422 없음
         "GET /api/checked/field": [200, 400, 422, 503],              # field_validator · 칸 이름이 core schema 낱말
         "GET /api/checked/pair": [200, 400, 422, 503],               # model_validator
         "GET /api/checked/items": [200, 400, 422, 503],              # 글자 목록 원소의 validator
         "GET /api/checked/either": [200, 400, 422, 503],             # 글자 합 타입의 갈래마다 validator
         "GET /api/checked/number/{number}": [200, 422, 503],         # {int:x} 변환기 + validator
-        "GET /api/checked/header": [200, 422, 503],                  # 머리
+        "GET /api/checked/header": [200, 400, 422, 503],             # 머리 · 첫 입력 모델은 쿼리
         "GET /api/checked/lower": [200, 400, 422, 503],              # 한계: 값만 다듬는 validator — «날 수 있다» 쪽
         "GET /api/checked/output-only": [200, 400, 503],             # 직렬화 함수 · 응답 Schema 의 validator — 422 없음
         "GET /api/checked/hint": [200, 400, 503],                    # 숨긴 칸의 기본값이 validator 마디처럼 보임 — 422 없음
@@ -169,7 +169,7 @@ PARTS: "dict[tuple[str, str, int], list[str]]" = {
     ("api", "POST /api/x/attempt", 429): ["application/json:TooManyAttemptsError", DETAIL, "h:Retry-After"],
     ("api", "GET /api/shelves/{code}", 503): ["application/json:ServiceMaintenanceOut", "h:Service-Maintenance-Ends-At"],
     ("api", "GET /api/pages/cursor", 422): [VALIDATION, CURSOR],
-    ("api", "GET /api/pages/cursor-capped", 422): [VALIDATION, CURSOR],
+    ("api", "GET /api/pages/{shelf}/cursor-capped", 422): [VALIDATION, CURSOR],
     ("api", "GET /api/pages/cursor-sized", 422): [VALIDATION, CURSOR],
     ("api", "GET /api/pages/number", 422): [VALIDATION],
     ("api", "GET /api/checked/field", 422): [VALIDATION],
@@ -256,7 +256,7 @@ REQUESTS: "list[dict]" = [
     _req("정규식 PUT 다른 사이트(POST 만)", "api", "PUT /api/gate/hook/{kind}", 403, "/api/gate/hook/a", headers=CROSS),
     _req("깨진 cursor", "api", "GET /api/pages/cursor", 422, query="cursor=!!"),
     _req("cursor 경로 쪽 크기 글자", "api", "GET /api/pages/cursor", 422, query="page_size=x"),
-    _req("깨진 cursor(파생 Input)", "api", "GET /api/pages/cursor-capped", 422, query="cursor=!!"),
+    _req("깨진 cursor(파생 Input)", "api", "GET /api/pages/{shelf}/cursor-capped", 422, "/api/pages/1/cursor-capped", query="cursor=!!"),
     _req("깨진 cursor(인스턴스 Input)", "api", "GET /api/pages/cursor-sized", 422, query="cursor=!!"),
     _req("쪽 번호 0", "api", "GET /api/pages/number", 422, query="page=0"),
     _req("이름만 cursor", "api", "GET /api/pages/own-cursor", 200, query="cursor=!!"),
