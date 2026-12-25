@@ -236,12 +236,47 @@ def _help_words(text: str) -> str:
     return " ".join(text.split())
 
 
-_NEW_HELP_FLAG: "re.Pattern[str]" = re.compile(r"\[?--auth-failure AUTH_FAILURE\]? ?")
+_NEW_HELP_FLAG: "re.Pattern[str]" = re.compile(r"\[?(?:--auth-failure AUTH_FAILURE|--shared-code SHARED_CODE)\]? ?")
 
 
 def _section(out: str, title: str) -> set[str]:
     match = re.search(rf"^  == {re.escape(title)}.*?\n(.*?)(?=^  == |^판정:|\Z)", out, re.S | re.M)
     return {line.strip() for line in match.group(1).splitlines()} if match else set()
+
+
+def _owner_line(bc: str, value: str) -> str:
+    """#2 의 값 겹침 줄 — 그 값을 쓰는 BC 의 오류 모듈마다 하나 · 자리 = Enum 클래스 줄 · 줄 끝 글 = Enum 이름(F4-226). 줄 번호는 `:N`."""
+    enum: str = "".join(word.capitalize() for word in bc.split("_")) + "ErrorCode"
+    return f"- application/{bc}/driving_layer/api/bc_error_schema.py:N: duplicate project code wire value: {value}: {enum}"
+
+
+_OWNER_LINE: "re.Pattern[str]" = re.compile(
+    r"^  - application/([a-z0-9_]+)/driving_layer/api/bc_error_schema\.py:\d+: duplicate project code wire value: (\w+): ")
+
+
+def _owner_partition(out: str, value: "str | None" = None) -> "dict[str, dict[str, str]]":
+    """앵커 차분 절의 값 겹침 줄(value 가 있으면 그 값의 줄)만 {칸: {BC: 바로 밑 ↳ 글(sha 는 `<sha>` · 없으면 빈 글)}} 으로 읽는다."""
+    found: "dict[str, dict[str, str]]" = {}
+    title: "str | None" = None
+    lines: "list[str]" = out.splitlines()
+    for at, line in enumerate(lines):
+        head = re.match(r"^  == (신규분|이관 빚|승인 유입|앵커 기존분)", line)
+        if head is not None:
+            title = head.group(1)
+        owner = _OWNER_LINE.match(line)
+        if owner is not None and title is not None and value in (None, owner.group(2)):
+            below: str = lines[at + 1] if at + 1 < len(lines) else ""
+            found.setdefault(title, {})[owner.group(1)] = (
+                re.sub(r"\b[0-9a-f]{12}\b", "<sha>", below[len("    ↳ "):]) if below.startswith("    ↳ ") else "")
+    return found
+
+
+# 값 겹침 줄 밑의 ↳ 글 — 승인 머지가 들인 새 오류 모듈의 줄 · 레인 커밋이 만든 줄 · 그 머지가 들였다고 증명되지 않은 줄 · 레인도 고친
+# 파일을 머지가 합친 줄.
+_OWNER_INFLOW: str = "유입: <sha>(L 증명 · ^1 에 주어 파일 없음) · 파일 verbatim"
+_OWNER_LANE: str = "귀속 유지: 비머지 커밋 경유 <sha>"
+_OWNER_UNPROVEN: str = "귀속 유지: 상호작용 미증명"
+_OWNER_CONFLICT: str = "귀속 유지: 충돌 해소분(M≠M^2) — <sha>"
 
 
 def _checker_module(script: Path):
@@ -568,7 +603,7 @@ class BcSelectorPartitionRegression(unittest.TestCase):
         extra = self.add_bc("report")
         rel = "application/report/driving_layer/api/bc_error_schema.py"
         _write(self.repo, rel, (self.repo / rel).read_text().replace('"report_not_found"', '"lesson_not_found"'))
-        self.assert_partition(extra, {"- " + _LESSON_SCHEMA_REL + ":N: duplicate project code wire value: lesson_not_found: from enum import StrEnum"})
+        self.assert_partition(extra, {_owner_line("lesson", "lesson_not_found"), _owner_line("report", "lesson_not_found")})
 
     def test_common_schema_change_stays_new(self):
         extra = self.add_bc("report")
@@ -576,7 +611,9 @@ class BcSelectorPartitionRegression(unittest.TestCase):
                _COMMON_SRC.replace("FrameworkErrorSchema(Schema)", "FrameworkErrorSchema(object)"))
         self.assert_partition(extra, {"- framework/ninja/framework_error_schema.py:N: common FrameworkErrorSchema must directly inherit ninja.Schema: class FrameworkErrorSchema(object):"})
 
-    def test_known_limit_existing_wire_collision_added_owner_same_string_is_existing(self):
+    def test_owner_added_to_existing_wire_collision_is_new_and_old_owners_stay_existing(self):
+        """앵커에 이미 겹친 값(lesson · report)에 레인이 셋째 BC zebra 를 합류시킴 — 겹침 줄은 그 값을 쓰는 BC 파일마다
+        서므로(F4-226) zebra 줄만 신규이고 옛 두 줄은 앵커 기존분이다(2.46.10 까지는 줄 글자가 같아 합류가 가려졌다)."""
         old = self.add_bc("report")
         rel = "application/report/driving_layer/api/bc_error_schema.py"
         _write(self.repo, rel, (self.repo / rel).read_text().replace('"report_not_found"', '"lesson_not_found"'))
@@ -584,8 +621,8 @@ class BcSelectorPartitionRegression(unittest.TestCase):
         new = self.add_bc("zebra")
         rel = "application/zebra/driving_layer/api/bc_error_schema.py"
         _write(self.repo, rel, (self.repo / rel).read_text().replace('"zebra_not_found"', '"lesson_not_found"'))
-        collision = "- " + _LESSON_SCHEMA_REL + ":N: duplicate project code wire value: lesson_not_found: from enum import StrEnum"
-        self.assert_partition([*old, *new], set(), self.legacy | {collision})
+        self.assert_partition([*old, *new], {_owner_line("zebra", "lesson_not_found")},
+                              self.legacy | {_owner_line("lesson", "lesson_not_found"), _owner_line("report", "lesson_not_found")})
 
 
 class SisterAnchorRegression(unittest.TestCase):
@@ -905,7 +942,6 @@ class UnnumberedDebtRegression(unittest.TestCase):
     def test_real_reg02_collision_line_recorded_and_other_checker_not(self):
         code: int
         out: str
-        line: str
         repo: Path = self.td / "cent"
         for rel, source in _T_FILES.items():
             _write(repo, rel, source)
@@ -917,18 +953,22 @@ class UnnumberedDebtRegression(unittest.TestCase):
                  "--anchor", anchor]
         code, out = _run(CENT, repo, extra)
         self.assertEqual(code, 2, out)
-        (line,) = _section(out, "신규분")
-        self.assertRegex(line, r"^- application/lesson/driving_layer/api/bc_error_schema\.py:\d+: "
-                               r"duplicate project code wire value: lesson_not_found: from enum import StrEnum$")
-        code, out = _run(CENT, repo, [*extra, "--legacy-debt-file",
-                                      str(self.debt("= check-error-centralization.py :: " + line))])
+        found: list[str] = sorted(_section(out, "신규분"))
+        self.assertEqual([re.sub(r":\d+:", ":N:", line) for line in found],
+                         [_owner_line("lesson", "lesson_not_found"), _owner_line("report", "lesson_not_found")])
+        entry: str = "= check-error-centralization.py :: "
+        code, out = _run(CENT, repo, [*extra, "--legacy-debt-file", str(self.debt(*(entry + line for line in found)))])
         self.assertEqual(code, 0, out)
-        self.assertIn("신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 1건", out)
-        self.assertEqual(_section(out, "이관 빚"), {line})
+        self.assertIn("신규분(앵커 이후) 0건 · 앵커 기존분(잔존) 0건 · 이관 빚 2건", out)
+        self.assertEqual(_section(out, "이관 빚"), set(found))
+        code, out = _run(CENT, repo, [*extra, "--legacy-debt-file", str(self.debt(entry + found[0]))])
+        self.assertEqual(code, 2, out)          # 한 임자의 줄만 적은 빚은 다른 임자의 줄을 덮지 않는다
+        self.assertEqual(_section(out, "이관 빚"), {found[0]})
+        self.assertEqual(_section(out, "신규분"), {found[1]})
         code, out = _run(CENT, repo, [*extra, "--legacy-debt-file",
-                                      str(self.debt("= check-composition-root.py :: " + line))])
+                                      str(self.debt(*("= check-composition-root.py :: " + line for line in found)))])
         self.assertEqual(code, 2, out)
-        self.assertEqual(_section(out, "신규분"), {line})
+        self.assertEqual(_section(out, "신규분"), set(found))
 
 
 class BaselineSliceRegression(unittest.TestCase):
@@ -1636,8 +1676,9 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
         self.assertNotIn("측정 무효(M^1)", out)
         self.assertNotIn("  기준선 오류:", out)
         self.assertIn("영역 이름 대응(승인 머지가 가져온 BC 이름 바꾸기 — 앵커 사본은 그 이름으로 렌더): lantern_saju→decisive_lantern", out)
-        self.assertIn("승인 유입 2건", out)
-        self.assertIn("^1 에 주어 파일 없음", out)
+        # 상류가 이름을 바꿔 들인 lantern_saju 의 흠 둘 + 그 BC 의 값 겹침 줄(임자마다 · F4-226) — 레인이 안 고친 새 파일의 줄이다.
+        self.assertIn("승인 유입 3건", out)
+        self.assertEqual(_owner_partition(out), {"승인 유입": {"lantern_saju": _OWNER_INFLOW}, "앵커 기존분": {"accounts": ""}}, out)
 
     def test_Q1prime_ledger_exact_debt(self) -> None:
         r: ApprovedInflowRepo = self.repo("ledger-debt")
@@ -1653,7 +1694,7 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
         debt: Path = self.td / "exact-debt.txt"
         debt.write_text("= check-error-centralization.py :: " + line + "\n", encoding="utf-8")
         self.verdict(self.run_scope(r, anchor, (merge,), CENT, argv + ["--legacy-debt-file", str(debt)]),
-                     0, "앵커 기존분(잔존) 1건 · 이관 빚 0건 · 승인 유입 2건")  # 2.22.2 까지는 «이관 빚 1건»
+                     0, "앵커 기존분(잔존) 1건 · 이관 빚 0건 · 승인 유입 3건")  # 2.22.2 까지는 «이관 빚 1건»
 
     def test_B9_scope_render_folder_subject_with_trailing_slash(self) -> None:
         """B9(현장 보고 밖 ②) — 승인 머지가 들인 api 영역 폴더(안쪽 `application_layer/` 짝 없음)의 #15 줄은 주어가 끝 `/` 인 폴더다
@@ -1784,12 +1825,13 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
         argv: list[str] = r.selectors(("zzz",))
         for rel in ("framework/ninja/framework_error_schema.py", *(r.error.format(bc=bc) for bc in ("accounts", "aaa", "bbb", "zzz"))):
             argv += ["--project-code-error-module", rel]
-        line: str = aaa + ":1: duplicate project code wire value: dup_x: from enum import StrEnum"
+        line: str = _owner_line("aaa", "dup_x").replace(":N:", ":4:")
         for merges, reason in (((m0, m1), f"유입 증명 실패(뒤 승인 머지 {m1[:12]} 의 ^2 에 없음)"),
                                ((m1,), "유입 증명 실패(이중 원인)")):
             with self.subTest(approved=len(merges)):
                 out: str = self.verdict(self.run_scope(r, anchor, merges, CENT, argv), 2, reason)
-                self.assertIn(f"  - {line}\n    ↳ 귀속 유지: {reason}\n", out)
+                self.assertIn(f"  {line}\n    ↳ 귀속 유지: {reason}\n", out)
+                self.assertEqual(_owner_partition(out)["신규분"]["zzz"], _OWNER_LANE, out)   # 레인이 만든 임자는 제 줄이 선다
                 self.assertIn("승인 유입 0건", out)
 
     def test_Q9_literal_delete_restore_and_modify_delete_resolution(self) -> None:
@@ -1894,9 +1936,17 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
                         merge = head
                 self.verdict(self.run_scope(r, anchor, (merge,)), 0, "(L 증명) · 상호작용")
 
-    def test_Q6_Q21_and_K1_한계_file_partner_swap(self) -> None:
-        # 설계 §10-2: 지움→더함은 차단, 더함→지움과 병합 안 교체는 같은 글자 한계.
-        for mode in ("KFM1", "KFM2", "add_rem", "evil-merge", "d17"):
+    def test_Q6_Q21_file_partner_swap_lane_owner_stays_new(self) -> None:
+        # 상류가 들인 겹침(aaa · bbb)의 짝을 레인이 제 BC 로 갈아 끼움 — 겹침 줄은 임자마다 서므로(F4-226) 레인이 합류시킨 BC 의
+        # 줄은 늘 신규다(2.46.10 까지는 더함→지움 · 병합 안 교체 · 원래 겹친 d17 이 같은 글자라 유입으로 가려졌다). 상류 임자 aaa 의
+        # 줄은 겹침이 끊기지 않으면 유입이고, 지움→더함(KFM2)은 사슬이 끊겨 그 줄도 신규다.
+        kept: dict[str, dict[str, str]] = {"신규분": {"zzz": _OWNER_LANE}, "승인 유입": {"aaa": _OWNER_INFLOW}}
+        owners: dict[str, dict[str, dict[str, str]]] = {
+            "KFM1": kept, "add_rem": kept,
+            "KFM2": {"신규분": {"aaa": "귀속 유지: 유입 증명 실패(승인 머지 <sha> 뒤 사슬 <sha> 에 없음)", "zzz": _OWNER_LANE}},
+            "evil-merge": {"신규분": {"zzz": _OWNER_CONFLICT}, "승인 유입": {"aaa": _OWNER_INFLOW}},
+            "d17": {"신규분": {"orders": _OWNER_LANE}, "승인 유입": {"aaa": _OWNER_INFLOW, "bbb": _OWNER_INFLOW}}}
+        for mode in owners:
             with self.subTest(mode=mode):
                 r: ApprovedInflowRepo = self.repo(mode)
                 r.project("accounts", "orders"); r.controller("accounts"); r.controller("orders")
@@ -1924,7 +1974,8 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
                         merge = head
                 bcs: tuple[str, ...] = ("accounts", "orders", "aaa", "bbb", "zzz") if mode != "d17" else ("accounts", "orders", "aaa", "bbb")
                 reason: str = f"뒤 사슬 {gap[:12]} 에 없음)" if mode == "KFM2" else "(L 증명 · ^1 에 주어 파일 없음) · 파일 verbatim"
-                self.verdict(self.run_scope(r, anchor, (merge,), CENT, r.selectors(bcs, inventory=True)), 2 if mode == "KFM2" else 0, reason)
+                out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, r.selectors(bcs, inventory=True)), 2, reason)
+                self.assertEqual(_owner_partition(out), owners[mode], out)
 
     def test_Q40_Q41_released_help_ap_and_noflag(self) -> None:
         old: Path = self.td / "released"
@@ -1943,8 +1994,9 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
                 with self.subTest(script=script.name, argv=argv):
                     new_run: "tuple[int, str]" = _run(script, r.root, argv)
                     old_run: "tuple[int, str]" = _run(old / "dddjango/scripts" / script.name, r.root, argv)
-                    if script is CONTRACT and argv == ["--help"]:
-                        # 2.43.0 — `--auth-failure` 는 옛 판에 없는 새 인자다 · 공백을 접고 usage · options 의 그 칸만 빼 나머지를 대조한다.
+                    if script in (CONTRACT, CENT) and argv == ["--help"]:
+                        # 2.43.0 #15 `--auth-failure` · F4-226 #2 `--shared-code` 는 옛 판에 없는 새 인자다 · 공백을 접고
+                        # usage · options 의 그 칸만 빼 나머지를 대조한다.
                         new_run = (new_run[0], _NEW_HELP_FLAG.sub("", _help_words(new_run[1])))
                         old_run = (old_run[0], _help_words(old_run[1]))
                     self.assertEqual(new_run, old_run)
@@ -2025,8 +2077,11 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
                             merge = head
                     reason = "worktree 수정 중" if mode == "d4" else ("충돌 해소분(M≠M^2)" if mode == "d11" else "레인 커밋 수정")
                 else:
-                    reason = "측정 무효(M^1)"
-                self.verdict(self.run_scope(r, anchor, (merge,), CENT, r.selectors(("accounts", "orders", "zulu"), inventory=True)), 2, reason)
+                    reason = _OWNER_UNPROVEN   # ^1 에 레인이 만든 겹침이 이미 있다 — 완결 렌더(F4-226)라 «측정 무효» 가 아니다
+                out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, r.selectors(("accounts", "orders", "zulu"), inventory=True)), 2, reason)
+                if mode == "d6":
+                    self.assertEqual(_owner_partition(out), {"신규분": {"accounts": _OWNER_UNPROVEN, "orders": _OWNER_LANE},
+                                                             "승인 유입": {"zulu": _OWNER_INFLOW}}, out)
 
     def test_Q15_partial_M1_and_Q16_partial_merge_result(self) -> None:
         r: ApprovedInflowRepo
@@ -2036,24 +2091,27 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
             with self.subTest(mode=mode):
                 r, anchor, merge = self.code_merge(mode, before="partial")
                 r.schema("policy", "policy_unknown"); r.commit("finish policy")
-                reason: str = "측정 무효(M^1)"
+                # M^1 렌더는 exit 2(레인의 겹침 · policy 트리 진단)여도 #2 기준선이 끝까지 모으므로 완결이다(F4-226) — accounts 줄은
+                # M^1 에 이미 있어 미증명으로 남고, orders 줄은 레인이 만든 것이다.
+                reason: str = _OWNER_UNPROVEN
                 if mode == "c8":
                     # 새 주어 zulu는 M^1 부재 지름길을 거친다. 병합 결과에 레인의 트리 진단(policy #572)이 있어도 #2 기준선이
-                    # 코드 줄까지 모으므로 사슬 이어짐이 보인다 — zulu 두 줄만 유입이고 accounts 줄은 부분 M^1 로 남는다.
+                    # 코드 줄까지 모으므로 사슬 이어짐이 보인다 — zulu 세 줄(흠 둘 · 겹침)만 유입이다.
                     reason = f"↳ 유입: {merge[:12]}(L 증명 · ^1 에 주어 파일 없음) · 파일 verbatim"
                 if mode == "c8-gap":
-                    # 부분 렌더(exit 2)에 줄이 없으면 «없다» 가 아니라 측정 무효다 — 레인이 상류 줄을 지웠다가 다음 커밋에서 되살린다.
+                    # 레인이 상류 줄 둘을 지웠다가 다음 커밋에서 되살린다 — 완결 렌더에 그 줄이 없으니 사슬이 끊겨 유입이 아니다.
                     p: str = r.error.format(bc="zulu")
                     source: str = (r.root / p).read_text()
                     r.write(p, source.replace('    missing: str = ""\n', "")); gap: str = r.commit("lane drops upstream line")
                     r.write(p, source); r.commit("lane restores upstream line")
-                    reason = f"측정 무효(사슬 {gap[:12]}) — {merge[:12]}"
+                    reason = f"귀속 유지: 유입 증명 실패(승인 머지 {merge[:12]} 뒤 사슬 {gap[:12]} 에 없음)"
                 out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, r.selectors(("accounts", "orders", "policy", "zulu"), inventory=True)), 2, reason)
-                if mode != "d16":
-                    self.assertEqual(out.count("↳ 귀속 유지: 측정 무효(M^1)"), 1, out)
-                    self.assertIn("승인 유입 2건" if mode == "c8" else "승인 유입 0건", out)
-                    self.assertEqual(out.count("↳ 유입: "), 2 if mode == "c8" else 0, out)
-                    self.assertEqual(out.count("측정 무효(사슬 "), 0 if mode == "c8" else 2, out)
+                self.assertEqual(_owner_partition(out), {"신규분": {"accounts": _OWNER_UNPROVEN, "orders": _OWNER_LANE},
+                                                         "승인 유입": {"zulu": _OWNER_INFLOW}}, out)
+                self.assertNotIn("측정 무효(", out)
+                self.assertIn("승인 유입 1건" if mode == "c8-gap" else "승인 유입 3건", out)
+                self.assertEqual(out.count("↳ 유입: "), 1 if mode == "c8-gap" else 3, out)
+                self.assertEqual(out.count("에 없음)"), 2 if mode == "c8-gap" else 0, out)
 
     def test_M2_upstream_event_with_tree_and_code_text_is_inflow(self) -> None:
         # 상류가 들인 사건 하나가 트리 줄(#636 StrEnum 아님)이자 코드 줄이다 — ^2 기준선이 트리에서 끝나지 않고
@@ -2144,7 +2202,6 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
     def test_Q19_removed_inventory_supplemented_intersection_keeps_lane_duplicate_new(self) -> None:
         """상류가 지운 zulu 오류 모듈을 앵커 사본의 넣은 렌더가 보충하지만 비운 렌더와의 교집합이 zulu 가 만든 값 중복 줄을 빼
         레인이 orders 에 만든 같은 값 중복은 신규로 남는다(F4-160)."""
-        dup: str = "- application/accounts/driving_layer/api/bc_error_schema.py:N: duplicate project code wire value: wire_x"
         for mode in ("dup", "import"):
             with self.subTest(mode=mode):
                 r: ApprovedInflowRepo = self.repo(mode)
@@ -2166,12 +2223,151 @@ class ApprovedInflowPartitionRegression(unittest.TestCase):
                                         2, "앵커에만 있는 오류 모듈 zulu: 넣은 렌더 ∩ 비운 렌더")
                 self.assertNotIn("기준선 오류:", out)
                 new: list[str] = [re.sub(r":\d+:", ":N:", line) for line in out.split("== 신규분", 1)[1].split("  == ", 1)[0].splitlines()]
-                self.assertEqual(sum(1 for line in new if line.startswith("  - ")), 1 if mode == "dup" else 2, out)
-                at: int = next(i for i, line in enumerate(new) if line.startswith("  " + dup))
-                self.assertEqual(new[at + 1].split(" — ")[0], "    ↳ 귀속 유지: 측정 무효(M^2)", out)
+                self.assertEqual(sum(1 for line in new if line.startswith("  - ")), 2 if mode == "dup" else 3, out)
+                self.assertEqual(_owner_partition(out), {"신규분": {"accounts": _OWNER_UNPROVEN, "orders": _OWNER_LANE}}, out)
                 if mode == "import":
                     self.assertTrue(any("place/extra.py:N: concrete FrameworkErrorSchema outside canonical module" in line
                                         for line in new), out)
+
+    # F4-226 — 여러 BC 가 함께 쓰는 오류 값과 승인 머지. BC 넷의 오류 모듈만 두고 단계마다 바뀌는 BC 의 wire 값 목록을 준다.
+    SHARED_BCS: "tuple[str, ...]" = ("accounts", "billing", "orders", "policy")
+    SHARED: str = "store_closed"
+
+    @staticmethod
+    def own_codes(bc: str, *, top: "tuple[str, ...]" = (), bottom: "tuple[str, ...]" = ()) -> "tuple[str, ...]":
+        """그 BC 만의 값 셋 — top · bottom 은 그 앞뒤에 더하는 값(두 가지가 같은 파일을 고쳐도 git 이 자동으로 합친다)."""
+        return (*top, f"{bc}_one", f"{bc}_two", f"{bc}_three", *bottom)
+
+    @staticmethod
+    def write_codes(r: ApprovedInflowRepo, bc: str, codes: "tuple[str, ...] | str") -> None:
+        """codes 의 값마다 Enum 멤버 · concrete 하나씩 가진 오류 모듈 — 글(str)이면 그 글 그대로."""
+        if isinstance(codes, str):
+            r.write(r.error.format(bc=bc), codes)
+            return
+        prefix: str = bc.title()
+        source: str = ("from enum import StrEnum\nfrom framework.ninja.framework_error_schema import FrameworkErrorSchema\n\n\n"
+                       f"class {prefix}ErrorCode(StrEnum):\n" + "".join(f'    {code.upper()} = "{code}"\n' for code in codes)
+                       + f"\n\nclass {prefix}ErrorSchema(FrameworkErrorSchema):\n    code: {prefix}ErrorCode\n")
+        for code in codes:
+            source += (f"\n\nclass {prefix}{code.title().replace('_', '')}Error({prefix}ErrorSchema):\n"
+                       f"    code: {prefix}ErrorCode = {prefix}ErrorCode.{code.upper()}\n"
+                       f'    title: str = "{code}"\n    status: int = 409\n    detail: str = "{code}"\n')
+        r.write(r.error.format(bc=bc), source)
+
+    def shared_lane(self, name: str, *, anchor: "dict[str, tuple[str, ...] | str]", main: "dict[str, tuple[str, ...] | str]",
+                    lane: "dict[str, tuple[str, ...] | str]") -> "tuple[ApprovedInflowRepo, str, str]":
+        """앵커 → 레인 커밋 · main 커밋 → 승인 머지. 앵커에 안 적은 BC 는 제 값만 가진다."""
+        r: ApprovedInflowRepo = self.repo(name)
+        r.write("framework/ninja/__init__.py")
+        r.write("framework/ninja/framework_error_schema.py", _COMMON_SRC)
+        r.write("config/api.py", "from ninja_extra import NinjaExtraAPI\n\napi = NinjaExtraAPI()\n")
+        for bc in self.SHARED_BCS:
+            r.write(f"application/{bc}/driving_layer/controller.py", "def handle(request): return {'id': 1}\n")
+            self.write_codes(r, bc, anchor.get(bc, self.own_codes(bc)))
+        base: str = r.commit("anchor")
+        r.checkout(base, "lane"); r.write("lane.txt", "lane\n")
+        for bc, codes in lane.items():
+            self.write_codes(r, bc, codes)
+        r.commit("lane"); r.checkout("main")
+        for bc, codes in main.items():
+            self.write_codes(r, bc, codes)
+        r.commit("upstream"); r.checkout("lane")
+        return r, base, r.merge()
+
+    def shared_argv(self, *shared: str) -> "list[str]":
+        argv: "list[str]" = ["--error-profile", "dddjango-code-json", "--scope", "public-v1", "--api-module", "config/api.py",
+                             "--project-code-error-module", "framework/ninja/framework_error_schema.py"]
+        for bc in self.SHARED_BCS:
+            argv += ["--controller-module", f"application/{bc}/driving_layer/controller.py", "--scope-bc", bc, "--error-bc", bc,
+                     "--project-code-error-module", ApprovedInflowRepo.error.format(bc=bc)]
+        return argv + [token for line in shared for token in ("--shared-code", line)]
+
+    def test_F4_226_owner_joined_through_approved_merge_is_inflow(self) -> None:
+        """B4n — 앵커부터 함께 쓰던 값(accounts · billing)에 main 이 orders 를 합류시킴(그쪽 실행이 승인받음) · 이 레인은 무관 — orders
+        줄만 유입이고 옛 두 줄은 앵커 기존분이다. 승인 머지 부모(^1) 렌더가 그 옛 겹침 때문에 exit 2 여도 완결이다."""
+        x: str = self.SHARED
+        r, anchor, merge = self.shared_lane(
+            "shared-join", anchor={bc: self.own_codes(bc, top=(x,)) for bc in ("accounts", "billing")},
+            main={"orders": self.own_codes("orders", top=(x,))}, lane={"policy": self.own_codes("policy", bottom=("policy_new",))})
+        out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, self.shared_argv()), 0, "승인 유입 1건")
+        self.assertEqual(_owner_partition(out), {"승인 유입": {"orders": "유입: <sha>(L 증명) · 파일 verbatim"},
+                                                 "앵커 기존분": {"accounts": "", "billing": ""}}, out)
+
+    def test_F4_226_new_shared_value_through_approved_merge_beside_old_collision_is_inflow(self) -> None:
+        """B11 — 앵커에 무관한 겹침(accounts · billing)이 있고 main 이 새 공유 값(accounts · orders)을 들임 — 두 줄 모두 유입이다
+        (2.46.10 까지는 `측정 무효(M^1)` 로 막혔다)."""
+        x: str = self.SHARED
+        y: str = "stock_empty"
+        r, anchor, merge = self.shared_lane(
+            "shared-new", anchor={bc: self.own_codes(bc, top=(x,)) for bc in ("accounts", "billing")},
+            main={"accounts": self.own_codes("accounts", top=(x, y)), "orders": self.own_codes("orders", top=(y,))},
+            lane={"policy": self.own_codes("policy", bottom=("policy_new",))})
+        out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, self.shared_argv()), 0, "승인 유입 2건")
+        inflow: str = "유입: <sha>(L 증명) · 파일 verbatim"
+        self.assertEqual(_owner_partition(out, y), {"승인 유입": {"accounts": inflow, "orders": inflow}}, out)
+        self.assertEqual(_owner_partition(out, x), {"앵커 기존분": {"accounts": "", "billing": ""}}, out)
+
+    def test_한계_F4_226_line_hidden_by_dynamic_shape_in_merge_parent_is_inflow(self) -> None:
+        """GD1 · 받아들인 한계(#15 와 같음): 앵커 · ^1 에서 동적 error shape 로 숨은 줄(식별자 기본값 대조)이 main 이 Enum 을 정적으로 바꿔
+        드러남 — ^1 렌더에 «없다» 로 읽혀 유입이다. 그 줄은 main 렌더에 글자 그대로 있고 레인이 그 파일을 안 고쳤다."""
+        x: str = self.SHARED
+        raw: str = ('\n\nclass AccountsExpiredError(AccountsErrorSchema):\n    code: AccountsErrorCode = "accounts_expired"\n'
+                    '    title: str = "expired"\n    status: int = 410\n    detail: str = "expired"\n')
+        static: str = _LESSON_STATIC_SRC.replace("Lesson", "Accounts").replace("lesson", "accounts") + raw
+        dynamic: str = static.replace('NOT_FOUND = "accounts_not_found"', 'NOT_FOUND = "accounts" + "_not_found"')
+        self.assertNotEqual(static, dynamic)
+        r, anchor, merge = self.shared_lane(
+            "shared-dynamic", anchor={"accounts": dynamic, **{bc: self.own_codes(bc, top=(x,)) for bc in ("billing", "orders")}},
+            main={"accounts": static}, lane={"policy": self.own_codes("policy", bottom=("policy_new",))})
+        out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, self.shared_argv()), 0, "승인 유입 1건")
+        self.assertIn('concrete discriminator default must use own ErrorCode member: code: AccountsErrorCode = "accounts_expired"\n'
+                      f"    ↳ 유입: {merge[:12]}(L 증명) · 파일 verbatim", out)
+        self.assertEqual(_owner_partition(out), {"앵커 기존분": {"billing": "", "orders": ""}}, out)
+
+    def test_F4_226_approved_owner_set_that_misses_a_merged_owner_is_blocked(self) -> None:
+        """B5 — 이 레인은 billing 합류를 승인받음(accounts · billing) · main 이 같은 값에 orders 를 합류시킴 → 승인 줄과 실제가 달라
+        막히고, 줄을 실제 BC 전부로 고치면 통과한다."""
+        x: str = self.SHARED
+        r, anchor, merge = self.shared_lane("shared-stale", anchor={"accounts": self.own_codes("accounts", top=(x,))},
+                                            main={"orders": self.own_codes("orders", top=(x,))},
+                                            lane={"billing": self.own_codes("billing", top=(x,))})
+        out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, self.shared_argv(f"{x}=accounts,billing")), 2,
+                                f"shared code owners differ from approval: {x}: accounts,billing,orders ≠ accounts,billing: AccountsErrorCode")
+        self.assertIn("신규분(앵커 이후) 1건", out)
+        self.assertEqual(_owner_partition(out), {}, out)
+        code, out = self.run_scope(r, anchor, (merge,), CENT, self.shared_argv(f"{x}=accounts,billing,orders"))
+        self.assertEqual((code, _owner_partition(out)), (0, {}), out)
+
+    def test_F4_226_lane_join_without_approval_stays_new_beside_approved_merge(self) -> None:
+        """B10 — 앵커부터 함께 쓰던 값에 레인이 policy 를 승인 없이 합류시킴 · 승인 머지는 무관 — policy 줄이 신규로 막힌다."""
+        x: str = self.SHARED
+        r, anchor, merge = self.shared_lane(
+            "shared-lane-join", anchor={bc: self.own_codes(bc, top=(x,)) for bc in ("accounts", "billing")},
+            main={"orders": self.own_codes("orders", bottom=("orders_new",))}, lane={"policy": self.own_codes("policy", top=(x,))})
+        out: str = self.verdict(self.run_scope(r, anchor, (merge,), CENT, self.shared_argv()), 2, "신규분(앵커 이후) 1건")
+        self.assertEqual(_owner_partition(out), {"신규분": {"policy": _OWNER_LANE}, "앵커 기존분": {"accounts": "", "billing": ""}}, out)
+
+    def test_한계_F4_226_lane_also_edits_owner_module_the_approved_merge_shares(self) -> None:
+        """받아들인 한계(N2): 다른 레인이 승인받은 공유가 승인 머지로 들어왔고 이 레인이 그 임자 BC 의 오류 모듈을 무관하게 고침 —
+        유입은 주어 파일을 레인이 안 고쳤을 때만 서므로 그 BC 의 줄이 신규로 막힌다. 이 실행도 같은 공유 줄을 적으면 통과한다."""
+        x: str = self.SHARED
+        def shares(*bcs: str) -> "dict[str, tuple[str, ...]]":
+            return {bc: self.own_codes(bc, top=(x,)) for bc in bcs}
+        inflow: str = "유입: <sha>(L 증명) · 파일 verbatim"
+        cases = (   # (이름, 앵커, main, 레인이 무관한 값을 더한 BC, 줄 없을 때의 칸)
+            ("new-share", {}, shares("accounts", "billing"), "billing",
+             {"신규분": {"billing": _OWNER_CONFLICT}, "승인 유입": {"accounts": inflow}}),
+            ("joined-share", shares("accounts", "billing"), shares("orders"), "orders",
+             {"신규분": {"orders": _OWNER_CONFLICT}, "앵커 기존분": {"accounts": "", "billing": ""}}))
+        for name, anchor_codes, main_codes, edited, expected in cases:
+            with self.subTest(case=name):
+                r, anchor, merge = self.shared_lane("limit-" + name, anchor=anchor_codes, main=main_codes,
+                                                    lane={edited: self.own_codes(edited, bottom=(f"{edited}_new",))})
+                code, out = self.run_scope(r, anchor, (merge,), CENT, self.shared_argv())
+                self.assertEqual((code, _owner_partition(out)), (2, expected), out)
+                owners: str = ",".join(sorted({*anchor_codes, *main_codes}))
+                code, out = self.run_scope(r, anchor, (merge,), CENT, self.shared_argv(f"{x}={owners}"))
+                self.assertEqual((code, _owner_partition(out)), (0, {}), out)
 
     def test_Q20_escape(self) -> None:
         r: ApprovedInflowRepo
@@ -2572,8 +2768,9 @@ class RenamedBcBaselineRegression(unittest.TestCase):
 
     pair: str = "lantern_saju→decisive_lantern"
     alias_head: str = "  기준선 영역 이름 대응(승인 머지가 가져온 BC 이름 바꾸기 — 앵커 사본은 그 이름으로 렌더): "
-    dup: str = ("- application/accounts/driving_layer/api/bc_error_schema.py:N: duplicate project code wire value: "
-                "unknown_place_code: from enum import StrEnum")
+    dup: str = _owner_line("accounts", "unknown_place_code")
+    released_dup: str = ("- application/accounts/driving_layer/api/bc_error_schema.py:1: duplicate project code wire value: "
+                         "unknown_place_code: from enum import StrEnum")   # 옛 판(2.46.10 까지)이 찍던 글자
     extra_lines: set[str] = {
         '- application/accounts/driving_layer/api/bc_error_schema.py:N: additional public field: missing: str = ""',
         '- application/accounts/driving_layer/api/bc_error_schema.py:N: concrete adds field outside common shape: missing: str = ""'}
@@ -2733,6 +2930,26 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         added_new: set[str] = _section(new[1], "신규분") - _section(old[1], "신규분")
         self.assertEqual(new[0], 2 if added_new else old[0], new[1])
 
+    def assert_kept_but_owner_lines(self, new: tuple[int, str], old: tuple[int, str], owners: dict[str, dict[str, str]]) -> None:
+        """F4-226 — #2 의 값 겹침 줄은 임자 BC 마다 하나씩 서고(글자도 바뀜) 승인 머지 부모 렌더를 완결로 읽는다. 그 줄(과 밑의
+        ↳ 줄) · 그 줄 수에 딸린 수 · 근거 글을 가리면 옛 판과 글자 · exit 가 같다. owners = 새 판의 겹침 줄이 선 칸 · BC · 까닭."""
+        def rest(out: str) -> list[str]:
+            kept: list[str] = []
+            below_owner: bool = False
+            for line in out.splitlines():
+                if below_owner and line.startswith("    ↳ "):
+                    below_owner = False
+                    continue
+                below_owner = _OWNER_LINE.match(line) is not None
+                if not below_owner:
+                    kept.append("  근거: …" if line.startswith("  근거: ")
+                                else re.sub(r"\d+건|파일 \d+|기준선 실행 \d+", "<수>", line))
+            return kept
+
+        self.assertEqual(new[0], old[0], new[1])
+        self.assertEqual(rest(new[1]), rest(old[1]))
+        self.assertEqual(_owner_partition(new[1]), owners, new[1])
+
     def assert_existing(self, new: tuple[int, str], lines: set[str], *, inflow: int, pairs: str) -> str:
         code: int
         out: str
@@ -2754,14 +2971,14 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         new, old = self.run_both(r, anchor, (merge,), argv)
         self.assertEqual(old[0], 2, old[1])
         self.assertIn("↳ 귀속 유지: 측정 무효(M^1)", old[1])
-        self.assert_existing(new, {self.dup}, inflow=2, pairs=self.pair)
+        self.assert_existing(new, {self.dup}, inflow=3, pairs=self.pair)
         debt: Path = self.td / "exact-debt.txt"
-        debt.write_text("= check-error-centralization.py :: " + self.dup.replace(":N:", ":1:") + "\n", encoding="utf-8")
+        debt.write_text("".join(f"= check-error-centralization.py :: {line}\n" for line in (self.released_dup, self.dup)), encoding="utf-8")
         new, old = self.run_both(r, anchor, (merge,), argv + ["--legacy-debt-file", str(debt)])
         self.assertEqual(old[0], 0, old[1])
         self.assertIn("이관 빚 1건 · 승인 유입 2건", old[1])
-        out: str = self.assert_existing(new, {self.dup}, inflow=2, pairs=self.pair)
-        self.assertIn("앵커 기존분(잔존) 1건 · 이관 빚 0건 · 승인 유입 2건", out)
+        out: str = self.assert_existing(new, {self.dup}, inflow=3, pairs=self.pair)
+        self.assertIn("앵커 기존분(잔존) 1건 · 이관 빚 0건 · 승인 유입 3건", out)
 
     def test_R2_old_file_subject_lines_also_existing(self) -> None:
         r: ApprovedInflowRepo
@@ -2771,7 +2988,7 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_saju", "service_policy"))
         self.assertEqual(old[0], 2, old[1])
         self.assertIn("신규분(앵커 이후) 3건", old[1])
-        out: str = self.assert_existing(new, {self.dup} | self.extra_lines, inflow=2, pairs=self.pair)
+        out: str = self.assert_existing(new, {self.dup} | self.extra_lines, inflow=3, pairs=self.pair)
         self.assertIn("신규분(앵커 이후) 0건", out)
 
     def test_R3_two_merges_rename_in_first_second_and_chain(self) -> None:
@@ -2789,7 +3006,7 @@ class RenamedBcBaselineRegression(unittest.TestCase):
                 now: str = "saju" if shape == "chain" else "lantern_saju"
                 new, old = self.run_both(r, anchor, (m1, m2), self.argv("accounts", now, "service_policy"))
                 self.assertEqual(old[0], 2, old[1])
-                self.assert_existing(new, {self.dup}, inflow=2, pairs=f"{now}→decisive_lantern")
+                self.assert_existing(new, {self.dup}, inflow=3, pairs=f"{now}→decisive_lantern")
 
     def test_R4_name_in_every_line_and_small_files_still_pairs(self) -> None:
         """파일 안 이름까지 모두 바뀌어 git 의 내용 닮음(-M)으로는 짝이 0 인 꼴 — 경로 구조로만 짝짓는다."""
@@ -2802,7 +3019,7 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         self.assertEqual(renames, [])
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_saju", "service_policy"))
         self.assertEqual(old[0], 2, old[1])
-        self.assert_existing(new, {self.dup}, inflow=2, pairs=self.pair)
+        self.assert_existing(new, {self.dup}, inflow=3, pairs=self.pair)
 
     def test_R5_two_bcs_in_one_merge_pair_by_shape(self) -> None:
         r: ApprovedInflowRepo
@@ -2811,7 +3028,7 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         merge: str = self.upstream(r, ("decisive_lantern", "lantern_saju"), ("lucky_charm", "lantern_charm"))
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_charm", "lantern_saju", "service_policy"))
         self.assertEqual(old[0], 2, old[1])
-        self.assert_existing(new, {self.dup}, inflow=4, pairs="lantern_charm→lucky_charm, lantern_saju→decisive_lantern")
+        self.assert_existing(new, {self.dup}, inflow=5, pairs="lantern_charm→lucky_charm, lantern_saju→decisive_lantern")
 
     def test_R6_rename_with_new_duplicate_from_upstream_is_inflow(self) -> None:
         r: ApprovedInflowRepo
@@ -2825,7 +3042,8 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         out: str
         code, out = new
         self.assertEqual(code, 0, out)
-        self.assertIn(self.dup.replace(":N:", ":1:") + "\n    ↳ 유입: " + merge[:12] + "(L 증명) · 상호작용", out)
+        self.assertIn(self.dup.replace(":N:", ":4:") + "\n    ↳ 유입: " + merge[:12] + "(L 증명) · 상호작용", out)
+        self.assertEqual(_owner_partition(out)["승인 유입"]["lantern_saju"], _OWNER_INFLOW, out)
         self.assertIn("    ↳ ^1 기준선: selector 렌더 재실행 — 영역 이름 대응: " + self.pair + "\n", out)
 
     def test_R7_other_four_scope_renders_are_byte_identical_to_released(self) -> None:
@@ -2854,7 +3072,7 @@ class RenamedBcBaselineRegression(unittest.TestCase):
                 seen += "앵커 차분(" in old[1]
         self.assertGreaterEqual(seen, 3)
         new, _old = self.run_both(r, anchor, (merge,), self.argv(*bcs))          # 같은 저장소의 #2 는 풀린다
-        self.assert_existing(new, {self.dup}, inflow=2, pairs=self.pair)
+        self.assert_existing(new, {self.dup}, inflow=3, pairs=self.pair)
         # #16 preserve-established · 새 이름 registrar 하나만 고름 — 앵커 사본에서 그 registrar 가 걷혀 URLconf 만 남으면 지금 이름
         # 렌더가 사용 오류로 서지 않는다. 대응은 #2 에만 넘기므로 옛 registrar 를 되살리지 않는다(2.22.2 와 글자 같음).
         r, anchor = self.anchor("preserve16")
@@ -2936,7 +3154,7 @@ class RenamedBcBaselineRegression(unittest.TestCase):
                 new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_saju", "service_policy"))
                 self.assertEqual(old[0], 2, old[1])
                 self.assertIn("↳ 귀속 유지: 측정 무효(M^1)", old[1])
-                self.assert_existing(new, {self.dup}, inflow=2, pairs=self.pair)
+                self.assert_existing(new, {self.dup}, inflow=3, pairs=self.pair)
 
     def test_R9_new_names_that_collide_with_fixed_or_inner_names_still_resolve(self) -> None:
         """새 이름이 `error` · `bc` · `api`(고정 파일명 · 층 이름) · `order`(영역 `order_total`) · `place`(영역 `place`)여도 STOP-3 꼴이 풀린다."""
@@ -2960,10 +3178,11 @@ class RenamedBcBaselineRegression(unittest.TestCase):
                 bcs: tuple[str, ...] = tuple(sorted(("accounts", now, "service_policy")))
                 new, old = self.run_both(r, anchor, (merge,), self.argv(*bcs))
                 self.assertEqual(old[0], 2, old[1])
-                self.assert_existing(new, {self.dup}, inflow=2, pairs=f"{now}→decisive_lantern")
+                self.assert_existing(new, {self.dup}, inflow=3, pairs=f"{now}→decisive_lantern")
 
     def test_B_released_inflow_and_standing_renders_are_kept(self) -> None:
-        """2.22.2 에서 «승인 유입» 이던 실행이 대응 때문에 `측정 무효(M^1)` 로 바뀌지 않는다(검토 차단 1 의 세 재현 — 옛 판과 글자 같음)."""
+        """2.22.2 에서 «승인 유입» 이던 실행이 대응 때문에 `측정 무효(M^1)` 로 바뀌지 않는다(검토 차단 1 의 세 재현 — 옛 판과 글자
+        같음 · #2 는 임자마다 서는 값 겹침 줄만 다르다 — F4-226)."""
         def scene(name: str, *, df_schema: "str | None", df_legacy: bool, up_schema: "str | None", up_accounts_legacy: bool):
             r: ApprovedInflowRepo = ApprovedInflowRepo(self.td, name)
             r.project("accounts", "decisive_lantern", "service_policy")
@@ -3004,6 +3223,9 @@ class RenamedBcBaselineRegression(unittest.TestCase):
                     if script is OPENAPI:
                         self.assert_kept_with_pre_route_lines(new, old)  # F4-173 c 줄은 옛 판에 없는 새 판정
                         self.assertNotIn("측정 무효(M^1)", new[1])
+                    elif script is CENT:
+                        self.assert_kept_but_owner_lines(new, old, {"승인 유입": {
+                            "accounts": "유입: <sha>(L 증명) · 상호작용", "lantern_saju": _OWNER_INFLOW}})
                     else:
                         self.assertEqual(new, old)
 
@@ -3031,7 +3253,9 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         r.commit("lane removes the kept folder and duplicates the accounts value")
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_saju", "service_policy"))
         self.assertEqual(old[0], 2, old[1])
-        self.assertEqual(new, self.prime(old, "lucky_charm", None))   # 상류가 지운 lucky_charm 오류 모듈 — 앵커 기준선 ①′
+        # 상류가 지운 lucky_charm 오류 모듈 — 앵커 기준선 ①′ · 레인이 만든 겹침은 두 임자 모두 신규
+        self.assert_kept_but_owner_lines(new, self.prime(old, "lucky_charm", None),
+                                         {"신규분": {"accounts": _OWNER_UNPROVEN, "service_policy": _OWNER_LANE}})
         # a2 — 상류: 모양이 같은 두 영역을 한 병합에서 개명(동률). 레인: 옛 이름 하나를 남기고 새 이름 하나를 미리 만든다.
         r = ApprovedInflowRepo(self.td, "crossed")
         r.project("accounts", "decisive_lantern", "lucky_charm", "service_policy")
@@ -3052,12 +3276,14 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         r.rm("application/lucky_charm"); r.rm("application/lantern_saju/lane_pre.py"); self.urls(r); r.commit("lane follow-up")
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_charm", "lantern_saju", "service_policy"))
         self.assertEqual(old[0], 2, old[1])
-        self.assertEqual(new, self.prime(old, "decisive_lantern", "^1"))   # 짝이 서지 않은 옛 이름 오류 모듈 — 앵커 · ^1 기준선 ①′
+        # 짝이 서지 않은 옛 이름 오류 모듈 — 앵커 · ^1 기준선 ①′(부분 렌더라 accounts 줄은 «없었다» 를 못 보인다)
+        self.assert_kept_but_owner_lines(new, self.prime(old, "decisive_lantern", "^1"), {
+            "신규분": {"accounts": "귀속 유지: 측정 무효(M^1) — <sha>"}, "승인 유입": {"lantern_saju": _OWNER_INFLOW}})
 
     def test_G1_no_one_to_one_pair_or_outside_is_byte_identical_to_released(self) -> None:
         """짝이 서지 않거나 상황 밖이면 2.22.2 와 글자 같음 — 동률 · 상관없는 BC 지우고 만들기 · 같은 이름 파일 하나뿐인 작은 영역 ·
         레인 자기 이름 바꾸기(그대로 · 자기 곁가지 병합을 승인 목록에 올림) · 옛 이름 되살림 · 승인 목록 없음 — #2 는 앵커에만 있는
-        오류 모듈이 있으면 기준선 글 두 자리만 ①′ 로(F4-160 · 사례마다 `primed` 에 적는다)."""
+        오류 모듈이 있으면 기준선 글 두 자리만 ①′ 로(F4-160 · 사례마다 `primed` 에 적는다), 값 겹침 줄은 임자마다(F4-226 · `owners`)."""
         cases: dict[str, tuple[ApprovedInflowRepo, str, tuple[str, ...], tuple[str, ...]]] = {}
         r, anchor = self.anchor("tie", charm="place")
         merge = self.upstream(r, ("decisive_lantern", "lantern_saju"), ("lucky_charm", "lantern_charm"), full=True)
@@ -3105,12 +3331,22 @@ class RenamedBcBaselineRegression(unittest.TestCase):
             "tie": ("decisive_lantern, lucky_charm", "^1"), "delete-add": ("decisive_lantern", "^1"),
             "lane-rename": ("decisive_lantern", "^2"), "anchor-only": ("decisive_lantern", None),
             "tiny-mirror": ("lucky_charm", None), "own-side-merge": ("decisive_lantern", None)}
+        # #2 의 값 겹침 줄이 서는 칸 — 옛 판이 accounts 한 줄로 막던 사례는 그 줄이 그대로 신규이고, 레인이 만든 임자는 제 줄도 신규다
+        owners: dict[str, dict[str, dict[str, str]]] = {
+            "tie": {"신규분": {"accounts": "귀속 유지: 측정 무효(M^1) — <sha>"}, "승인 유입": {"lantern_saju": _OWNER_INFLOW}},
+            "delete-add": {"신규분": {"accounts": "귀속 유지: 측정 무효(M^1) — <sha>"}, "승인 유입": {"coupon": _OWNER_INFLOW}},
+            "lane-rename": {"신규분": {"accounts": "귀속 유지: 측정 무효(M^2) — <sha>", "lantern_saju": _OWNER_LANE}},
+            "recreate": {"승인 유입": {"lantern_saju": _OWNER_INFLOW}, "앵커 기존분": {"accounts": "", "decisive_lantern": ""}},
+            "anchor-only": {"신규분": {"accounts": "", "lantern_saju": ""}},
+            "tiny-mirror": {"신규분": {"accounts": _OWNER_UNPROVEN, "service_policy": _OWNER_LANE}},
+            "own-side-merge": {"신규분": {"accounts": _OWNER_UNPROVEN,
+                                       "lantern_saju": "귀속 유지: 레인 커밋 수정 <sha>(승인 머지 <sha> 이후)"}}}
         for name, (r, anchor, merges, bcs) in cases.items():
             for script in (CENT, CTX):
                 with self.subTest(case=name, script=script.name):
                     new, old = self.run_both(r, anchor, merges, self.argv(*bcs, inventory=script is CENT), script)
-                    if script is CENT and name in primed:
-                        self.assertEqual(new, self.prime(old, *primed[name]))
+                    if script is CENT:
+                        self.assert_kept_but_owner_lines(new, self.prime(old, *primed[name]) if name in primed else old, owners[name])
                     else:
                         self.assertEqual(new, old)
                     self.assertNotIn("영역 이름 대응", new[1])
@@ -3132,36 +3368,34 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         self.assertEqual(len(r.git("show", "-s", "--format=%P", merge).split()), 2)
         new, _old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_saju", "service_policy"))
         self.assertEqual(new[0], 2, new[1])
-        self.assertIn(self.dup, {re.sub(r":\d+:", ":N:", l) for l in _section(new[1], "신규분")}, new[1])
+        self.assertLessEqual({self.dup, _owner_line("lantern_saju", "unknown_place_code")},
+                             {re.sub(r":\d+:", ":N:", l) for l in _section(new[1], "신규분")}, new[1])
         r, anchor = self.anchor("moves-dup")
         r.rm("application/decisive_lantern"); r.schema("service_policy", "unknown_place_code"); self.urls(r)
         r.commit("lane moves the duplicate")
         merge = self.note_merge(r, "mv")
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "service_policy"))
-        self.assertEqual(new, self.prime(old, "decisive_lantern", "^2"))   # 레인이 지운 오류 모듈 — 앵커 · ^2 기준선 ①′
+        # 레인이 지운 오류 모듈 — 앵커 · ^2 기준선 ①′
+        self.assert_kept_but_owner_lines(new, self.prime(old, "decisive_lantern", "^2"), {
+            "신규분": {"accounts": "귀속 유지: 측정 무효(M^2) — <sha>", "service_policy": _OWNER_LANE}})
         self.assertEqual(new[0], 2, new[1])
 
-    def test_한계_same_text_third_owner_mirrored_delete_add_and_subject_flip(self) -> None:
-        """받아들인 한계(성공 보장 아님): ① 레인이 셋째 모듈에 같은 값 — 줄 글자가 같아 앵커 기존분(이름 바꾸기 없을 때와 같은 모델)
-        ② 상류가 BC 를 지우고 고정 칸 밖 경로가 똑같은(겹친 경로 3 이상 · 절반 이상) 새 BC 를 만들면 이름 바꾸기로 짝지어진다
-        ③ 옛 이름이 짝 모듈보다 알파벳 앞이면 짝이 서도 그대로 막힌다(중복 값 줄의 주어가 알파벳 첫 모듈이라)."""
+    def test_third_owner_by_lane_is_new_and_renamed_first_owner_is_not(self) -> None:
+        """값 겹침 줄이 임자마다 서서(F4-226) 옛 판의 두 한계가 풀린다: ① 레인이 셋째 모듈에 같은 값 — 합류한 BC 의 줄만 신규(옛 판은
+        줄 글자가 같아 기존분) ② 상류가 이름을 바꾼 옛 영역이 짝 모듈보다 알파벳 앞 — accounts 줄은 앵커부터 제 줄이라 기존분이고
+        새 이름의 줄은 유입이다(옛 판은 첫 모듈로 주어가 옮겨 가 막혔다)."""
         r: ApprovedInflowRepo
         anchor: str
         r, anchor = self.anchor("third-owner")
         merge: str = self.upstream(r, ("decisive_lantern", "lantern_saju"))
         r.schema("service_policy", "unknown_place_code"); r.commit("lane adds a third owner of the value")
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "lantern_saju", "service_policy"))
-        self.assertEqual(old[0], 2, old[1])
-        self.assert_existing(new, {self.dup}, inflow=2, pairs=self.pair)
-        r, anchor = self.anchor("mirror")
-        r.checkout("main"); r.rm("application/decisive_lantern"); r.bc("coupon"); r.schema("coupon", "unknown_place_code")
-        r.controller("coupon"); self.urls(r); r.commit("upstream deletes decisive_lantern, adds coupon of the same shape")
-        r.checkout("lane"); merge = r.merge()
-        new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "coupon", "service_policy"))
-        self.assertEqual(old[0], 2, old[1])
-        self.assertIn(self.alias_head + "coupon→decisive_lantern\n", new[1])
-        self.assertEqual(new[0], 0, new[1])
-        # ③ 옛 이름이 짝 모듈보다 알파벳 앞(`aaa_lantern` → `zzz_saju`): 앵커 줄의 주어가 옛 영역 쪽이라 글자가 달라 그대로 막힌다
+        self.assertEqual((old[0], new[0]), (2, 2), new[1])
+        self.assertIn(self.alias_head + self.pair + "\n", new[1])
+        self.assertIn("신규분(앵커 이후) 1건 · 앵커 기존분(잔존) 1건 · 이관 빚 0건 · 승인 유입 3건", new[1])
+        self.assertEqual(_owner_partition(new[1]), {"신규분": {"service_policy": _OWNER_LANE},
+                                                    "승인 유입": {"lantern_saju": _OWNER_INFLOW}, "앵커 기존분": {"accounts": ""}}, new[1])
+        # ② 옛 이름이 짝 모듈보다 알파벳 앞(`aaa_lantern` → `zzz_saju`)
         r = ApprovedInflowRepo(self.td, "subject-flip")
         r.project("accounts", "aaa_lantern", "service_policy")
         r.schema("accounts", "unknown_place_code"); r.controller("accounts")
@@ -3170,9 +3404,23 @@ class RenamedBcBaselineRegression(unittest.TestCase):
         r.checkout(anchor, "lane"); r.schema("service_policy", "policy_unknown"); r.controller("service_policy"); self.urls(r); r.commit("lane")
         merge = self.upstream(r, ("aaa_lantern", "zzz_saju"))
         new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "service_policy", "zzz_saju"))
-        self.assertEqual((old[0], new[0]), (2, 2), new[1])
+        self.assertEqual((old[0], new[0]), (2, 0), new[1])
         self.assertIn(self.alias_head + "zzz_saju→aaa_lantern\n", new[1])
-        self.assertIn(self.dup.replace(":N:", ":1:") + "\n    ↳ 귀속 유지: 측정 무효(M^1)", new[1])
+        self.assertEqual(_owner_partition(new[1]), {"승인 유입": {"zzz_saju": _OWNER_INFLOW}, "앵커 기존분": {"accounts": ""}}, new[1])
+
+    def test_한계_mirrored_delete_add_pairs_as_rename(self) -> None:
+        """받아들인 한계(성공 보장 아님): 상류가 BC 를 지우고 고정 칸 밖 경로가 똑같은(겹친 경로 3 이상 · 절반 이상) 새 BC 를 만들면
+        이름 바꾸기로 짝지어진다."""
+        r: ApprovedInflowRepo
+        anchor: str
+        r, anchor = self.anchor("mirror")
+        r.checkout("main"); r.rm("application/decisive_lantern"); r.bc("coupon"); r.schema("coupon", "unknown_place_code")
+        r.controller("coupon"); self.urls(r); r.commit("upstream deletes decisive_lantern, adds coupon of the same shape")
+        r.checkout("lane"); merge: str = r.merge()
+        new, old = self.run_both(r, anchor, (merge,), self.argv("accounts", "coupon", "service_policy"))
+        self.assertEqual(old[0], 2, old[1])
+        self.assertIn(self.alias_head + "coupon→decisive_lantern\n", new[1])
+        self.assertEqual(new[0], 0, new[1])
 
 
 class AnchorSnapshotEscapeRegression(unittest.TestCase):
@@ -3915,8 +4163,8 @@ class BaselineLadderHoldsRegression(unittest.TestCase):
             'code: LessonErrorCode = "lesson_expired"'}, out)
 
     def test_160_S2_emptied_module_duplicate_does_not_mask_lane_duplicate(self) -> None:
-        """앵커의 zcatalog 가 lesson 과 같은 wire 값(중복 줄은 값마다 첫 주인 lesson 에 선다) · 레인이 zcatalog 를 비우고 같은 값의
-        새 BC report 를 더함 — 넣은 렌더만 쓰면 앵커의 같은 글자 줄이 레인이 만든 중복을 가린다(교집합이 막는다)."""
+        """앵커의 zcatalog 가 lesson 과 같은 wire 값(중복 줄은 그 값을 쓰는 BC 마다 선다) · 레인이 zcatalog 를 비우고 같은 값의
+        새 BC report 를 더함 — 넣은 렌더만 쓰면 앵커의 lesson 줄이 레인이 만든 중복의 lesson 줄을 가린다(교집합이 막는다)."""
         def lane(repo: Path) -> None:
             _write(repo, self.schema_rel("zcatalog"), "")
             for rel, src in self.owner("report", "lesson_not_found").items():
@@ -3927,8 +4175,7 @@ class BaselineLadderHoldsRegression(unittest.TestCase):
         self.assertIn(self.PRIME_HEAD.format("zcatalog"), out)
         new, existing = self.partition(out)
         self.assertEqual(existing, {self.LEGACY_LINE}, out)
-        self.assertEqual(new, {"- application/lesson/driving_layer/api/bc_error_schema.py:N: duplicate project code wire value: "
-                               "lesson_not_found: from enum import StrEnum"}, out)
+        self.assertEqual(new, {_owner_line("lesson", "lesson_not_found"), _owner_line("report", "lesson_not_found")}, out)
 
     def test_160_S3_line_only_in_the_emptied_render_does_not_mask_lane_violation(self) -> None:
         """앵커의 lesson 컨트롤러가 갈래마다 catalog(식별자 칸 = title · `code` 는 자유 문자열) · lesson 오류를 같은 이름에 담고
@@ -3959,19 +4206,18 @@ class BaselineLadderHoldsRegression(unittest.TestCase):
         self.assertEqual(self.partition(out), (
             {f'- {controller}:N: raw string one-step discriminator assignment: error.code = "hidden"'}, {self.LEGACY_LINE}), out)
 
-    def test_한계_160_T1_three_owners_one_emptied_leaves_one_new_line(self) -> None:
-        """앵커에 같은 값 주인 셋(lesson · catalog · music) · 레인이 첫 주인 catalog 를 비움 — 남은 둘의 옛 중복이 대표 주어만
-        옮겨(catalog → lesson) 교집합에서 빠져 신규 한 줄로 남는다(fail-closed · 2.38.0 의 신규 둘보다 덜 붉음). 비운 렌더만
-        쓰면 이 줄이 기존분이 된다(그 꼴이면 레인이 만든 같은 글자 중복도 가린다)."""
+    def test_160_T1_three_owners_one_emptied_keeps_the_other_two_existing(self) -> None:
+        """앵커에 같은 값 주인 셋(lesson · catalog · music) · 레인이 첫 주인 catalog 를 비움 — 겹침 줄이 주인마다 서므로(F4-226)
+        남은 둘의 옛 줄은 넣은 렌더 · 비운 렌더 둘 다에 그대로 있어 앵커 기존분이다(2.46.10 까지는 대표 주어가 옮겨 가
+        거짓 신규 한 줄이 남던 한계)."""
         code, out = self.prime_lane("t1", self.prime_files(catalog=self.owner("catalog", "lesson_not_found"),
                                                            music=self.owner("music", "lesson_not_found")),
                                     self.empty("catalog"), "lesson", "music")
-        self.assertEqual(code, 2, out)
+        self.assertEqual(code, 0, out)
         self.assertIn(self.PRIME_HEAD.format("catalog"), out)
-        new, existing = self.partition(out)
-        self.assertEqual(existing, {self.LEGACY_LINE}, out)
-        self.assertEqual(new, {"- application/lesson/driving_layer/api/bc_error_schema.py:N: duplicate project code wire value: "
-                               "lesson_not_found: from enum import StrEnum"}, out)
+        self.assertEqual(self.partition(out),
+                         (set(), {self.LEGACY_LINE, _owner_line("lesson", "lesson_not_found"),
+                                  _owner_line("music", "lesson_not_found")}), out)
 
     def test_160_T3_T7_T8_only_candidate_production_modules_are_added(self) -> None:
         """앵커에 검사기 후보가 아닌 자리의 오류 모듈이 함께 있음 — 정본 후보 밖 이름(`catalog_`) · production 에서 빠지는 폴더

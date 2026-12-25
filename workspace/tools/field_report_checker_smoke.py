@@ -9587,6 +9587,263 @@ class IndexOnlyPathRegression(unittest.TestCase):
                 self.assertEqual(self.run_checker(script, args), base[script])
 
 
+class SharedCodeRegression(unittest.TestCase):
+    """F4-226 — 여러 BC 가 같은 뜻으로 함께 쓰는 오류 값: G1 이 승인한 BC 목록(`--shared-code <값>=<bc>,<bc>[,…]`)만 겹침을 받는다.
+
+    승인 없는 겹침 줄은 그 값을 쓰는 BC 마다 하나(자리 = Enum 클래스 줄 · 줄 끝 글 = Enum 이름)이고, 승인 목록과 실제가 다르면 한 줄이다.
+    장면은 앵커 커밋 · 실행 커밋 둘짜리 저장소에 #2 code 렌더를 `--anchor` 로 돌려 (exit, 신규분, 앵커 기존분) 을 글자로 대조한다.
+    """
+
+    X: str = "store_closed"
+    CLOSED: tuple[str, str] = ("CLOSED", '"store_closed"')
+    DYNAMIC_CLOSED: tuple[str, str] = ("CLOSED", '"store" + "_closed"')
+    IMPORT: str = "from enum import StrEnum\n"
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="shared-code-")
+        self.addCleanup(tmp.cleanup)
+        self.tmp: Path = Path(tmp.name)
+        self.env: dict[str, str] = dict(os.environ, DJR_FINDINGS_JSON=str(self.tmp / "findings.jsonl"),
+                                        DJR_VIOLATIONS_DIR=str(self.tmp / "violations"), PYTHONDONTWRITEBYTECODE="1")
+
+    @staticmethod
+    def schema_rel(bc: str) -> str:
+        return f"application/{bc}/driving_layer/api/bc_error_schema.py"
+
+    def module(self, bc: str, *members: tuple[str, str], head: str = "", status: int = 409) -> str:
+        """그 BC 만의 값 하나(`<bc>_own`)와 members(이름, 값 식)를 가진 오류 모듈."""
+        prefix: str = bc.title()
+        every: list[tuple[str, str]] = [("OWN", f'"{bc}_own"'), *members]
+        out: str = (head + self.IMPORT + "from framework.ninja.framework_error_schema import FrameworkErrorSchema\n\n\n"
+                    f"class {prefix}ErrorCode(StrEnum):\n" + "".join(f"    {name} = {value}\n" for name, value in every)
+                    + f"\n\nclass {prefix}ErrorSchema(FrameworkErrorSchema):\n    code: {prefix}ErrorCode\n")
+        for name, _value in every:
+            out += (f"\n\nclass {prefix}{name.title().replace('_', '')}Error({prefix}ErrorSchema):\n"
+                    f"    code: {prefix}ErrorCode = {prefix}ErrorCode.{name}\n"
+                    f'    title: str = "{prefix} {name}"\n    status: int = {status}\n    detail: str = "{bc} {name}"\n')
+        return out
+
+    def lane(self, name: str, anchor: dict[str, str], work: dict[str, str | None]) -> tuple[Path, str]:
+        """anchor = {BC: 오류 모듈 글} 을 커밋하고, work 로 바꿔(None = BC 를 지움) 실행 커밋을 더한다."""
+        repo: Path = self.tmp / name
+        common: dict[str, str] = {
+            "framework/ninja/__init__.py": "",
+            "framework/ninja/framework_error_schema.py": "from ninja import Schema\n\n\nclass FrameworkErrorSchema(Schema):\n"
+                                                         "    code: str\n    title: str\n    status: int\n    detail: str\n",
+            "config/api.py": "from ninja_extra import NinjaExtraAPI\n\napi = NinjaExtraAPI()\n"}
+
+        def write(rel: str, text: str) -> None:
+            (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (repo / rel).write_text(text, encoding="utf-8")
+
+        def bcs(modules: dict[str, str | None]) -> None:
+            for bc, source in modules.items():
+                if source is None:
+                    shutil.rmtree(repo / "application" / bc)
+                    continue
+                write(self.schema_rel(bc), source)
+                write(f"application/{bc}/driving_layer/controller.py", "def handle(request): return {'id': 1}\n")
+
+        for rel, text in common.items():
+            write(rel, text)
+        bcs(dict(anchor))
+        _git(repo, "init", "-q")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", "anchor")
+        sha: str = _git(repo, "rev-parse", "HEAD").strip()
+        bcs(work)
+        write("work.txt", "work\n")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", "work")
+        return repo, sha
+
+    def argv(self, *code_bcs: str, scope: tuple[str, ...] | None = None, preserve: tuple[str, ...] = ()) -> list[str]:
+        out: list[str] = ["--error-profile", "dddjango-code-json", "--scope", "public-v1", "--api-module", "config/api.py",
+                          "--project-code-error-module", "framework/ninja/framework_error_schema.py"]
+        for bc in scope or code_bcs:
+            out += ["--controller-module", f"application/{bc}/driving_layer/controller.py", "--scope-bc", bc, "--error-bc", bc]
+        for bc in code_bcs:
+            out += ["--project-code-error-module", self.schema_rel(bc)]
+        for bc in preserve:
+            out += ["--project-preserve-error-module", self.schema_rel(bc)]
+        return out
+
+    def check(self, repo: Path, argv: list[str], *shared: str) -> tuple[int, str]:
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "check-error-centralization.py"), str(repo), *argv,
+                               *(token for line in shared for token in ("--shared-code", line))],
+                              capture_output=True, text=True, env=self.env)
+        return done.returncode, done.stdout + done.stderr
+
+    def assert_lines(self, lane: tuple[Path, str], argv: list[str], *shared: str, new: set[str] = frozenset(),
+                     existing: set[str] = frozenset()) -> None:
+        repo, anchor = lane
+        code, out = self.check(repo, [*argv, "--anchor", anchor], *shared)
+        found: dict[str, set[str]] = {}
+        title: str | None = None
+        for line in out.splitlines():
+            head = re.match(r"^  == (신규분|앵커 기존분)", line)
+            title = head.group(1) if head else (title if line.startswith("  - ") else None)
+            if title is not None and not head:
+                found.setdefault(title, set()).add(re.sub(r"\.py:\d+: ", ".py:N: ", line.strip()))
+        self.assertEqual((code, found.get("신규분", set()), found.get("앵커 기존분", set())), (2 if new else 0, new, existing), out)
+        if new or existing:
+            self.assertIn("기준선=selector 렌더 재실행", out)          # positional 로 떨어진 기준선이면 견줄 것이 없다
+            self.assertNotIn("positional 기준선", out)
+
+    def dup(self, *bcs: str) -> set[str]:
+        return {f"- {self.schema_rel(bc)}:N: duplicate project code wire value: {self.X}: {bc.title()}ErrorCode" for bc in bcs}
+
+    def differ(self, actual: str, approved: str) -> set[str]:
+        first: str = actual.split(",")[0]
+        return {f"- {self.schema_rel(first)}:N: shared code owners differ from approval: {self.X}: {actual} ≠ {approved}: "
+                f"{first.title()}ErrorCode"}
+
+    def shared(self, *bcs: str) -> dict[str, str]:
+        return {bc: self.module(bc, self.CLOSED) for bc in bcs}
+
+    def plain(self, *bcs: str) -> dict[str, str]:
+        return {bc: self.module(bc) for bc in bcs}
+
+    def test_only_the_approved_owner_set_may_share_a_value(self) -> None:
+        """1a · 1b · 2a · 6b · 8b · 8c — 레인이 billing 이 쓰던 값을 orders 에도 둔다."""
+        argv: list[str] = self.argv("billing", "orders")
+        lane = self.lane("share", {**self.shared("billing"), **self.plain("orders")}, self.shared("orders"))
+        self.assert_lines(lane, argv, new=self.dup("billing", "orders"))
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders")
+        self.assert_lines(lane, argv, f"{self.X}=orders,billing")          # 줄의 BC 차례는 뜻이 없다
+        with self.subTest("승인 줄의 값 오타 — 그 겹침은 승인 없는 겹침이다"):
+            self.assert_lines(lane, argv, "store_closd=billing,orders", new=self.dup("billing", "orders"))
+        with self.subTest("orders 만 재는 렌더도 프로젝트 전체를 센다 — 승인 줄은 모든 렌더에 준다"):
+            inner: list[str] = self.argv("billing", "orders", scope=("orders",))
+            self.assert_lines(lane, inner, new=self.dup("billing", "orders"))
+            self.assert_lines(lane, inner, f"{self.X}=billing,orders")
+        with self.subTest("뜻이 다른 우연한 겹침도 같은 줄 — 뜻은 검사기가 가리지 않는다"):
+            other = self.lane("accident", {**self.shared("billing"), **self.plain("orders")},
+                              {"orders": self.module("orders", ("SHUT_DOWN", '"store_closed"'), status=410)})
+            self.assert_lines(other, argv, new=self.dup("billing", "orders"))
+
+    def test_owner_who_joins_without_approval_is_the_only_new_line(self) -> None:
+        """3a · 3b · 3c — 이미 함께 쓰던 값(billing · orders)에 shipping 이 합류."""
+        argv: list[str] = self.argv("billing", "orders", "shipping")
+        lane = self.lane("join", {**self.shared("billing", "orders"), **self.plain("shipping")}, self.shared("shipping"))
+        self.assert_lines(lane, argv, new=self.dup("shipping"), existing=self.dup("billing", "orders"))
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders", new=self.differ("billing,orders,shipping", "billing,orders"))
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders,shipping")
+
+    def test_run_that_leaves_an_old_share_alone_is_not_blocked(self) -> None:
+        """4a · FT1 — 앵커부터 함께 쓰던 값을 안 건드린 실행: 줄이 없으면 앵커 기존분, 줄을 적어 정리하면 줄이 0 이다."""
+        argv: list[str] = self.argv("billing", "orders", "shipping")
+        anchor: dict[str, str] = {**self.shared("billing", "orders"), **self.plain("shipping")}
+        for name, work in (("other-code", {"shipping": self.module("shipping", ("NEW", '"shipping_new"'))}), ("no-code", {})):
+            with self.subTest(work=name):
+                lane = self.lane("alone-" + name, anchor, work)
+                self.assert_lines(lane, argv, existing=self.dup("billing", "orders"))
+                self.assert_lines(lane, argv, f"{self.X}=billing,orders")
+
+    def test_owner_who_leaves_needs_a_corrected_line(self) -> None:
+        """5a · 5b · 5c — 셋이 함께 쓰던 값에서 이 실행이 shipping BC 를 지움."""
+        argv: list[str] = self.argv("billing", "orders")
+        lane = self.lane("leave", self.shared("billing", "orders", "shipping"), {"shipping": None})
+        self.assert_lines(lane, argv, existing=self.dup("billing", "orders"))
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders,shipping", new=self.differ("billing,orders", "billing,orders,shipping"))
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders")
+
+    def test_approved_line_is_compared_with_the_real_owners(self) -> None:
+        """6a · E3 · E4 · E5 · FS1 — 승인 줄이 실제와 다르면 옛 겹침이어도 신규 한 줄이다(기준선은 승인 없이 잰다)."""
+        argv: list[str] = self.argv("billing", "orders", "shipping")
+        with self.subTest("E3 승인은 둘 · 구현은 billing 하나뿐"):
+            lane = self.lane("one-owner", self.plain("billing", "orders", "shipping"), self.shared("billing"))
+            self.assert_lines(lane, argv, f"{self.X}=billing,orders", new=self.differ("billing", "billing,orders"))
+        with self.subTest("6a 승인 줄의 BC 오타"):
+            lane = self.lane("typo", {**self.shared("billing"), **self.plain("orders", "shipping")}, self.shared("orders"))
+            self.assert_lines(lane, argv, f"{self.X}=billing,ordres", new=self.differ("billing,orders", "billing,ordres"))
+        with self.subTest("E5 합류를 승인받았으나 shipping 은 딴 이름을 씀"):
+            lane = self.lane("other-name", {**self.shared("billing", "orders"), **self.plain("shipping")},
+                             {"shipping": self.module("shipping", ("SHUT", '"store_shut"'))})
+            self.assert_lines(lane, argv, f"{self.X}=billing,orders,shipping",
+                              new=self.differ("billing,orders", "billing,orders,shipping"))
+        for name, work in (("E4 임자 BC 를 무관하게 고침", {"shipping": self.module("shipping", self.CLOSED, ("NEW", '"shipping_new"'))}),
+                           ("FS1 코드 그대로 · 옮겨 적은 줄이 낡음", {})):
+            with self.subTest(name):
+                lane = self.lane("stale-" + name[:3].strip(), self.shared("billing", "orders", "shipping"), work)
+                self.assert_lines(lane, argv, f"{self.X}=billing,orders", new=self.differ("billing,orders,shipping", "billing,orders"))
+
+    def test_malformed_approval_is_a_usage_error(self) -> None:
+        """6c · 6d · K1 — `<값>=<bc>,<bc>[,…]` 꼴 · 값마다 한 번 · code 프로필에만."""
+        repo, anchor = self.lane("usage", self.shared("billing", "orders"), {})
+        argv: list[str] = [*self.argv("billing", "orders"), "--anchor", anchor]
+        for line in (f"{self.X}=billing", f"{self.X}=billing, orders", f"{self.X}=billing,billing", f"{self.X}=billing,Orders",
+                     f"{self.X}=billing,orders,", f"{self.X}", "Store=billing,orders", "=billing,orders"):
+            with self.subTest(line=line):
+                code, out = self.check(repo, argv, line)
+                self.assertEqual(code, 1, out)
+                self.assertIn(f"잘못된 --shared-code: {line} (<값>=<bc>,<bc>[,…])", out)
+        code, out = self.check(repo, argv, f"{self.X}=billing,orders", f"{self.X}=billing,orders")
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"반복 인자 중복: --shared-code {self.X}", out)
+        for profile, reason in ((["--error-profile", "auto"], "auto profile에는 selector를 전달하지 않음"),
+                                ([], "selector 사용 시 --error-profile 필수")):
+            with self.subTest(profile=profile):
+                code, out = self.check(repo, profile, f"{self.X}=billing,orders")
+                self.assertEqual(code, 1, out)
+                self.assertIn(reason, out)
+
+    def test_repeated_value_inside_one_bc_is_the_enum_line_only(self) -> None:
+        """7a · 7c — 같은 BC 안에서 두 멤버가 한 값: Enum 판정이 물고, 임자는 BC 로 센다(공유 승인은 그대로 선다)."""
+        argv: list[str] = self.argv("billing", "orders")
+        twice: str = self.module("billing", self.CLOSED, ("CLOSED_AGAIN", '"store_closed"'))
+        inside: set[str] = {f"- {self.schema_rel('billing')}:N: duplicate wire code in Enum: {self.X}: class BillingErrorCode(StrEnum):"}
+        lane = self.lane("inside", self.plain("billing", "orders"), {"billing": twice})
+        self.assert_lines(lane, argv, new=inside)
+        lane = self.lane("inside-shared", self.plain("billing", "orders"), {"billing": twice, **self.shared("orders")})
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders", new=inside)
+
+    def test_line_text_does_not_follow_the_first_line_or_the_class_line(self) -> None:
+        """A1 · A2 · FC1 · FC4 — 임자 파일의 1행 · Enum 클래스 줄 글자만 바뀐 실행은 옛 겹침을 신규로 만들지 않는다."""
+        argv: list[str] = self.argv("billing", "orders")
+        doc: str = '"""이 BC 가 공개하는 오류."""\n\n'
+        orders: str = self.module("orders", self.CLOSED)
+        for name, work in (
+                ("A1 첫 임자 1행", {"billing": self.module("billing", self.CLOSED, head=doc)}),
+                ("A2 둘째 임자 1행", {"orders": self.module("orders", self.CLOSED, head=doc)}),
+                ("FC1 바탕 표기", {"orders": orders.replace(self.IMPORT, "import enum\n").replace("(StrEnum)", "(enum.StrEnum)")}),
+                ("FC4 바탕 별칭", {"orders": orders.replace(self.IMPORT, "from enum import StrEnum as _CodeBase\n")
+                                             .replace("(StrEnum)", "(_CodeBase)")})):
+            with self.subTest(name):
+                lane = self.lane("text-" + name.split()[0], self.shared("billing", "orders"), work)
+                self.assert_lines(lane, argv, existing=self.dup("billing", "orders"))
+
+    def test_only_code_profile_bcs_are_owners(self) -> None:
+        """F1 · F2 — preserve BC 는 임자로 세지 않는다: 승인 줄에 넣으면 실제와 다르고, code BC 만 적으면 통과한다."""
+        argv: list[str] = self.argv("orders", "shipping", preserve=("billing",))
+        lane = self.lane("preserve", self.plain("billing", "orders", "shipping"), self.shared("billing", "orders", "shipping"))
+        self.assert_lines(lane, argv, f"{self.X}=billing,orders,shipping", new=self.differ("orders,shipping", "billing,orders,shipping"))
+        self.assert_lines(lane, argv, f"{self.X}=orders,shipping")
+
+    def test_owner_hidden_by_dynamic_shape_keeps_the_runtime_proof_path(self) -> None:
+        """N3 — 승인한 BC 의 값이 정적으로 안 풀리면 «실제와 다름» 줄이 런타임 증명 길(exit 1 토큰)을 막지 않는다. 승인 없는 합류가
+        끼거나 빠진 BC 에 동적 자리가 없으면 그대로 막는다."""
+        argv: list[str] = self.argv("billing", "orders", "shipping")
+        dynamic: str = self.module("orders", self.DYNAMIC_CLOSED)
+        token: str = f"DYNAMIC_ERROR_SHAPE_PROOF_REQUIRED {self.schema_rel('orders')}:"
+        with self.subTest("orders 만 동적 — 줄이 있든 없든 증명 길"):
+            repo, anchor = self.lane("dynamic", self.plain("billing", "orders", "shipping"),
+                                     {**self.shared("billing"), "orders": dynamic})
+            for shared in ((), (f"{self.X}=billing,orders",)):
+                code, out = self.check(repo, [*argv, "--anchor", anchor], *shared)
+                self.assertEqual(code, 1, out)
+                self.assertIn(token, out)
+                self.assertNotIn("shared code owners differ", out)
+        with self.subTest("승인 없는 shipping 합류가 낌"):
+            repo, anchor = self.lane("dynamic-joined", self.plain("billing", "orders", "shipping"),
+                                     {**self.shared("billing", "shipping"), "orders": dynamic})
+            self.assert_lines((repo, anchor), argv, f"{self.X}=billing,orders", new=self.differ("billing,shipping", "billing,orders"))
+        with self.subTest("동적 자리가 빠진 BC 가 아님 — orders 는 정적으로 그 값을 안 씀"):
+            repo, anchor = self.lane("dynamic-elsewhere", self.plain("billing", "orders", "shipping"),
+                                     {**self.shared("billing"), "shipping": self.module("shipping", ("NOTE", '"shipping" + "_note"'))})
+            self.assert_lines((repo, anchor), argv, f"{self.X}=billing,orders", new=self.differ("billing", "billing,orders"))
+
+
 def _toy_rule_lines(files: dict[str, str], script: str, rules: frozenset[str], prefix: str) -> list[tuple[str, str, str]]:
     """장난감 저장소를 임시 폴더에 쓰고 검사기를 돌려 (규칙, 경로[:줄], 글) — 고른 규칙만 · 다른 판정은 보지 않는다."""
     with tempfile.TemporaryDirectory(prefix=prefix) as tmp:

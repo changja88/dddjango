@@ -5,7 +5,8 @@ The checker is deliberately profile-gated.  Positional-only, ``auto``, and
 ``preserve-established`` invocations do not apply schema semantics; preserve
 still validates the selectors it supplies.  ``dddjango-code-json`` validates
 the canonical common/BC FrameworkErrorSchema modules, project inventory correspondence,
-wire-code uniqueness, and narrow direct raw-string discriminator forms.
+wire-code uniqueness (BC 를 건넌 같은 값은 ``--shared-code <값>=<bc>,<bc>[,…]`` 로
+승인한 것만), and narrow direct raw-string discriminator forms.
 
 Exit codes: 0=clean/N/A, 2=contract blocker, 1=usage or analysis error.
 구조화 레코드: DJR_FINDINGS_JSON=<경로> 지정 시 findings.py(공용 모듈)가 JSON lines 를
@@ -35,7 +36,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import checker_target
 from findings import ContractFindings, Findings, emit_all, lines, zero_target_guard
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 try:
     import anchor_diff
@@ -236,6 +237,7 @@ class Config:
     anchor_baseline: bool
     anchor_approved_merge_file: str | None = None
     anchor_group_moves: str | None = None
+    shared_codes: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -318,6 +320,7 @@ def _argument_parser() -> _UsageParser:
     parser.add_argument("--error-bc", action="append", default=[])
     parser.add_argument("--project-code-error-module", action="append", default=[])
     parser.add_argument("--project-preserve-error-module", action="append", default=[])
+    parser.add_argument("--shared-code", action="append", default=[])
     # 판정 차분(anchor_diff) — 신규분만 blocker·앵커 기존분은 보고 강등(2026-08-15 r2″).
     parser.add_argument("--anchor", default=None)
     parser.add_argument(anchor_diff.BASELINE_FLAG, action="store_true", dest="anchor_baseline")
@@ -396,6 +399,7 @@ def _parse_config(argv: list[str]) -> Config:
             namespace.error_bc,
             namespace.project_code_error_module,
             namespace.project_preserve_error_module,
+            namespace.shared_code,
         )
     )
     if profile is None and selectors_present:
@@ -458,6 +462,21 @@ def _parse_config(argv: list[str]) -> Config:
         issues.append("--error-bc는 --scope-bc의 부분집합이어야 함")
     if set(code_modules) & set(preserve_modules):
         issues.append("project code/preserve error inventory overlap")
+    shared_codes: dict[str, tuple[str, ...]] = {}
+    for raw in namespace.shared_code:
+        value, _, owners = raw.partition("=")
+        names: list[str] = owners.split(",")
+        if (
+            not WIRE_CODE_RE.fullmatch(value)
+            or len(names) < 2
+            or len(names) != len(set(names))
+            or not all(BC_NAME_RE.fullmatch(name) for name in names)
+        ):
+            issues.append(f"잘못된 --shared-code: {raw} (<값>=<bc>,<bc>[,…])")
+        elif value in shared_codes:
+            issues.append(f"반복 인자 중복: --shared-code {value}")
+        else:
+            shared_codes[value] = tuple(sorted(names))
 
     role_values: list[tuple[str, str]] = []
     if api_module is not None:
@@ -515,6 +534,7 @@ def _parse_config(argv: list[str]) -> Config:
         namespace.anchor_baseline,
         namespace.anchor_approved_merge_file,
         namespace.anchor_group_moves,
+        shared_codes,
     )
 
 
@@ -2094,6 +2114,7 @@ def _append_finding(
     *,
     rule: str | None = None,
     requires_static_error_shape: bool = False,
+    shown_text: str | None = None,
 ) -> None:
     lineno = getattr(node, "lineno", 1)
     key = (parsed.relative_path, lineno, category)
@@ -2101,7 +2122,7 @@ def _append_finding(
         return
     seen.add(key)
     source_lines = parsed.source.splitlines()
-    shown = (
+    shown = shown_text if shown_text is not None else (
         source_lines[lineno - 1].strip()
         if 0 < lineno <= len(source_lines)
         else category
@@ -4565,7 +4586,7 @@ def _schema_findings(
         seen,
         project_modules,
     )
-    all_wire_values: dict[str, list[tuple[Path, str]]] = {}
+    all_wire_values: dict[str, set[str]] = {}  # wire 값 → 그 값을 선언한 code 프로필 BC
     known_classes: dict[str, KnownErrorClass] = {}
     known_bases: set[str] = set()
     for path in sorted(code_paths, key=Path.as_posix):
@@ -4606,20 +4627,51 @@ def _schema_findings(
                 }
             )
         known_bases.add(base_full)
-        for member, value in members.items():
-            all_wire_values.setdefault(value, []).append((path, member))
-    for value, owners in all_wire_values.items():
-        if len(owners) > 1:
-            path, _ = owners[0]
-            source = parsed.get(path)
-            if source is not None:
-                _append_finding(
-                    findings,
-                    seen,
-                    source,
-                    source.tree,
-                    f"duplicate project code wire value: {value}",
+        for value in members.values():
+            all_wire_values.setdefault(value, set()).add(bc)
+    # G1 이 승인한 공유(--shared-code)는 이번 실행의 것이다 — 기준선 재실행에서는 쓰지 않는다.
+    # 그래서 승인과 다른 BC 목록은 기준선에 서지 않아 늘 신규다.
+    approvals: dict[str, tuple[str, ...]] = {} if config.anchor_baseline else config.shared_codes
+    for value, declaring_bcs in all_wire_values.items():
+        # 같은 BC 안 겹침은 여기서 세지 않는다 — Enum 판정(duplicate wire code in Enum)이 문다.
+        owner_bcs: tuple[str, ...] = tuple(sorted(declaring_bcs))
+        approved: tuple[str, ...] | None = approvals.get(value)
+        if owner_bcs == approved or (approved is None and len(owner_bcs) < 2):
+            continue
+        subjects: tuple[str, ...] = owner_bcs
+        category: str = f"duplicate project code wire value: {value}"
+        hidden_by_dynamic: bool = False
+        if approved is not None:
+            subjects = owner_bcs[:1]
+            category = (
+                f"shared code owners differ from approval: {value}: "
+                f"{','.join(owner_bcs)} ≠ {','.join(approved)}"
+            )
+            # 빠진 BC 가 모두 동적 error shape 이면 그 값이 정적으로 안 보인 것일 수 있다 — runtime proof 가 대신 본다.
+            hidden_by_dynamic = set(owner_bcs) < set(approved) and all(
+                any(
+                    issue.startswith(f"DYNAMIC_ERROR_SHAPE_PROOF_REQUIRED {_bc_error_path(bc)}:")
+                    for issue in analysis
                 )
+                for bc in set(approved) - set(owner_bcs)
+            )
+        for bc in subjects:
+            source = parsed[_bc_error_path(bc)]
+            enum_name: str = f"{_snake_to_pascal(bc)}ErrorCode"
+            # 자리는 Enum 클래스 줄 · 줄 끝 글은 Enum 이름 — 앵커 차분이 1행 · 클래스 줄 글자에 흔들리지 않게 한다.
+            _append_finding(
+                findings,
+                seen,
+                source,
+                next(
+                    node
+                    for node in source.tree.body
+                    if isinstance(node, ast.ClassDef) and node.name == enum_name
+                ),
+                category,
+                requires_static_error_shape=hidden_by_dynamic,
+                shown_text=enum_name,
+            )
 
     for path, source in parsed.items():
         if path in code_paths or path in preserve_paths:
@@ -4981,7 +5033,7 @@ def main(argv: list[str]) -> int:
                     print(f"  - {issue}")
             print(
                 "  근거: common FrameworkErrorSchema는 프로젝트에서 승인한 exact wire shape의 단일 기반이고, 각 BC는 "
-                "canonical ErrorCode/FrameworkErrorSchema hierarchy와 project-wide unique wire code를 소유한다."
+                "canonical ErrorCode/FrameworkErrorSchema hierarchy와 G1 승인 공유 밖에서는 다른 BC 와 겹치지 않는 wire code를 소유한다."
             )
             if config.anchor is None:
                 return 2
@@ -5041,7 +5093,9 @@ def main(argv: list[str]) -> int:
                     }
                 ),
                 debt_file=config.anchor_debt_file,
-                **({"approved_merge_file": config.anchor_approved_merge_file}
+                # 기준선 재실행은 트리 · 코드 슬라이스를 끝까지 모으므로 승인 머지 부모 렌더의 exit 2 도 «없다» 의 증거다
+                # (예외 = 대상-0 가드 · 동적 error shape 로 숨은 줄 — 그 줄도 main 렌더에 글자 그대로 있을 때만 유입이다).
+                **({"approved_merge_file": config.anchor_approved_merge_file, "baseline_collects_all": True}
                    if config.anchor_approved_merge_file is not None else {}),
                 **({"group_moves": config.anchor_group_moves} if config.anchor_group_moves is not None else {}),
                 analysis_pending=bool(pending_analysis),

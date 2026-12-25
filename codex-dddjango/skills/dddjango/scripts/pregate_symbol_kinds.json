@@ -11,7 +11,7 @@
     "check-context-isolation.py": "da7c854f2a98cdaa",
     "check-db-table.py": "380b2a193fbdeaed",
     "check-domain-model.py": "939c631e73330321",
-    "check-error-centralization.py": "c9a7012f5e156bad",
+    "check-error-centralization.py": "c058c3913b01bab5",
     "check-event-publish.py": "f12ab874b2e77fbe",
     "check-idempotency-scope-creep.py": "924ac79a59505137",
     "check-layer-skeleton.py": "71f41e6f3ad40809",
