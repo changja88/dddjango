@@ -9495,8 +9495,9 @@ _S1_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
 )
 
 
-# 리팩토링 실행 수리(2.46.0 — F4-204 · 205 · 211 · 212 · 새-1 · 새-2) 변이 — (이름, ((옛 글, 새 글), …), 잡을 사례 함수들) · 모두 붉어야 한다.
-_RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
+# 리팩토링 실행 수리(2.46.0 — F4-204 · 205 · 211 · 212 · 새-1 · 새-2) 변이 — (이름, ((옛 글, 새 글), …), 잡을 사례 함수들[, 바꿀 도구 — 없으면
+# refactor_audit.py]) · 모두 붉어야 한다.
+_RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str] | tuple[str, tuple[tuple[str, str], ...], str, str], ...]" = (
     ("보탬 대리 출처 검사 끔(RB4)", (('        if not fields["출처"].startswith(PROXY_FREE):', "        if False:"),), "late_items_cases"),
     ("보탬 위치 대상 BC 검사 끔(RB5)", (("                    elif bc is not None and not _in_bc(norm, bc):", "                    elif False:"),),
      "late_items_cases"),
@@ -9687,6 +9688,46 @@ _RUN_MUTATIONS: "tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]" = (
     ("rebind 판정을 결속 칸 대신 늘 시각으로(RD-W10b)", (('        if rebinds and "g1_digest" in last:', "        if False:"),),
      "closed_window_cases"),
     ("길 꼬리 — 요지 축소 갈래 끔(RD-KW V3)", (("    if dropped and not gone:", "    if False:"),), "keep_way_cases"),
+    # 확정 결속(현장 보고 밖 2차) — 확정 줄 ↔ 결정 절 · 뒤 결정 절(refactor_audit) · 창 막음 · verify 집행 몫(behavior_guard)
+    ("확정 결속 — 묻지 않은 밖 동작 V 대조 끔(RD-KB1)",
+     (('    approval: "list[str]" = [f"후보의 밖 동작 {vid} 에 G1 결정 줄이 없다" for vid in sorted(unasked, key=lambda k: int(k[1:]))]',
+       '    approval: "list[str]" = []'),), "confirm_binding_cases"),
+    ("확정 결속 — 확정 digest 대조 끔(RD-KB2)", (("    if snapshot_digest(applied) != conf.digest:", "    if False:"),), "confirm_binding_cases"),
+    ("확정 결속 — 확정 줄 절 대신 마지막 결정 절(RD-KB5)", (("_g1_decisions(folder, cno)", "_g1_decisions(folder)"),), "confirm_binding_cases"),
+    ("확정 결속 — 뒤 절 답을 V 마다 가장 앞 답으로(RD-KB15)",
+     (("final.update({v: (d, at) for v, d in _section_decisions(lines, no, level).items()})",
+       "final.update({v: (d, at) for v, d in _section_decisions(lines, no, level).items() if v not in final})"),), "confirm_binding_cases"),
+    ("확정 결속 — 뒤 절 대조 «안 바꾼다» 쪽만(RD-KB14)", (('if (d == "안 바꾼다") == (v in kept)]', 'if d == "안 바꾼다" and v in kept]'),),
+     "confirm_binding_cases"),
+    ("확정 결속 — 뒤 절 대조 끔(RD-KB5)", (('    late: "list[str]" = [f"그 확정 뒤', '    late: "list[str]" = [] and [f"그 확정 뒤'),),
+     "confirm_binding_cases"),
+    ("확정 결속 — open · rebind 막음 끔(RD-KB1)", (("    if off:\n        raise RunError(f\"{' / '.join(off)} — 창을",
+                                             "    if False:\n        raise RunError(f\"{' / '.join(off)} — 창을"),),
+     "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — verify 확정 대조 끔(RD-KB4)", (("            reds += _confirm_off(folder)\n", "            pass\n"),), "confirm_binding_cases",
+     "behavior_guard.py"),
+    ("확정 결속 — 옛 꼴 면제 끔(RD-KB9)", (("    if not _strict_run(folder):\n        return []\n    off = _external",
+                                       "    if False:\n        return []\n    off = _external"),), "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 철회 창 예외 끔(RD-KB7)", (('[] if reason == "철회" else _confirm_off(folder)', "_confirm_off(folder)"),), "confirm_binding_cases",
+     "behavior_guard.py"),
+    ("확정 결속 — verify 집행 몫 대조 끔(RD-KB11)", (("            reds += _left_executed(snap, live)\n", "            pass\n"),),
+     "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 집행 몫 대조가 철회로 걷은 몫도 셈(RD-KB7)",
+     (("            reds += _left_executed(snap, live)\n", "            reds += _left_executed(snap, windows)\n"),), "confirm_binding_cases",
+     "behavior_guard.py"),
+    ("확정 결속 — 집행 몫 대조가 남은 V 도 셈(RD-KB10)",
+     (('owners: "list[str]" = [v for v in entry.get("V", []) if v not in now_v]', 'owners: "list[str]" = list(entry.get("V", []))'),),
+     "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 집행 몫 대조가 V 모두 빠질 때만(RD-KB19)",
+     (("            if not owners:\n                continue\n            hit: dict = last.get(\"approved_hits\"",
+       "            if len(owners) < len(entry.get(\"V\", [])):\n                continue\n            hit: dict = last.get(\"approved_hits\""),),
+     "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 갈 길 늘 «새 확정»(RD-KB4)", (('        ran: bool = any(o.get("g1_digest") == off.digest',
+                                         '        ran: bool = False and any(o.get("g1_digest") == off.digest'),),
+     "confirm_binding_cases", "behavior_guard.py"),
+    ("확정 결속 — 갈 길 늘 «이미 집행»(RD-KB1)", (('        ran: bool = any(o.get("g1_digest") == off.digest',
+                                          '        ran: bool = True or any(o.get("g1_digest") == off.digest'),),
+     "confirm_binding_cases", "behavior_guard.py"),
 )
 def _worker_cap() -> int:
     """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
@@ -9699,9 +9740,9 @@ def _worker_cap() -> int:
 MUTATION_WORKERS: int = min(8, _worker_cap())
 
 
-def _mutant(name: str, edits: "tuple[tuple[str, str], ...]", args: "list[str]", red_mark: str, src: str) -> str:
-    """변이 하나를 설치본 사본에 넣고 고른 사례를 돈다 — 빈 글 = 붉음(잡힘) · 아니면 생존 · 러너 깨짐의 까닭."""
-    text: str = src
+def _mutant(name: str, edits: "tuple[tuple[str, str], ...]", args: "list[str]", red_mark: str, tool: str) -> str:
+    """변이 하나를 설치본 사본의 `tool`(scripts 안 파일 이름)에 넣고 고른 사례를 돈다 — 빈 글 = 붉음(잡힘) · 아니면 생존 · 러너 깨짐의 까닭."""
+    text: str = (TOOL.parent / tool).read_text(encoding="utf-8")
     for old, new in edits:
         if text.count(old) != 1:
             return f"변이 지점이 정확히 한 곳이 아니다({text.count(old)}) — 변이 표를 코드에 맞춰라"
@@ -9709,7 +9750,7 @@ def _mutant(name: str, edits: "tuple[tuple[str, str], ...]", args: "list[str]", 
     with tempfile.TemporaryDirectory(prefix="ra-mutant-") as tmp:   # 설치본째(코퍼스 · 플랫폼 판별은 scripts 의 부모)
         plugin: Path = Path(tmp) / TOOL.parent.parent.name
         shutil.copytree(TOOL.parent.parent, plugin, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
-        (plugin / "scripts" / TOOL.name).write_text(text, encoding="utf-8")
+        (plugin / "scripts" / tool).write_text(text, encoding="utf-8")
         proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--scripts", str(plugin / "scripts"), *args],
                               capture_output=True, text=True, env={**os.environ, "DJR_MAX_WORKERS": "1"})
     out: str = proc.stdout + proc.stderr
@@ -9722,13 +9763,13 @@ def _mutant(name: str, edits: "tuple[tuple[str, str], ...]", args: "list[str]", 
 
 def _mutation_test() -> int:
     """변이를 scripts 사본에 하나씩 넣고 묶음 사례(`--only-group`) · S1 · 실행 수리 사례(`--only <함수>`)를 돈다 — 모두 붉어야 green."""
-    src: str = TOOL.read_text(encoding="utf-8")
-    jobs: "list[tuple[str, tuple[tuple[str, str], ...], list[str], str]]" = (
-        [(name, edits, ["--only-group"], "FAIL — refactor_audit 묶음 사례") for name, edits in _MUTATIONS]
-        + [(name, edits, ["--only", only], "FAIL — refactor_audit 고른 사례") for name, edits, only in (*_S1_MUTATIONS, *_RUN_MUTATIONS)])
+    jobs: "list[tuple[str, tuple[tuple[str, str], ...], list[str], str, str]]" = (
+        [(name, edits, ["--only-group"], "FAIL — refactor_audit 묶음 사례", TOOL.name) for name, edits in _MUTATIONS]
+        + [(name, edits, ["--only", only], "FAIL — refactor_audit 고른 사례", *(tool or [TOOL.name]))
+           for name, edits, only, *tool in (*_S1_MUTATIONS, *_RUN_MUTATIONS)])
     survived: "list[str]" = []
     with ThreadPoolExecutor(max_workers=MUTATION_WORKERS) as pool:
-        for (name, _e, _a, _m), bad in zip(jobs, pool.map(lambda j: _mutant(j[0], j[1], j[2], j[3], src), jobs)):
+        for (name, *_rest), bad in zip(jobs, pool.map(lambda j: _mutant(*j), jobs)):
             if bad:
                 survived.append(f"{name}: {bad}")
             else:
