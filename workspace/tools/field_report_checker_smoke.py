@@ -11981,6 +11981,8 @@ _C13_VERBS: str = (
     '              "advance", "approve", "begin", "claim", "clear", "complete", "discard", "end", "find", "finish",\n'
     '              "get", "hold", "judge", "measure", "pick", "plan", "preview", "protect", "put", "recount",\n'
     '              "report", "restart", "resume", "return", "revise", "start", "stop", "view"}')
+_EC_FILE: str = "check-error-centralization.py"
+_SC: str = "SharedCodeRegression."
 _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]], ...] = (
     ("F4-182 캐시만 남음 조건 뺌", "business_vocab.py", (
         ("    return not checker_target.cache_only_instance(p)\n", "    return True\n"),),
@@ -12761,6 +12763,36 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ("    if isinstance(st, ast.If):\n        return any(_branch_writes(x) for x in [*st.body, *st.orelse])\n", ""),), _IT_CLASS),
     ("③ C15 몸통 확인 호출도 씀으로 셈(구현 검토 S1)", _DM_FILE, (
         ("    return not _is_check_word_call(st) and _writes_self([st])\n", "    return _writes_self([st])\n"),), _IT_CLASS),
+    ("F4-226 승인 통과 걷음", _EC_FILE, (
+        ("        if owner_bcs == approved or (approved is None and len(owner_bcs) < 2):\n",
+         "        if approved is None and len(owner_bcs) < 2:\n"),),
+     (_SC + "test_only_the_approved_owner_set_may_share_a_value",)),
+    ("F4-226 임자를 BC 가 아니라 멤버로 셈", _EC_FILE, (
+        ("            all_wire_values.setdefault(value, set()).add(bc)\n",
+         "            all_wire_values.setdefault(value, []).append(bc)\n"),),
+     (_SC + "test_repeated_value_inside_one_bc_is_the_enum_line_only",)),
+    ("F4-226 겹침 줄을 첫 임자에만", _EC_FILE, (
+        ("        subjects: tuple[str, ...] = owner_bcs\n", "        subjects: tuple[str, ...] = owner_bcs[:1]\n"),),
+     (_SC + "test_owner_who_joins_without_approval_is_the_only_new_line",)),
+    ("F4-226 줄 끝 글을 클래스 줄 글자로", _EC_FILE, (("                shown_text=enum_name,\n", ""),),
+     (_SC + "test_line_text_does_not_follow_the_first_line_or_the_class_line",)),
+    ("F4-226 기준선 재실행에서도 승인을 씀", _EC_FILE, (
+        ("{} if config.anchor_baseline else config.shared_codes\n", "config.shared_codes\n"),),
+     (_SC + "test_approved_line_is_compared_with_the_real_owners",)),
+    ("F4-226 승인했는데 임자 하나뿐이면 건너뜀", _EC_FILE, (
+        ("or (approved is None and len(owner_bcs) < 2):", "or len(owner_bcs) < 2:"),),
+     (_SC + "test_approved_line_is_compared_with_the_real_owners",)),
+    ("F4-226 --shared-code 꼴 검사 걷음", _EC_FILE, (
+        ("            not WIRE_CODE_RE.fullmatch(value)\n            or len(names) < 2\n"
+         "            or len(names) != len(set(names))\n            or not all(BC_NAME_RE.fullmatch(name) for name in names)\n",
+         "            False\n"),),
+     (_SC + "test_malformed_approval_is_a_usage_error",)),
+    ("F4-226 동적 error shape 여도 «실제와 다름» 으로 막음(N3)", _EC_FILE, (
+        ("                requires_static_error_shape=hidden_by_dynamic,\n", ""),),
+     (_SC + "test_owner_hidden_by_dynamic_shape_keeps_the_runtime_proof_path",)),
+    ("F4-226 승인 없는 합류가 끼어도 증명 길로 숨김(N3 진부분집합 조건 걷음)", _EC_FILE, (
+        ("            hidden_by_dynamic = set(owner_bcs) < set(approved) and all(\n", "            hidden_by_dynamic = all(\n"),),
+     (_SC + "test_owner_hidden_by_dynamic_shape_keeps_the_runtime_proof_path",)),
 )
 
 

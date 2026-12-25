@@ -4147,8 +4147,8 @@ _GROUP_SCOPE_INFLOW: str = (
     "                split = _InflowSplit([], {})\n"
 )
 _GROUP_SCOPE_PASS: str = "**({{\"group_moves\": {0}.anchor_group_moves}} if {0}.anchor_group_moves is not None else {{}}),\n"
-# 기준선 · 귀속 변이(F4-160 · F4-162 · F4-166 · 2.40.0 F4-27 · F4-28 · F4-46) — (이름, scripts 파일, ((옛 글, 새 글) …), 시험
-# 파일, 붉어야 할 시험 이름).
+# 기준선 · 귀속 변이(F4-160 · F4-162 · F4-166 · F4-226 · 2.40.0 F4-27 · F4-28 · F4-46) — (이름, scripts 파일, ((옛 글, 새 글) …),
+# 시험 파일, 붉어야 할 시험 이름).
 # 옛 글은 그 파일에 정확히 한 번 있어야 한다. 고침을 옛 코드로 되돌린 것과 고침의 조건을 하나씩 무른 것.
 _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tuple[str, ...]], ...]" = (
     ("F4-160 ①′ 칸 걷음", "anchor_diff.py", (("    if only:\n        # ①′(F4-160)", "    if False:\n        # ①′(F4-160)"),),
@@ -4189,6 +4189,11 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
     ("F4-160 사본 비우기 쓰기 오류를 아래 칸으로 받지 않음", "anchor_diff.py", (
         ("            except OSError:\n                pass   # 사본의 그 모듈을", "            except ZeroDivisionError:\n                pass   # 사본의 그 모듈을"),),
      "anchor_diff_smoke.py", (_LADDER + "test_160_ladder_copy_write_failure_falls_to_lower_rungs_and_restores",)),
+    ("F4-226 #2 가 baseline_collects_all 을 안 넘김", "check-error-centralization.py", (
+        ("{\"approved_merge_file\": config.anchor_approved_merge_file, \"baseline_collects_all\": True}",
+         "{\"approved_merge_file\": config.anchor_approved_merge_file}"),),
+     "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_F4_226_owner_joined_through_approved_merge_is_inflow",
+                              _INFLOW_SCOPE + "test_F4_226_new_shared_value_through_approved_merge_beside_old_collision_is_inflow")),
     ("F4-162 폴더 판 걷음(폴더 주어는 비-blob)", "anchor_diff.py", (
         ("            return self._classify_dir(p)\n", "            return \"비-blob 경로\"\n"),),
      "registry_gate_smoke.py", (_FOLDER_IN,)),
