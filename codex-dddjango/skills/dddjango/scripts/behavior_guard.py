@@ -82,7 +82,8 @@ rebind 미검출 처리 파일(`miss_retain`)만 받고, V 케이스 파일의 V
 않는다). `재승인반영` 창은 그 확정 ↔ 바로 앞 확정 차분의 더하거나 바꾼 몫만 받는다. 엄격이 아닌 실행(옛 꼴)은 슬라이스 · 까닭 없이 열리고
 판정은 지금 꼴 그대로다. 창 결속은 승인판 digest 와 (확정 줄에 있으면) 명세 sha 를 함께 본다. G2 suite 의 G0 유지 · 개명 · 옮김 대조 원점은 이
 실행 첫 확정이 결속한 지원 기록이다(behavior_support — 모든 실행). 0C 창은 다른 BC 편집 갈래 `framework 새 모듈` 줄의 경로를 받되 앵커 판에
-있는 경로면 red 다.
+있는 경로면 red 다. 엄격 실행의 창 open · rebind(`철회` 창 빼고) · verify 는 마지막 `G1 변경판 확정` 줄을 그 결정 절 · 그 뒤 결정 절과
+견주고(refactor_audit `confirm_reds`), verify 는 닫힌 변경 창이 집행한 케이스를 적은 V 가 마지막 확정에 없으면 red 다.
 기능 모드는 위 0T · 0C 판정 그대로다.
 
 알려진 사각(감수 hunk 대조 몫): 테스트만 import 하는 제품 분류 모듈(운영 CLI 와 구별 불가 — 테스트 settings·pytest 플러그인
@@ -4633,7 +4634,38 @@ def _g1_binding(folder: Path, repo: Path, reason: "str | None" = None) -> _G1Bin
         way: str = ("(철회 창은 명세가 마지막 확정 그대로일 때 연다 — 재상정 반영 · 바꿈 G1′ 로 명세를 이미 고쳤으면 그 고침을 마지막 확정 "
                     "판으로 되돌려 둔 채 철회 창을 열고 닫은 뒤 다시 고친다 · 그 판 바이트가 없으면(커밋 · 사본 없음) STOP)" if reason == "철회" else "")
         raise RunError(f"{mismatch} — 창을 열지(허용 표를 바꾸지) 않는다{way}")
+    off: "list[str]" = [] if reason == "철회" else _confirm_off(folder)
+    if off:
+        raise RunError(f"{' / '.join(off)} — 창을 열지(허용 표를 바꾸지) 않는다")
     return _G1Binding(confirmed, snap)
+
+
+CONFIRM_FORM_WAY: str = ("결정 절 안 `V<n>` 으로 시작하는 줄은 결정 줄로 읽는다 — 결정 줄이면 판형대로 고치고, 메모 줄이면 결정 절 밖으로 "
+                         "옮긴다 · 확정 줄은 그대로")
+CONFIRM_NEW_WAY: str = ("확정 줄은 `changes --gate` exit 0 뒤 그 요약의 digest · 명세 sha 로만 쓴다 — 결정 줄 · 명세를 G1 답대로 맞춰 G1 ⑥ 을 "
+                        "다시 돌고 새 확정 줄을 쓰거나(확정 뒤 바뀐 답이면 결정 줄은 되돌리고 새 `## G1 변경 결정` 절로), 묻지 않은 V 는 "
+                        "G1′ 배너로 묻는다")
+CONFIRM_RAN_WAY: str = ("결정 줄은 확정 뒤 제자리에서 고치지 않는다 — 고쳤으면 되돌리고 바뀐 답은 새 `## G1 변경 결정` 절(G1′)로(그 V 가 닫힌 창에서 "
+                        "집행됐으면 그 앞에 그 항목의 `ⓐ 재상정` 줄 뒤 `--reason 철회` 창) · 고친 적이 없으면 앞 판이 이 확정으로 연 창이 집행한 것이다 — "
+                        "그 V 의 집행 몫을 `철회` 창으로 되돌린 뒤 G1 ④ ~ ⑥, 철회 창이 열리지 않으면 STOP(어긴 확정으로 집행됨 — 사용자에게 보고)")
+CONFIRM_LATE_WAY: str = ("G1′ ④ ~ ⑥ 을 마친다(그 V 가 닫힌 창에서 집행됐으면 그 앞에 그 항목의 `ⓐ 재상정` 줄 뒤 `--reason 철회` 창 — "
+                         "철회 창이 열리지 않으면 STOP)")
+
+
+def _confirm_off(folder: Path) -> "list[str]":
+    """엄격 실행 — 마지막 확정 줄이 그 결정 절과 다르거나 그 뒤 결정 절의 답이 확정과 다른 까닭과 갈 길(refactor_audit `confirm_reds`) ·
+    같거나 옛 꼴 실행이면 빈 목록. 결정 절과 어긋난 확정으로 연 창이 있으면 «제자리 고침 · 어긴 확정» 갈 길."""
+    if not _strict_run(folder):
+        return []
+    off = _external("refactor_audit.confirm_reds", _audit_module().confirm_reds, folder)
+    head: str = "마지막 `G1 변경판 확정` 이 G1 결정과 다르다 — "
+    out: "list[str]" = [head + " · ".join(off.form) + f"({CONFIRM_FORM_WAY})"] if off.form else []  # type: ignore[attr-defined]
+    if off.approval:  # type: ignore[attr-defined]
+        ran: bool = any(o.get("g1_digest") == off.digest and c for _n, o, c in _windows(_run_dir(folder)))  # type: ignore[attr-defined]
+        out.append(head + " · ".join(off.approval) + f"({CONFIRM_RAN_WAY if ran else CONFIRM_NEW_WAY})")  # type: ignore[attr-defined]
+    if off.late:  # type: ignore[attr-defined]
+        out.append(" · ".join(off.late) + f" — {CONFIRM_LATE_WAY}")  # type: ignore[attr-defined]
+    return out
 
 
 def _slice_plan(folder: Path, at: "str | None" = None) -> "list":
@@ -6572,6 +6604,32 @@ def _slice_execution(snap: dict, windows: "list[tuple[int, dict, list[dict]]]", 
     return reds, " · 슬라이스별 집행 " + (" · ".join(f"{s} {done[s]}/{want[s]}" for s in slices) or "없음")
 
 
+def _left_executed(snap: dict, live: "list[tuple[int, dict, list[dict]]]") -> "list[str]":
+    """엄격 verify — 닫힌 변경 창이 집행한(철회로 걷지 않은) 케이스를 적은 V 가운데 하나라도 마지막 확정 승인판에 없으면 red(refactor_audit
+    `changes --gate` 의 «집행된 원소 보존» 과 같은 셈 — 원소를 적은 V 마다). 창 open 의 동결된 허용 표(`approved_cases` 의 V)와 마지막 close 만
+    읽는다(결정 절 · 명세 글을 다시 읽지 않는다). 연산은 «연산 승인 ≠ 생성» 이 이미 본다."""
+    now_v: "set[str]" = {v["id"] for v in snap.get("V", [])}
+    reds: "list[str]" = []
+    for n, o, closes in live:
+        if o.get("kind") != "change" or not closes:
+            continue
+        last: dict = closes[-1]
+        for case, entry in o.get("allow", {}).get("approved_cases", {}).items():
+            owners: "list[str]" = [v for v in entry.get("V", []) if v not in now_v]
+            if not owners:
+                continue
+            hit: dict = last.get("approved_hits", {}).get(case, {})
+            if (set(hit.get("old", [])) & set(entry.get("expect_old", [])) or int(hit.get("add", 0)) > 0
+                    or case in last.get("cases_added", []) or case in last.get("cases_removed", [])):
+                reds.append(f"w{n}(슬라이스 {o.get('slice')}) 이 집행한 {'·'.join(owners)} 몫(`{case}`)이 마지막 확정 승인판에 없다 — 명세를 "
+                            "마지막 확정 그대로 둔 채 그 슬라이스의 `--reason 철회 --ref <그 V 근거의 뺀 항목>` 창(그 항목의 `ⓐ 재상정` 줄 뒤)으로 "
+                            "되돌리고 `changes --gate` exit 0 을 다시 얻는다(결정 줄을 확정 뒤 제자리에서 고쳤으면 먼저 되돌린다 · 철회 창이 "
+                            "열리지 않으면 STOP — 어긴 확정으로 집행됨)"
+                            + (f" · 같은 케이스의 남은 {'·'.join(v for v in entry['V'] if v in now_v)} 몫은 그대로 둔다(뺀 몫만 따로 되돌릴 수 없으면 "
+                               "STOP)" if len(owners) < len(entry.get("V", [])) else ""))
+    return reds
+
+
 def _cut_left(folder: Path, snap: dict) -> "list[str]":
     """엄격 실행 verify — 근거에 뺀 항목(`ⓐ 재상정` 전체 제외 · 보탬 `바꿈`)이 든 V 가 지금 확정에 남았으면 red(그 항목을 명세에서
     걷는 G1′ 이 아직 없다 — `changes --gate` 의 근거 대조와 같은 잣대를 G2 직전에 한 번 더)."""
@@ -6731,6 +6789,8 @@ def _verify_refactor(folder: Path, repo: Path) -> int:
             slice_reds, slice_text = _slice_execution(snap, live, [r.slice for r in _slice_plan(folder)])  # type: ignore[arg-type]
             reds += slice_reds
             reds += _cut_left(folder, snap)
+            reds += _confirm_off(folder)
+            reds += _left_executed(snap, live)
         carry: str = str(_external("refactor_audit.carry_tail", ra.carry_tail, folder))
         sha_text: str = f" · 명세 sha {confirmed.spec_sha}" if confirmed.spec_sha is not None else ""
         line_change = (f"바뀐 것 실행: 승인 V {len(allow['V'])}건 · 연산 승인 {sum(approved_ops.values())} "

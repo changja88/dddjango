@@ -708,7 +708,8 @@ SIMPLE: str = "from application.core.product import product\n\n\ndef test_check(
 
 STUB_AUDIT: str = r'''"""refactor_audit 대역(behavior_guard 픽스처 · k0 §4-4 서명 · 2.46.0 노출 꼴) — 승인판 스냅숏은 사례가 `<폴더>/stub-snapshot.json` 에
 두고, 확정한 후보 · 계획 이력은 `stub-candidates/`(`<digest>.json` · `<확정 시각>.plan.json`), 엄격 실행 표지는 `stub-strict`, 지금 계획은
-`stub-plan.json`, 확정 차분은 `stub-diff/<확정 시각>.json`, 이번 실행 항목은 `stub-items.json`, 앞 결정 옮김 꼬리는 `stub-carry.txt` 다."""
+`stub-plan.json`, 확정 차분은 `stub-diff/<확정 시각>.json`, 이번 실행 항목은 `stub-items.json`, 앞 결정 옮김 꼬리는 `stub-carry.txt` 다.
+확정 줄 ↔ 결정 절 대조(`confirm_reds`)는 늘 맞음이다(결정 절은 진짜 두 도구 이음 사례 몫)."""
 import hashlib
 import json
 import re
@@ -763,6 +764,14 @@ class ScopeItems(NamedTuple):
 class AddedItem(NamedTuple):
     bid: str
     gist: str
+
+
+class ConfirmOff(NamedTuple):
+    form: list
+    approval: list
+    late: list
+    at: str
+    digest: str
 
 
 def _json(path, empty):
@@ -855,6 +864,10 @@ def scope_items(folder):
 def boost_items(folder):
     got = _json(Path(folder) / "stub-items.json", {})
     return {bid: (AddedItem(bid, f"{bid} 요지"), tuple(where)) for bid, where in got.get("boost_items", {}).items()}
+
+
+def confirm_reds(folder):
+    return ConfirmOff([], [], [], "", "")
 
 
 def load_candidate(folder, candidate_digest):

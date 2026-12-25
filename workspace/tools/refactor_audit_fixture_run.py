@@ -5630,6 +5630,255 @@ def keep_way_cases(fails: "list[str]", td: Path) -> None:  # noqa: ARG001
         expect(fails, f"RD-KW {vid} 보존 red 길 꼬리", (0 if ok else 9, got), 0)
 
 
+# ── 확정 결속(현장 보고 밖 2차) — 마지막 확정 줄 ↔ 결정 절 · 확정 뒤 결정 절 · verify 집행 몫(진짜 두 도구) ─────────────────
+KB_RECON: str = "\n## ⓐ 재상정 {0}\n\n- M2 · 결정 = 별도 요청 · 사유 = V2 안 바꿈 · 출처 = 본인 직접({0})\n"
+KB_ADM_NO_V2: str = "".join(ln for ln in JN_ADM.splitlines(keepends=True) if "컨트롤러 404 응답" not in ln)
+KB_OFF: str = "마지막 `G1 변경판 확정` 이 G1 결정과 다르다"
+KB_NEW: str = "묻지 않은 V 는 G1′ 배너로 묻는다"
+KB_RAN: str = "결정 줄은 확정 뒤 제자리에서 고치지 않는다"
+KB_LEFT: str = "이 집행한 V2 몫"
+KB_GREEN: str = "요약: 동작 보존 green"
+KB_FLIP: "tuple[str, str]" = ("V2 · 결정 = 바꾼다 · 출처 = 본인 직접(0950)", "V2 · 결정 = 안 바꾼다 · 출처 = 본인 직접(1000)")
+KB_NO_V2: str = "- V2 · 결정 = 안 바꾼다 · 출처 = 본인 직접({})\n"
+
+
+def _kb_start(td: Path, name: str, lines: str = PL_USER.format("0950")) -> JoinLane:
+    """V1(S1) · V2(밖 동작 · S2) 명세 → `## G1 변경 결정 20261006-0950` 절(결정 줄 `lines`)."""
+    lane = JoinLane(td, name)
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    lane.decide("20261006-0950", lines)
+    return lane
+
+
+def _kb_hand(lane: JoinLane, at: str, sha: bool = True) -> None:
+    """`--gate` 를 건너뛴 손 확정 — 지금 명세 승인판 digest · 명세 sha(엄격 실행)를 그대로 적는다."""
+    digest: str = ra.snapshot_digest(ra.changes_snapshot(lane.f, lane.repo))
+    lane.parts.append(f"- G1 변경판 확정 {at} · digest {digest} · 후보 {lane.cand}" + (f" · 명세 sha {ra.spec_sha(lane.f)}" if sha else "")
+                      + "\n")
+    lane.write()
+
+
+def _kb_window(fails: "list[str]", lane: JoinLane, sid: str, rel: str, body: str) -> None:
+    """차례 창 하나 — open · 커밋 · close · 감사 기록(요구 판정 첫 값)."""
+    n: int = len(list(lane.run_dir.glob("w*-open.json"))) + 1
+    expect(fails, f"{lane.f.parent.parent.name} {sid} open", lane.open("change", "--slice", sid), 0)
+    lane.commit(rel, body, sid)
+    expect(fails, f"{lane.f.parent.parent.name} {sid} close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, n)
+
+
+def _kb_s1(fails: "list[str]", lane: JoinLane) -> None:
+    _kb_window(fails, lane, "S1", CW_POLICY, JN_POLICY.replace("assert True", "assert 1 == 1"))
+
+
+def _kb_s2(fails: "list[str]", lane: JoinLane, body: str = "def test_gone() -> None:\n    assert 410 == 410\n") -> None:
+    _kb_window(fails, lane, "S2", JW_API, body)
+
+
+def _kb_verify(lane: JoinLane) -> "tuple[int, str]":
+    lane.run_dir.mkdir(parents=True, exist_ok=True)
+    lane.suite()
+    return lane.guard("verify")
+
+
+def _kb_line(lane: JoinLane, needle: str) -> int:
+    return [i for i, ln in enumerate("".join(lane.parts).split("\n"), 1) if needle in ln][-1]
+
+
+def _kb_drop_v2(lane: JoinLane, needle: str = "V2 · 결정 = 안 바꾼다") -> None:
+    """④ — V2 를 걷은 명세(해소 판정 표 M2 = `불가 · 변경 미승인` · 막는 것 = 그 결정 줄)."""
+    row: str = (f"| M2 | 1 | 예외 매핑 흩어짐 | 불가 | 변경 미승인 | refactor-scope.md:{_kb_line(lane, needle)} — G1 결정 안 바꾼다 | — | — |\n")
+    lane.plan(vs=V1_TEXT, edits="없음\n", res=CH_ROW_M1 + row, adm=KB_ADM_NO_V2, plan=PL_HEAD + PL_S1)
+
+
+def _kb_flip(lane: JoinLane, old: str, new: str) -> int:
+    k: int = next(i for i, p in enumerate(lane.parts) if old in p)
+    lane.parts[k] = lane.parts[k].replace(old, new)
+    lane.write()
+    return k
+
+
+def _kb_withdraw(fails: "list[str]", lane: JoinLane, n: int, label: str) -> None:
+    """S2 `--reason 철회 --ref M2` 창 — V2 시험 파일을 w2 기준 원문(없음)으로 되돌려 닫고 감사."""
+    expect(fails, f"{label} 철회 창 open", lane.open("change", "--slice", "S2", "--reason", "철회", "--ref", "M2"), 0)
+    (lane.repo / JW_API).unlink()
+    _git(lane.repo, "add", "-A", "application")
+    _git(lane.repo, "commit", "-qm", "철회")
+    expect(fails, f"{label} 철회 창 close", lane.guard("close"), 0)
+    _cb_audit(lane.f, JN_RUN, n)
+
+
+def confirm_binding_cases(fails: "list[str]", td: Path) -> None:
+    """확정 결속(현장 보고 밖 2차) — 엄격 실행의 창 open · rebind(`철회` 창 빼고) · verify 가 마지막 `G1 변경판 확정` 줄을 그 결정 절(밖 동작
+    V 결정 줄 · 판형 · «안 바꾼다» 몫을 뺀 판의 digest)과 그 뒤 결정 절(V 마다 가장 뒤 답)에 대고, verify 는 닫힌 변경 창이 집행한 케이스를
+    적은 V 가 하나라도 마지막 확정에 없으면 붉힌다 · 갈 길(새 확정 · 이미 집행 · 판형 · 뒤 답)을 따르면 풀린다 · 옛 꼴 실행은 대조 밖."""
+    lane = _kb_start(td, "kb1", "- 사용자 답 기록: G1 승인\n")
+    _kb_hand(lane, "20261006-0955")
+    expect(fails, "RD-KB1 결정 줄 없이 손 확정 → S1 open 실행 불능(묻지 않은 V · 새 확정 갈 길)", lane.open("change", "--slice", "S1"), 1,
+           "후보의 밖 동작 V2 에 G1 결정 줄이 없다", KB_NEW)
+    lane = _kb_start(td, "kb2", KB_NO_V2.format("0950"))
+    _kb_hand(lane, "20261006-0955")
+    expect(fails, "RD-KB2 «안 바꾼다» 를 반영하지 않은 손 확정 → open 실행 불능", lane.open("change", "--slice", "S1"), 1, "≠ G1 결정판")
+    lane = _kb_start(td, "kb3")
+    lane.plan(vs=V1_TEXT + JN_V2.replace("404 → 410", "404 → 451"), edits="없음\n", adm=JN_ADM)
+    _kb_hand(lane, "20261006-0955")
+    expect(fails, "RD-KB3 승인 뒤 V2 를 바꾼 명세로 손 확정 → open 실행 불능", lane.open("change", "--slice", "S1"), 1, "≠ G1 결정판")
+    lane = _kb_start(td, "kb4")
+    expect(fails, "RD-KB4 확정", lane.confirm("20261006-0955"), 0)
+    _kb_s1(fails, lane)
+    _kb_flip(lane, "V2 · 결정 = 바꾼다", "V2 · 결정 = 안 바꾼다")
+    expect(fails, "RD-KB4 S1 뒤 결정 줄 제자리 고침 → S2 open 실행 불능(이미 집행 갈 길)", lane.open("change", "--slice", "S2"), 1, KB_OFF,
+           KB_RAN)
+    expect(fails, "RD-KB4 verify → red", _kb_verify(lane), 2, KB_OFF)
+    lane = _kb_start(td, "kb5")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    lane.decide("20261006-1100", KB_NO_V2.format("1100"))
+    late: str = "V2 를 «안 바꾼다» 로 답했는데 확정에 남았다"
+    expect(fails, "RD-KB5 확정 뒤 «안 바꾼다» 결정 절만(④ ~ ⑥ 전) → S2 open 실행 불능", lane.open("change", "--slice", "S2"), 1, late,
+           "철회 창이 열리지 않으면 STOP")
+    expect(fails, "RD-KB5 verify → red", _kb_verify(lane), 2, late)
+    lane = _kb_start(td, "kb6")
+    lane.confirm("20261006-0955")
+    expect(fails, "RD-KB6 S1 open", lane.open("change", "--slice", "S1"), 0)
+    lane.plan(vs=V1_TEXT + JN_V2.replace("404 → 410", "404 → 451"), edits="없음\n", adm=JN_ADM)
+    _kb_hand(lane, "20261006-1005")
+    expect(fails, "RD-KB6 열린 창 중 명세를 고쳐 손 확정 → rebind 실행 불능(새 확정 갈 길)", lane.guard("rebind"), 1, KB_OFF, KB_NEW)
+    # 바른 G1′(확정 전 «안 바꾼다» 절 → 철회 먼저 → ④ ~ ⑥) · 뒤 절이 이미 뺀 V 를 다시 «안 바꾼다»
+    lane = _kb_start(td, "kb7")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    lane.parts.append(KB_RECON.format("1000"))
+    lane.write()
+    lane.decide("20261006-1005", KB_NO_V2.format("1005"))
+    _kb_withdraw(fails, lane, 3, "RD-KB7")
+    _kb_drop_v2(lane)
+    expect(fails, "RD-KB7 철회 뒤 ④ · G1′ --gate → green", lane.confirm("20261006-1010"), 0)
+    expect(fails, "RD-KB7 verify → green", _kb_verify(lane), 0, KB_GREEN)
+    lane.decide("20261006-1100", KB_NO_V2.format("1100"))
+    expect(fails, "RD-KB8 이미 뺀 V2 를 뒤 절이 다시 «안 바꾼다» → verify green", _kb_verify(lane), 0, KB_GREEN)
+    lane = JoinLane(td, "kb9")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    path, _c = lane.candidate()
+    opath, ocand = lane.legacy(path)
+    path.unlink()
+    path.with_name(path.name[:-len(".json")] + "-resolution.json").unlink()
+    lane.cand = ocand
+    lane.parts.append(f"\n## G1 변경 결정 20261006-0950 · 후보 digest {ocand}\n\n- 사용자 답 기록: G1 승인\n")
+    lane.write()
+    _kb_hand(lane, "20261006-0955", sha=False)
+    expect(fails, "RD-KB9 옛 꼴 실행 + 결정 줄 없는 손 확정 → S1 open(대조 밖)", lane.open("change", "--slice", "S1"), 0)
+    lane = _kb_start(td, "kb10")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    expect(fails, "RD-KB10 정상 → verify green", _kb_verify(lane), 0, KB_GREEN)
+    # 집행 뒤 철회를 건너뛴 손 확정 → verify 집행 몫 → 갈 길(철회) → green
+    lane = _kb_start(td, "kb11")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    lane.parts.append(KB_RECON.format("1000"))
+    lane.write()
+    lane.decide("20261006-1005", KB_NO_V2.format("1005"))
+    _kb_drop_v2(lane)
+    _kb_hand(lane, "20261006-1010")
+    expect(fails, "RD-KB11 S2 집행 뒤 철회를 건너뛴 손 확정 → verify red(집행 몫)", _kb_verify(lane), 2, KB_LEFT, "`--reason 철회 --ref")
+    _kb_withdraw(fails, lane, 3, "RD-KB11b")
+    expect(fails, "RD-KB11b 글대로 철회 → changes --gate green", lane.ch("--gate"), 0)
+    expect(fails, "RD-KB11b verify → green", _kb_verify(lane), 0, KB_GREEN)
+    # 집행 뒤 결정 줄 제자리 고침 · 초록 둘째 확정 → verify 집행 몫 → 되돌림 · 철회 · 새 절 · 셋째 확정 → green
+    lane = _kb_start(td, "kb12")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    k: int = _kb_flip(lane, *KB_FLIP)
+    lane.parts.insert(k, KB_RECON.format("1001"))
+    lane.write()
+    _kb_drop_v2(lane)
+    expect(fails, "RD-KB12 제자리 고침 · ④ → 둘째 --gate green", lane.confirm("20261006-1010"), 0)
+    expect(fails, "RD-KB12 verify → red(집행 몫)", _kb_verify(lane), 2, KB_LEFT)
+    expect(fails, "RD-KB12b 제자리 고침 그대로 철회 창 → 실행 불능", lane.open("change", "--slice", "S2", "--reason", "철회", "--ref", "M2"), 1,
+           "어느 확정 계획에도 없다")
+    _kb_flip(lane, KB_FLIP[1], KB_FLIP[0])
+    _kb_withdraw(fails, lane, 3, "RD-KB12b")
+    lane.decide("20261006-1100", "- 사용자 답: V2 안 바꾼다(재상정 M2 로 뺌)\n")
+    expect(fails, "RD-KB12b 되돌림 · 철회 · 새 결정 절 → 셋째 --gate green", lane.confirm("20261006-1105"), 0)
+    expect(fails, "RD-KB12b verify → green", _kb_verify(lane), 0, KB_GREEN)
+    lane = _kb_start(td, "kb13")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    _kb_flip(lane, *KB_FLIP)
+    lane.parts.append(KB_RECON.format("1001"))
+    lane.write()
+    expect(fails, "RD-KB13 확정과 어긋난 결정 줄 그대로 철회 창 → open(철회 창은 확정 대조 밖)",
+           lane.open("change", "--slice", "S2", "--reason", "철회", "--ref", "M2"), 0)
+    lane = JoinLane(td, "kb14")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", adm=JN_ADM)
+    lane.parts.append("\n## ⓐ 재상정 20261006-0945\n\n- M2 · 결정 = ⓑ · 사유 = V2 안 바꿈 · 출처 = 본인 직접(0945)\n")
+    lane.write()
+    lane.decide("20261006-0950", KB_NO_V2.format("0950"))
+    _kb_drop_v2(lane)
+    expect(fails, "RD-KB14 V2 를 뺀 확정", lane.confirm("20261006-0955"), 0)
+    _kb_s1(fails, lane)
+    lane.decide("20261006-1100", "- V2 · 결정 = 바꾼다 · 출처 = 본인 직접(1100)\n")
+    expect(fails, "RD-KB14 확정 뒤 절이 뺀 V2 를 «바꾼다» 로(④ ~ ⑥ 없음) → verify red", _kb_verify(lane), 2,
+           "V2 를 «바꾼다» 로 답했는데 확정에 없다")
+    lane = _kb_start(td, "kb15")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    lane.decide("20261006-1100", KB_NO_V2.format("1100"))
+    lane.decide("20261006-1200", "- V2 · 결정 = 바꾼다 · 출처 = 본인 직접(1200)\n")
+    _kb_s2(fails, lane)
+    expect(fails, "RD-KB15 뒤 절 «안 바꾼다» → 더 뒤 절 «바꾼다»(V 마다 가장 뒤 답) → verify green", _kb_verify(lane), 0, KB_GREEN)
+    lane = _kb_start(td, "kb16")
+    lane.confirm("20261006-0955")
+    lane.parts.append("- V2 는 S2 에서 집행한다(메모)\n")
+    lane.write()
+    expect(fails, "RD-KB16 확정 뒤 결정 절 안 `V2 …` 메모 줄 → open 실행 불능(판형 갈 길)", lane.open("change", "--slice", "S1"), 1,
+           "결정 줄로 읽는다", "메모 줄이면 결정 절 밖으로 옮긴다")
+    lane.parts[-1] = "\n## 진행 메모\n\n- V2 는 S2 에서 집행한다(메모)\n"
+    lane.write()
+    expect(fails, "RD-KB16b 그 줄을 결정 절 밖으로 → S1 open", lane.open("change", "--slice", "S1"), 0)
+    lane = _kb_start(td, "kb17")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    lane.decide("20261006-1100", "- 사용자 답: 보탬 문 물음 기다림\n")
+    expect(fails, "RD-KB17 확정 뒤 V 답이 없는 결정 절 → S2 open", lane.open("change", "--slice", "S2"), 0)
+    # 앞 판이 어긴 확정으로 집행한 기록(창 결속 = 결정 절과 어긋난 확정 · 고친 줄 없음 — 기록은 «바꾼다» 로 집행 뒤 줄 글만 바꾼 것과 같다)
+    lane = _kb_start(td, "kb18")
+    lane.confirm("20261006-0955")
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane)
+    _kb_flip(lane, "V2 · 결정 = 바꾼다 · 출처 = 본인 직접(0950)", "V2 · 결정 = 안 바꾼다 · 출처 = 본인 직접(0950)")
+    expect(fails, "RD-KB18 어긴 확정으로 집행된 기록 → verify red(이미 집행 갈 길)", _kb_verify(lane), 2, KB_OFF, "고친 적이 없으면")
+    k = next(i for i, p in enumerate(lane.parts) if "G1 변경 결정 20261006-0950" in p)
+    lane.parts.insert(k, KB_RECON.format("0945"))
+    lane.write()
+    _kb_withdraw(fails, lane, 3, "RD-KB18")
+    _kb_drop_v2(lane)
+    expect(fails, "RD-KB18 재상정 · 철회 · ④ → 둘째 --gate green", lane.confirm("20261006-1010"), 0)
+    expect(fails, "RD-KB18 verify → green", _kb_verify(lane), 0, KB_GREEN)
+    # 한 케이스를 V2 · V3 이 나눠 가짐 — V3 만 «안 바꾼다» 손 확정 → verify 집행 몫(V 하나라도 · 남은 V 몫은 그대로)
+    v3: str = JN_V2.replace("- V2 ·", "- V3 ·").replace("근거 M2 #1", "근거 M1 #2").replace("404 → 410", "본문 없음 → 본문 gone")
+    lane = JoinLane(td, "kb19")
+    lane.plan(vs=V1_TEXT + JN_V2 + v3, edits="없음\n", res=CH_ROW_M1 + JN_RES3 + CH_ROW_M2, adm=JN_ADM,
+              plan=PL_HEAD + PL_S1 + PL_S2.replace("응답 V2", "응답 V2 · V3"))
+    lane.decide("20261006-0950", PL_USER.format("0950") + "- V3 · 결정 = 바꾼다 · 출처 = 본인 직접(0950)\n")
+    expect(fails, "RD-KB19 V2 · V3 확정", lane.confirm("20261006-0955"), 0)
+    _kb_s1(fails, lane)
+    _kb_s2(fails, lane, "def test_gone() -> None:\n    assert 410 == 410\n    assert \"gone\" == \"gone\"\n")
+    lane.decide("20261006-1005", PL_USER.format("1005") + "- V3 · 결정 = 안 바꾼다 · 출처 = 본인 직접(1005)\n")
+    row: str = (f"| M1 | 2 | 규칙 반환 하나 더 | 불가 | 변경 미승인 | refactor-scope.md:{_kb_line(lane, 'V3 · 결정 = 안 바꾼다')} — G1 결정 "
+                "안 바꾼다 | — | — |\n")
+    lane.plan(vs=V1_TEXT + JN_V2, edits="없음\n", res=CH_ROW_M1 + row + CH_ROW_M2, adm=JN_ADM)
+    _kb_hand(lane, "20261006-1010")
+    expect(fails, "RD-KB19 한 케이스를 나눠 가진 V3 만 뺀 손 확정 → verify red(V 하나라도)", _kb_verify(lane), 2, "이 집행한 V3 몫",
+           "같은 케이스의 남은 V2 몫은 그대로 둔다")
+
+
 # ── 새-2 — 갈래 `framework 새 모듈` · `프로젝트 합성` 닫힌 목록 ───────────────────────────────────────
 FW_NEW: str = "framework/httpx/api_call.py"
 
@@ -9563,6 +9812,7 @@ def main() -> int:
         withdraw_product_cases(fails, td)
         mixed_basis_withdraw_cases(fails, td)
         keep_way_cases(fails, td)
+        confirm_binding_cases(fails, td)
         framework_new_cases(fails, td)
         compose_closed_cases(fails, td)
         deps_cases(fails, td)
