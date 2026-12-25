@@ -1001,9 +1001,12 @@ framework status는 `response=`에 BC 오류로도 다른 Schema 로도 선언�
   않는다: 서식(줄 나눔 · 괄호 · 끝 쉼표 · 빈 줄 · 따옴표 꼴), import 의 차례 · 묶음 · 줄 나눔,
   `from __future__ import annotations`, 주석(`# noqa: …` · `# type: ignore[…]`), 맨 위 모듈 docstring. 정의 · 문장 ·
   값 · 이름 · 차례와 함수 · 클래스 안 docstring 은 코드다. 린트가 정본 코드를 짚으면 코드를 고치지 않고 그 줄
-  `# noqa: <규칙>` 이나 파일 단위 무시로 둔다(코드를 바꾸는 자동 고침은 검사기가 막는다). 옛 판(2.37.0 · 2.38.0 · 2.45.0)
-  정본도 받는다 — 표에 `exempt_pattern` 이 없으면 바꾸지 않아도 된다(그 칸은 2.45.0 부터의 정본만 받는다 · 422 항목의
-  `ctx` 는 지금 판 정본만 문서에 적는다). 붙이는 함수 `add_pre_route_responses(api, schema)` 와 Ninja 기본 행
+  `# noqa: <규칙>` 이나 파일 단위 무시로 둔다(코드를 바꾸는 자동 고침은 검사기가 막는다). 옛 판(2.37.0 · 2.38.0 ·
+  2.45.0 · 2.45.1) 정본도 받는다 — 표에 `exempt_pattern` 이 없으면 바꾸지 않아도 된다(그 칸은 2.45.0 부터의 정본만
+  받는다 · 422 항목의 `ctx` 는 2.45.1 부터, 깨진 cursor 의 422 와 validator 를 단 쿼리 · 머리 · 쿠키 · 경로 입력의
+  422 는 2.46.12 부터의 정본만 문서에 적는다). 다만 `CursorPagination` 을 경로에 새로 거는데 이 파일에
+  `NinjaInvalidCursorOut` 이 없으면 설계 slot 1 에 `change` 로 적고 지금 판 정본으로 다시 옮긴다(그때 더할 행 시험은
+  `implementation-test` §19.2.1). 붙이는 함수 `add_pre_route_responses(api, schema)` 와 Ninja 기본 행
   `NINJA_RESPONSES` · 그 몸통 Schema 가 여기 있다.
 - `framework/ninja/pre_route_response_table.py` — 프로젝트 표(설계 G1 승인). 프로젝트 행 `PRE_ROUTE_RESPONSES` 와
   그 몸통 Schema, `BAD_REQUEST_RESPONSE`(Django 상한 400 의 꼴 — 기본 `{"media_type": "text/html"}` · 루트 URLconf 가
@@ -1048,12 +1051,16 @@ api: DocumentedAPI = DocumentedAPI(...)
 - 400 — 몸통 · 쿼리 parameter 가 있는 경로의 Django 상한(`DATA_UPLOAD_MAX_MEMORY_SIZE` ·
   `DATA_UPLOAD_MAX_NUMBER_FIELDS`) · `BAD_REQUEST_RESPONSE` 의 꼴
 - 422 — 입력이 틀릴 수 있는 경로(몸통이 있다 · 변환기와 생성 schema 가 맞지 않는 경로 변수 · 제약 없는 글자가 아닌
-  경로 parameter · 필수이거나 제약 없는 글자가 아닌 쿼리 · 머리 · 쿠키 parameter) · `{"detail": [{type, loc, msg, ctx?}]}`
-  (`ctx` 는 오류 종류에 따라 있고 없다 · 있으면 객체)
+  경로 parameter · 필수이거나 제약 없는 글자가 아닌 쿼리 · 머리 · 쿠키 parameter · validator 를 단 입력) ·
+  `{"detail": [{type, loc, msg, ctx?}]}`(`ctx` 는 오류 종류에 따라 있고 없다 · 있으면 객체)
+- 422 — Ninja `CursorPagination`(파생 포함)이 걸린 경로의 깨진 cursor · `{"detail": [{cursor}]}`. 경로 코드가 돈 뒤
+  페이지를 자를 때 나지만 프레임워크가 내는 입력 오류라 여기 적는다. 위 422 도 나는 경로면 한 응답 항목에 몸통
+  둘(`anyOf`)로 실린다
 
 기계로 가를 수 없는 답(선택 인증의 401 · 파일만 받는 경로의 Django 상한 400 · 읽기만 허용하는 권한의 GET 403 ·
-`A | AllowAny` 권한의 403 · 필수 인증 경로의 익명 throttle 429 · 기본 비율 없는 ninja_extra `@throttle` 의 429)은
-«날 수 있다» 쪽으로 붙는다.
+`A | AllowAny` 권한의 403 · 필수 인증 경로의 익명 throttle 429 · 기본 비율 없는 ninja_extra `@throttle` 의 429 ·
+값만 다듬는 validator 의 422 · `CursorPagination` 이나 그 `Input` 을 쓰면서 cursor 를 제 방식으로 푸는 경로의 cursor
+422)은 «날 수 있다» 쪽으로 붙는다.
 
 **프로젝트 행.** 응답을 직접 만드는 미들웨어(서드파티 포함)와 앞단의 답을 행 하나에 하나씩 적는다. 칸은 `status`(400–599) ·
 `when`(`all` · `auth` · `body` · `input`) · `description` · 몸통 `body`(같은 파일의 Schema) 또는 `media_type` ·
@@ -1128,6 +1135,7 @@ from django.conf import settings
 from ninja import NinjaAPI, Schema
 from ninja.openapi.schema import OpenAPISchema
 from ninja.operation import Operation
+from ninja.pagination import CursorPagination
 from ninja.utils import normalize_path
 from pydantic import Field, JsonValue, TypeAdapter
 
@@ -1146,6 +1154,7 @@ type When = Literal[
     "body",
     "query",
     "input",
+    "cursor",
 ]
 type OpenAPIObject = dict[str, JsonValue]
 
@@ -1174,6 +1183,8 @@ class OperationFact(TypedDict):
     csrf: bool
     throttle: bool
     permission: bool
+    cursor: bool
+    validator: bool
     converters: dict[str, str]
 
 
@@ -1195,6 +1206,14 @@ class NinjaValidationOut(Schema):
     detail: list[NinjaValidationItemOut]
 
 
+class NinjaInvalidCursorItemOut(Schema):
+    cursor: str
+
+
+class NinjaInvalidCursorOut(Schema):
+    detail: list[NinjaInvalidCursorItemOut]
+
+
 HTTP_METHODS: frozenset[str] = frozenset(
     {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"},
 )
@@ -1207,6 +1226,7 @@ OPERATION_KEY: re.Pattern[str] = re.compile(
 IGNORED_SCHEMA_KEYS: frozenset[str] = frozenset(
     {"title", "description", "default", "examples", "example"},
 )
+VALIDATOR_CALLS: tuple[str, ...] = ("no-info", "with-info")
 CONVERTER_SCHEMA: dict[str, dict[str, str]] = {
     "int": {"type": "integer"},
     "uuid": {"type": "string", "format": "uuid"},
@@ -1251,6 +1271,12 @@ NINJA_RESPONSES: tuple[PreRouteResponse, ...] = (
         "when": "input",
         "description": "입력 검증 실패",
         "body": NinjaValidationOut,
+    },
+    {
+        "status": 422,
+        "when": "cursor",
+        "description": "cursor 를 읽을 수 없음",
+        "body": NinjaInvalidCursorOut,
     },
 )
 
@@ -1377,6 +1403,8 @@ def _operation_facts(api: NinjaAPI, path_prefix: str) -> dict[str, OperationFact
                         "csrf": _checks_csrf(operation),
                         "throttle": bool(operation.throttle_objects),
                         "permission": _has_permission(operation),
+                        "cursor": _takes_cursor(operation),
+                        "validator": _has_validator(operation),
                         "converters": converters,
                     }
     return facts
@@ -1409,6 +1437,45 @@ def _allows_any(permission: object) -> bool:
         if base.__name__ == "AllowAny":
             own: object = getattr(kind, "has_permission", None)
             return own is getattr(base, "has_permission", None)
+    return False
+
+
+def _takes_cursor(operation: Operation) -> bool:
+    inputs: list[type[Schema]] = _cursor_inputs(CursorPagination)
+    for model in operation.models:
+        for field in model.model_fields.values():
+            kind: object = field.annotation
+            if not isinstance(kind, type):
+                continue
+            if "cursor" not in getattr(kind, "model_fields", ()):
+                continue
+            if kind in inputs or issubclass(kind, CursorPagination.Input):
+                return True
+    return False
+
+
+def _cursor_inputs(paginator: type[CursorPagination]) -> list[type[Schema]]:
+    inputs: list[type[Schema]] = [paginator.Input]
+    for derived in paginator.__subclasses__():
+        inputs.extend(_cursor_inputs(derived))
+    return inputs
+
+
+def _has_validator(operation: Operation) -> bool:
+    nodes: list[object] = [m.__pydantic_core_schema__ for m in operation.models]
+    while nodes:
+        node: object = nodes.pop()
+        if isinstance(node, (list, tuple)):
+            nodes.extend(node)
+        if not isinstance(node, dict):
+            continue
+        module: object = getattr(node.get("function"), "__module__", None)
+        if node.get("type") in VALIDATOR_CALLS and module != Schema.__module__:
+            return True
+        if node.get("type") == "default":
+            nodes.append(node.get("schema"))
+            continue
+        nodes.extend(node.values())
     return False
 
 
@@ -1445,6 +1512,7 @@ def _when_holds(
     listed: list[dict[str, JsonValue]] = [p for p in raw if isinstance(p, dict)]
     converters: dict[str, str] = fact["converters"]
     has_body: bool = isinstance(body, dict)
+    can_fail: bool = any(_can_fail(p, converters) for p in listed)
     checks: dict[When, bool] = {
         "all": True,
         "auth": fact["auth"],
@@ -1454,7 +1522,8 @@ def _when_holds(
         "body": has_body,
         "json_body": isinstance(content, dict) and "application/json" in content,
         "query": any(p.get("in") == "query" for p in listed),
-        "input": has_body or any(_can_fail(p, converters) for p in listed),
+        "input": has_body or can_fail or fact["validator"],
+        "cursor": fact["cursor"],
     }
     return checks[when]
 

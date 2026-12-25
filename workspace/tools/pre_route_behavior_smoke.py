@@ -23,9 +23,11 @@ pre_route_responses_canonical.py` 를 그 사본의 `framework/ninja/pre_route_r
   ⑦ 422 항목의 `ctx`(F4-216) — Ninja 가 오류 종류에 따라 싣거나 빼는 칸이다: 문서 `NinjaValidationItemOut.ctx` = 선택 칸 · 객체 ·
      null 갈래 · 기본값 없음이고, 실제 422 답에 `ctx` 가 든 항목과 빠진 항목이 둘 다 있다(②의 칸 대조가 비지 않게). 장난감
      `books` 는 프로젝트 자기 `JsonValue` 별칭을 Schema 에 써서 정본이 같은 이름 component 를 붙이면 ① 의 마운트 문서가 500 이 된다.
+  ⑧ 422 의 다른 꼴 · 문서에 안 보이는 422(2.46.12) — 깨진 cursor(Ninja `CursorPagination` · 파생 · ninja_extra)는 몸통 꼴이 다르고, validator 를 단
+     글자 입력은 생성 schema 에 흔적이 없다. 장난감 `pages` · `checked` 가 ① · ② 로 붙는 쪽과 안 번지는 쪽을 본다.
 exit 0 = 전 단언 통과 · 1 = 불일치 · 실행 불능.
 
-  --canonical <파일>  ①~⑤ · ⑦ 을 정본 대신 그 파일을 붙여 돈다(옛 시제품 정본이 붉은지 보는 대조용). ⑥ 은 늘 플러그인 정본 자산을
+  --canonical <파일>  ①~⑤ · ⑦ · ⑧ 을 정본 대신 그 파일을 붙여 돈다(옛 시제품 정본이 붉은지 보는 대조용). ⑥ 은 늘 플러그인 정본 자산을
                       본다 — 함께 받는 옛 판 자산에는 `exempt_pattern` 칸이 없다(2.37.0 판은 ruff 도 못 지난다).
 """
 from __future__ import annotations
@@ -106,6 +108,21 @@ DOCS: "dict[str, dict[str, list[int]]]" = {
         "GET /api/gate/list-csv": [200, 503],                        # exempt 의 `.` 는 글자 그대로
         "POST /api/gate/hook/{kind}": [200, 503],                    # exempt_pattern POST
         "PUT /api/gate/hook/{kind}": [200, 403, 503],                # 같은 경로 PUT — 403 그대로
+        "GET /api/pages/cursor": [200, 400, 422, 503],               # Ninja CursorPagination — 422 꼴 둘
+        "GET /api/pages/cursor-capped": [200, 400, 422, 503],        # 파생의 파생이 `Input` 을 새로 씀
+        "GET /api/pages/cursor-sized": [200, 400, 422, 503],         # `Input` 을 인스턴스에서 만듦
+        "GET /api/pages/number": [200, 400, 422, 503],               # PageNumberPagination — 422 꼴 하나
+        "GET /api/pages/own-cursor": [200, 400, 503],                # 이름만 cursor 인 제 칸 — 422 없음
+        "GET /api/checked/field": [200, 400, 422, 503],              # field_validator · 칸 이름이 core schema 낱말
+        "GET /api/checked/pair": [200, 400, 422, 503],               # model_validator
+        "GET /api/checked/items": [200, 400, 422, 503],              # 글자 목록 원소의 validator
+        "GET /api/checked/either": [200, 400, 422, 503],             # 글자 합 타입의 갈래마다 validator
+        "GET /api/checked/number/{number}": [200, 422, 503],         # {int:x} 변환기 + validator
+        "GET /api/checked/header": [200, 422, 503],                  # 머리
+        "GET /api/checked/lower": [200, 400, 422, 503],              # 한계: 값만 다듬는 validator — «날 수 있다» 쪽
+        "GET /api/checked/output-only": [200, 400, 503],             # 직렬화 함수 · 응답 Schema 의 validator — 422 없음
+        "GET /api/checked/hint": [200, 400, 503],                    # 숨긴 칸의 기본값이 validator 마디처럼 보임 — 422 없음
+        "POST /api/checked/rule": [200, 400, 403, 413, 422, 503],    # 기본값이 core schema 마디처럼 보이는 몸통
     },
     "api2": {                                                        # API 단위 쿠키 인증 · 점검 503 은 이름공간 밖
         "GET /api2/api-auth": [200, 401],
@@ -122,6 +139,7 @@ DOCS: "dict[str, dict[str, list[int]]]" = {
         "GET /api3/closed/x": [200, 403],                            # AllowAny 상속 + has_permission 바꿈
         "GET /api3/thr/a": [200, 429],                               # 컨트롤러 throttle
         "GET /api3/thr2/b": [200, 429],                              # 한계(§8): 기본 비율 없는 @throttle
+        "GET /api3/pages/cursor": [200, 400, 422],                   # ninja_extra 데코레이터 + CursorPagination
     },
     "apib": {                                                        # 같은 Router 두 번(인증 쪽 먼저) · 여러 메서드
         "GET /apib/private/item": [200, 401],
@@ -133,6 +151,8 @@ DOCS: "dict[str, dict[str, list[int]]]" = {
 # 고른 (이름공간, operation, status) 의 몸통 꼴 `<media>:<component | string>` 과 머리 `h:<이름>`
 DETAIL: str = "application/json:NinjaDetailOut"
 HTML: str = "text/html:string"
+VALIDATION: str = "application/json:NinjaValidationOut"
+CURSOR: str = "application/json:NinjaInvalidCursorOut"
 PARTS: "dict[tuple[str, str, int], list[str]]" = {
     ("api", "POST /api/books", 503): ["application/json:BookShelfBusyError", "application/json:ServiceMaintenanceOut",
                                       "h:Retry-After", "h:Service-Maintenance-Ends-At"],
@@ -148,6 +168,12 @@ PARTS: "dict[tuple[str, str, int], list[str]]" = {
     ("api", "POST /api/x/throttled", 429): [DETAIL, "h:Retry-After"],
     ("api", "POST /api/x/attempt", 429): ["application/json:TooManyAttemptsError", DETAIL, "h:Retry-After"],
     ("api", "GET /api/shelves/{code}", 503): ["application/json:ServiceMaintenanceOut", "h:Service-Maintenance-Ends-At"],
+    ("api", "GET /api/pages/cursor", 422): [VALIDATION, CURSOR],
+    ("api", "GET /api/pages/cursor-capped", 422): [VALIDATION, CURSOR],
+    ("api", "GET /api/pages/cursor-sized", 422): [VALIDATION, CURSOR],
+    ("api", "GET /api/pages/number", 422): [VALIDATION],
+    ("api", "GET /api/checked/field", 422): [VALIDATION],
+    ("api3", "GET /api3/pages/cursor", 422): [VALIDATION, CURSOR],
     ("api2", "POST /api2/api-auth-post", 403): ["application/json:CrossSiteRequestRejectedOut", DETAIL],
     ("api3", "GET /api3/pub/list", 406): ["application/json:NotAcceptableOut"],
     ("api3", "GET /api3/closed/x", 403): [DETAIL],
@@ -228,6 +254,23 @@ REQUESTS: "list[dict]" = [
     _req("글자 점 자리 다른 글자 점검 중", "api", "GET /api/gate/list-csv", 503, settings=MAINT),
     _req("정규식 POST 다른 사이트(뺌)", "api", "POST /api/gate/hook/{kind}", 200, "/api/gate/hook/a", headers=CROSS),
     _req("정규식 PUT 다른 사이트(POST 만)", "api", "PUT /api/gate/hook/{kind}", 403, "/api/gate/hook/a", headers=CROSS),
+    _req("깨진 cursor", "api", "GET /api/pages/cursor", 422, query="cursor=!!"),
+    _req("cursor 경로 쪽 크기 글자", "api", "GET /api/pages/cursor", 422, query="page_size=x"),
+    _req("깨진 cursor(파생 Input)", "api", "GET /api/pages/cursor-capped", 422, query="cursor=!!"),
+    _req("깨진 cursor(인스턴스 Input)", "api", "GET /api/pages/cursor-sized", 422, query="cursor=!!"),
+    _req("쪽 번호 0", "api", "GET /api/pages/number", 422, query="page=0"),
+    _req("이름만 cursor", "api", "GET /api/pages/own-cursor", 200, query="cursor=!!"),
+    _req("칸 validator", "api", "GET /api/checked/field", 422, query="serialization=x"),
+    _req("모델 validator", "api", "GET /api/checked/pair", 422, query="since=a&until=b"),
+    _req("목록 원소 validator", "api", "GET /api/checked/items", 422, query="tags=x"),
+    _req("합 타입 validator", "api", "GET /api/checked/either", 422, query="q=x"),
+    _req("변환기 + validator", "api", "GET /api/checked/number/{number}", 422, "/api/checked/number/9"),
+    _req("머리 validator", "api", "GET /api/checked/header", 422, headers={"HTTP_X_CODE": "x"}),
+    _req("다듬는 validator", "api", "GET /api/checked/lower", 200, query="q=X"),
+    _req("응답 Schema 의 validator", "api", "GET /api/checked/output-only", 200, query="q=x"),
+    _req("숨긴 칸의 기본값", "api", "GET /api/checked/hint", 200, query="q=x"),
+    _req("마디처럼 보이는 기본값 몸통", "api", "POST /api/checked/rule", 422, data='{"rule": 3}', content_type=JSON),
+    _req("ninja_extra 깨진 cursor", "api3", "GET /api3/pages/cursor", 422, query="cursor=!!"),
     _req("API 쿠키 인증 로그인 없음", "api2", "GET /api2/api-auth", 401),
     _req("API 쿠키 인증 끈 경로 · 점검 중(이름공간 밖)", "api2", "GET /api2/api-auth-off", 200, settings=MAINT),
     _req("API 쿠키 인증 POST CSRF", "api2", "POST /api2/api-auth-post", 403, client="csrf"),
@@ -392,7 +435,7 @@ def _validation_item_checks(docs: dict, responses: dict, tag: str) -> "list[str]
             except ValueError:
                 continue
             detail: object = body.get("detail") if isinstance(body, dict) else None
-            items += [i for i in detail if isinstance(i, dict)] if isinstance(detail, list) else []
+            items += [i for i in detail if isinstance(i, dict) and "type" in i] if isinstance(detail, list) else []
     with_ctx: int = sum(1 for i in items if "ctx" in i)
     if with_ctx == 0 or with_ctx == len(items):
         fails.append(f"{tag} 실제 422 항목 {len(items)} 중 `ctx` 든 것 {with_ctx} — 든 것 · 빠진 것이 둘 다 있어야 칸 대조가 빈 시험이 아니다")

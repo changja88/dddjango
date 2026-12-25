@@ -5355,8 +5355,9 @@ def get_lesson(request, lesson_id: int):
 # 경로 앞 응답 꼴(F4-173 · #63 a · b · c) — 루트 API 의 정해진 클래스 하나 + framework/ninja/ 정본 · 표.
 # 정본 글은 검사기 옆 자산에서 읽는다(이 행렬은 글과 하위 프로세스만 쓴다 — Django · Ninja 를 import 하지 않는다).
 PRE_ROUTE_CANONICAL: Final = (CHECKER_DIR / "pre_route_responses_canonical.py").read_text(encoding="utf-8")
-# 옛 판(2.45.0 · 2.38.0 · 2.37.0) 정본 — #63 b 가 함께 받는다(F4-178 · F4-201 · F4-216 — 이미 옮긴 프로젝트는 바꾸지 않아도 된다 ·
+# 옛 판(2.45.1 · 2.45.0 · 2.38.0 · 2.37.0) 정본 — #63 b 가 함께 받는다(F4-178 · F4-201 · F4-216 · 2.46.12 — 이미 옮긴 프로젝트는 바꾸지 않아도 된다 ·
 # 표 칸은 그 판의 칸만).
+PRE_ROUTE_CANONICAL_2_45_1: Final = (CHECKER_DIR / "pre_route_responses_canonical_2_45_1.py").read_text(encoding="utf-8")
 PRE_ROUTE_CANONICAL_2_45_0: Final = (CHECKER_DIR / "pre_route_responses_canonical_2_45_0.py").read_text(encoding="utf-8")
 PRE_ROUTE_CANONICAL_2_38_0: Final = (CHECKER_DIR / "pre_route_responses_canonical_2_38_0.py").read_text(encoding="utf-8")
 PRE_ROUTE_CANONICAL_2_37_0: Final = (CHECKER_DIR / "pre_route_responses_canonical_2_37_0.py").read_text(encoding="utf-8")
@@ -6852,6 +6853,11 @@ def pre_route_cases() -> list[Case]:
     old_edit = canonical_with(PRE_ROUTE_CANONICAL_2_37_0, one_char)
     old_2_38_edit = canonical_with(PRE_ROUTE_CANONICAL_2_38_0, one_char)
     old_2_45_edit = canonical_with(PRE_ROUTE_CANONICAL_2_45_0, one_char)
+    old_2_45_1_edit = canonical_with(PRE_ROUTE_CANONICAL_2_45_1, one_char)
+    old_2_45_1_hand_cursor = canonical_with(
+        PRE_ROUTE_CANONICAL_2_45_1,
+        ("    detail: list[NinjaValidationItemOut]\n", "    detail: list[NinjaValidationItemOut] | list[dict[str, str]]\n"),
+    )
     old_2_45_hand_ctx = canonical_with(
         PRE_ROUTE_CANONICAL_2_45_0,
         ("    msg: str\n\n\nclass NinjaValidationOut", "    msg: str\n    ctx: dict[str, JsonValue] | None = None\n\n\nclass NinjaValidationOut"),
@@ -7235,7 +7241,7 @@ class MaintenanceMiddleware:
         Case("pre-route-a-postprocess-code", with_files(("config/api.py", postprocessed), base=base), openapi, openapi_args(), 2, "openapi-postprocess", note="2.36.0 exit 2"),
         Case("pre-route-a-second-class-not-documented", with_files(("config/api.py", second_class), base=base), openapi, auto, 2, "정해진 클래스로 지어지지 않았다"),
         # b — 정본 파일 AST 대조(import 집합 · `__future__` 뺌 · 모듈 docstring 뺌 · 정의 차례) · 표 정적 검증.
-        Case("pre-route-b-canonical-edited", with_files(("framework/ninja/pre_route_responses.py", canonical_edit), base=base), openapi, auto, 2, "정본의 코드가 플러그인 정본과 다르다(`pre_route_responses_canonical.py` 와 견줘 17번째 정의(`NINJA_RESPONSES`)부터 다름) — 참조 글의 정본 코드는 고치지 않는다 · 서식 · 주석은 대조 밖이고 린트가 짚으면 그 줄 `# noqa: <규칙>` 으로 둔다", note="2.36.0 exit 0"),
+        Case("pre-route-b-canonical-edited", with_files(("framework/ninja/pre_route_responses.py", canonical_edit), base=base), openapi, auto, 2, "정본의 코드가 플러그인 정본과 다르다(`pre_route_responses_canonical.py` 와 견줘 20번째 정의(`NINJA_RESPONSES`)부터 다름) — 참조 글의 정본 코드는 고치지 않는다 · 서식 · 주석은 대조 밖이고 린트가 짚으면 그 줄 `# noqa: <규칙>` 으로 둔다", note="2.36.0 exit 0"),
         Case("pre-route-b-canonical-extra-definition", with_files(("framework/ninja/pre_route_responses.py", canonical_extra), base=base), openapi, auto, 2, "`LOCAL_FLAG`"),
         Case("pre-route-b-canonical-import-order-clean", with_files(("framework/ninja/pre_route_responses.py", canonical_import_order), base=base), openapi, auto, 0, ""),
         Case("pre-route-b-canonical-future-import-clean", with_files(("framework/ninja/pre_route_responses.py", canonical_future), base=base), openapi, auto, 0, ""),
@@ -7243,16 +7249,20 @@ class MaintenanceMiddleware:
         # F4-178 — 서식 · 주석은 대조 밖 · 옛 판(2.37.0) 정본도 받는다 · 코드(함수 안 docstring · import 자리)는 대조 안.
         Case("pre-route-b-canonical-reformatted-clean", with_files(("framework/ninja/pre_route_responses.py", canonical_reformatted), base=base), openapi, auto, 0, "", note="F4-178 — 줄 묶음 · 홑따옴표 · import 한 줄씩"),
         Case("pre-route-b-canonical-noqa-clean", with_files(("framework/ninja/pre_route_responses.py", canonical_noqa), base=base), openapi, auto, 0, "", note="F4-178 — 린트는 `# noqa`"),
-        Case("pre-route-b-canonical-function-docstring", with_files(("framework/ninja/pre_route_responses.py", canonical_function_docstring), base=base), openapi, auto, 2, "(`pre_route_responses_canonical.py` 와 견줘 34번째 정의(`_plain`)부터 다름)", note="F4-178 — 함수 안 docstring 은 코드"),
+        Case("pre-route-b-canonical-function-docstring", with_files(("framework/ninja/pre_route_responses.py", canonical_function_docstring), base=base), openapi, auto, 2, "(`pre_route_responses_canonical.py` 와 견줘 40번째 정의(`_plain`)부터 다름)", note="F4-178 — 함수 안 docstring 은 코드"),
         Case("pre-route-b-canonical-type-checking", with_files(("framework/ninja/pre_route_responses.py", canonical_type_checking), base=base), openapi, auto, 2, "(`pre_route_responses_canonical.py` 와 견줘 빠진 import 1 · 더한 import 1 · 1번째 정의(`If`)부터 다름)", note="F4-178 — import 를 `TYPE_CHECKING` 으로 옮기면 코드가 바뀐다"),
         Case("pre-route-b-canonical-2-37-0-clean", with_files(("framework/ninja/pre_route_responses.py", PRE_ROUTE_CANONICAL_2_37_0), base=base), openapi, auto, 0, "", note="F4-178 — 2.38.0 정본만 받으면 exit 2(이미 옮긴 프로젝트)"),
         Case("pre-route-b-canonical-2-37-0-field-form-clean", with_files(("framework/ninja/pre_route_responses.py", old_field_form), base=base), openapi, auto, 0, "", note="F4-178 — 현장 꼴(포매터 고침 두 곳 + `# noqa: C901`)"),
         Case("pre-route-b-canonical-2-37-0-edited", with_files(("framework/ninja/pre_route_responses.py", old_edit), base=base), openapi, auto, 2, "(`pre_route_responses_canonical_2_37_0.py` 와 견줘 17번째 정의(`NINJA_RESPONSES`)부터 다름)", note="F4-178 — 옛 판 사본은 그 판과 견준 자리를 댄다(검토 m4)"),
         Case("pre-route-b-canonical-2-38-0-edited", with_files(("framework/ninja/pre_route_responses.py", old_2_38_edit), base=base), openapi, auto, 2, "(`pre_route_responses_canonical_2_38_0.py` 와 견줘 17번째 정의(`NINJA_RESPONSES`)부터 다름)", note="F4-201 — 옛 판 사본은 그 판과 견준 자리를 댄다"),
+        Case("pre-route-b-canonical-2-45-1-clean", with_files(("framework/ninja/pre_route_responses.py", PRE_ROUTE_CANONICAL_2_45_1), base=base), openapi, auto, 0, "", note="2.46.12 — cursor · validator 422 가 없는 2.45.1 사본도 받는다(이미 옮긴 프로젝트)"),
+        Case("pre-route-b-canonical-2-45-1-exempt-pattern-clean", with_files(("framework/ninja/pre_route_responses.py", PRE_ROUTE_CANONICAL_2_45_1), ("framework/ninja/pre_route_response_table.py", pattern_table), base=pattern_mw), openapi, auto, 0, "", note="2.46.12 — 2.45.1 사본은 그 판의 칸(`exempt_pattern`)을 쓴다"),
+        Case("pre-route-b-canonical-2-45-1-edited", with_files(("framework/ninja/pre_route_responses.py", old_2_45_1_edit), base=base), openapi, auto, 2, "(`pre_route_responses_canonical_2_45_1.py` 와 견줘 17번째 정의(`NINJA_RESPONSES`)부터 다름)", note="2.46.12 — 옛 판 사본은 그 판과 견준 자리를 댄다"),
+        Case("pre-route-b-canonical-2-45-1-hand-cursor", with_files(("framework/ninja/pre_route_responses.py", old_2_45_1_hand_cursor), base=base), openapi, auto, 2, "(`pre_route_responses_canonical_2_45_1.py` 와 견줘 8번째 정의(`NinjaValidationOut`)부터 다름)", note="2.46.12 — 옛 사본에 손으로 cursor 꼴을 더하지 않고 지금 판 정본을 다시 옮긴다"),
         Case("pre-route-b-canonical-2-45-0-clean", with_files(("framework/ninja/pre_route_responses.py", PRE_ROUTE_CANONICAL_2_45_0), base=base), openapi, auto, 0, "", note="F4-216 — 422 항목에 ctx 가 없는 2.45.0 사본도 받는다(이미 옮긴 프로젝트)"),
         Case("pre-route-b-canonical-2-45-0-exempt-pattern-clean", with_files(("framework/ninja/pre_route_responses.py", PRE_ROUTE_CANONICAL_2_45_0), ("framework/ninja/pre_route_response_table.py", pattern_table), base=pattern_mw), openapi, auto, 0, "", note="F4-216 — 2.45.0 사본은 그 판의 칸(`exempt_pattern`)을 쓴다"),
         Case("pre-route-b-canonical-2-45-0-edited", with_files(("framework/ninja/pre_route_responses.py", old_2_45_edit), base=base), openapi, auto, 2, "(`pre_route_responses_canonical_2_45_0.py` 와 견줘 17번째 정의(`NINJA_RESPONSES`)부터 다름)", note="F4-216 — 옛 판 사본은 그 판과 견준 자리를 댄다"),
-        Case("pre-route-b-canonical-2-45-0-hand-ctx", with_files(("framework/ninja/pre_route_responses.py", old_2_45_hand_ctx), base=base), openapi, auto, 2, "(`pre_route_responses_canonical.py` 와 견줘 빠진 import 1 · 7번째 정의(`NinjaValidationItemOut`)부터 다름)", note="F4-216 — 옛 사본에 손으로 ctx 를 더하지 않고 지금 판 정본을 다시 옮긴다"),
+        Case("pre-route-b-canonical-2-45-0-hand-ctx", with_files(("framework/ninja/pre_route_responses.py", old_2_45_hand_ctx), base=base), openapi, auto, 2, "(`pre_route_responses_canonical_2_45_1.py` 와 견줘 빠진 import 1 · 7번째 정의(`NinjaValidationItemOut`)부터 다름)", note="F4-216 — 옛 사본에 손으로 ctx 를 더하지 않고 지금 판 정본을 다시 옮긴다"),
         Case("pre-route-b-table-exempt-pattern-clean", with_files(("framework/ninja/pre_route_response_table.py", pattern_table), base=pattern_mw), openapi, auto, 0, "", note="F4-201 — 2.44.1 exit 2(모르는 칸)"),
         Case("pre-route-b-table-exempt-pattern-method-clean", with_files(("framework/ninja/pre_route_response_table.py", pattern_table.replace('(None, "MAINTENANCE_MODE_EXEMPT_PATTERNS")', '("GET", "MAINTENANCE_MODE_EXEMPT_PATTERNS")')), base=pattern_mw), openapi, auto, 0, "", note="F4-201"),
         Case("pre-route-b-table-exempt-both-cells-clean", with_files(("framework/ninja/pre_route_response_table.py", both_exempt_table), base=pattern_mw), openapi, auto, 0, "", note="F4-201 — 두 칸을 함께"),

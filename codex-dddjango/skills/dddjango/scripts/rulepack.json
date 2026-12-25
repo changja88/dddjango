@@ -11204,8 +11204,8 @@
       ]
     },
     "dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2/b37": {
-      "h": "767777cf3241e85c",
-      "n": 29,
+      "h": "9789876a3f9f9ac0",
+      "n": 32,
       "works": [
         "R-3749"
       ]
@@ -15182,7 +15182,7 @@
     },
     {
       "path": "ontology/rules/implementation-django-ninja-final.ttl",
-      "sha256": "ed12b5cc19cfe21b8341e862f314b6f6081e5f8d90f3cd1cb8ec35fbfa94eb92"
+      "sha256": "1b158c8fd0ae5d67318e275a859cc5d1082e63db15e355e98d2b785c5e08ac1a"
     },
     {
       "path": "ontology/rules/implementation-django-ninja-skill.ttl",
@@ -15306,7 +15306,7 @@
     },
     {
       "path": "ontology/wiring/implementation-django-ninja-final.ttl",
-      "sha256": "7ddb5dce97c75507b791145332724a407efcba918216f0a6f6ad2a3acf10dfe0"
+      "sha256": "d2ecbd70b9fe800a7f204c85c2670f6005f669b054f6cf365ab455c472ba1ba7"
     },
     {
       "path": "ontology/wiring/implementation-django-ninja-skill.ttl",
@@ -88858,7 +88858,9 @@
       "section_number": "5.2"
     },
     "R-3749": {
-      "agents": [],
+      "agents": [
+        "agent-design-review-api"
+      ],
       "aliases": [],
       "block": "dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2/b37",
       "block_order": 37,
@@ -88866,8 +88868,8 @@
         "check-openapi-error-declaration.py"
       ],
       "document": "dddjango/skills/implementation-django-ninja/references/final.md",
-      "expression": "https://numchida.com/ns/djr#R-3749@2026-11-25",
-      "label": "경로 앞 응답 꼴 — 파일 넷(정본 pre_route_responses.py 코드 그대로(서식·주석·import 차례·모듈 docstring 은 프로젝트 도구 몫 · 린트는 # noqa · 옛 판 2.37.0 · 2.38.0 · 2.45.0 정본도 받음 — exempt_pattern 칸은 2.45.0 부터 · 422 항목 ctx 는 지금 판만) · 프로젝트 표 pre_route_response_table.py · api.py 의 정해진 루트 API 클래스 — 서명·몸통 코드 그대로 · internal_api.py 는 그 클래스를 들여 지음) · Ninja 기본 행(정본 · 뺄 수 없음 · 날 수 있다 쪽) · 그 밖 문서 재정의·후처리 금지 · 받는 판 Ninja 1.6 · Python 3.12 · pydantic 2.5 이상(낮으면 G1 판 올림) · 기본 몸통을 바꾸는 프레임워크 오류 핸들러(api.py · internal_api.py)면 G1 STOP · 붙는 행마다 시험",
+      "expression": "https://numchida.com/ns/djr#R-3749@2026-12-26",
+      "label": "경로 앞 응답 꼴 — 파일 넷(정본 pre_route_responses.py 코드 그대로(서식·주석·import 차례·모듈 docstring 은 프로젝트 도구 몫 · 린트는 # noqa · 옛 판 2.37.0 · 2.38.0 · 2.45.0 · 2.45.1 정본도 받음 — exempt_pattern 칸은 2.45.0 부터 · 422 항목 ctx 는 2.45.1 부터 · 깨진 cursor 와 validator 입력의 422 는 2.46.12 부터 · CursorPagination 을 새로 거는데 이 파일에 NinjaInvalidCursorOut 이 없으면 slot 1 change 로 다시 옮김) · 프로젝트 표 pre_route_response_table.py · api.py 의 정해진 루트 API 클래스 — 서명·몸통 코드 그대로 · internal_api.py 는 그 클래스를 들여 지음) · Ninja 기본 행(정본 · 뺄 수 없음 · 날 수 있다 쪽) · 그 밖 문서 재정의·후처리 금지 · 받는 판 Ninja 1.6 · Python 3.12 · pydantic 2.5 이상(낮으면 G1 판 올림) · 기본 몸통을 바꾸는 프레임워크 오류 핸들러(api.py · internal_api.py)면 G1 STOP · 붙는 행마다 시험",
       "norm_kind": "Obligation",
       "order_rank": 3015,
       "overrides": [],

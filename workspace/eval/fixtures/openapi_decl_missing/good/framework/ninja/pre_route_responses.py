@@ -15,6 +15,7 @@ from django.conf import settings
 from ninja import NinjaAPI, Schema
 from ninja.openapi.schema import OpenAPISchema
 from ninja.operation import Operation
+from ninja.pagination import CursorPagination
 from ninja.utils import normalize_path
 from pydantic import Field, JsonValue, TypeAdapter
 
@@ -33,6 +34,7 @@ type When = Literal[
     "body",
     "query",
     "input",
+    "cursor",
 ]
 type OpenAPIObject = dict[str, JsonValue]
 
@@ -61,6 +63,8 @@ class OperationFact(TypedDict):
     csrf: bool
     throttle: bool
     permission: bool
+    cursor: bool
+    validator: bool
     converters: dict[str, str]
 
 
@@ -82,6 +86,14 @@ class NinjaValidationOut(Schema):
     detail: list[NinjaValidationItemOut]
 
 
+class NinjaInvalidCursorItemOut(Schema):
+    cursor: str
+
+
+class NinjaInvalidCursorOut(Schema):
+    detail: list[NinjaInvalidCursorItemOut]
+
+
 HTTP_METHODS: frozenset[str] = frozenset(
     {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"},
 )
@@ -94,6 +106,7 @@ OPERATION_KEY: re.Pattern[str] = re.compile(
 IGNORED_SCHEMA_KEYS: frozenset[str] = frozenset(
     {"title", "description", "default", "examples", "example"},
 )
+VALIDATOR_CALLS: tuple[str, ...] = ("no-info", "with-info")
 CONVERTER_SCHEMA: dict[str, dict[str, str]] = {
     "int": {"type": "integer"},
     "uuid": {"type": "string", "format": "uuid"},
@@ -138,6 +151,12 @@ NINJA_RESPONSES: tuple[PreRouteResponse, ...] = (
         "when": "input",
         "description": "입력 검증 실패",
         "body": NinjaValidationOut,
+    },
+    {
+        "status": 422,
+        "when": "cursor",
+        "description": "cursor 를 읽을 수 없음",
+        "body": NinjaInvalidCursorOut,
     },
 )
 
@@ -264,6 +283,8 @@ def _operation_facts(api: NinjaAPI, path_prefix: str) -> dict[str, OperationFact
                         "csrf": _checks_csrf(operation),
                         "throttle": bool(operation.throttle_objects),
                         "permission": _has_permission(operation),
+                        "cursor": _takes_cursor(operation),
+                        "validator": _has_validator(operation),
                         "converters": converters,
                     }
     return facts
@@ -296,6 +317,45 @@ def _allows_any(permission: object) -> bool:
         if base.__name__ == "AllowAny":
             own: object = getattr(kind, "has_permission", None)
             return own is getattr(base, "has_permission", None)
+    return False
+
+
+def _takes_cursor(operation: Operation) -> bool:
+    inputs: list[type[Schema]] = _cursor_inputs(CursorPagination)
+    for model in operation.models:
+        for field in model.model_fields.values():
+            kind: object = field.annotation
+            if not isinstance(kind, type):
+                continue
+            if "cursor" not in getattr(kind, "model_fields", ()):
+                continue
+            if kind in inputs or issubclass(kind, CursorPagination.Input):
+                return True
+    return False
+
+
+def _cursor_inputs(paginator: type[CursorPagination]) -> list[type[Schema]]:
+    inputs: list[type[Schema]] = [paginator.Input]
+    for derived in paginator.__subclasses__():
+        inputs.extend(_cursor_inputs(derived))
+    return inputs
+
+
+def _has_validator(operation: Operation) -> bool:
+    nodes: list[object] = [m.__pydantic_core_schema__ for m in operation.models]
+    while nodes:
+        node: object = nodes.pop()
+        if isinstance(node, (list, tuple)):
+            nodes.extend(node)
+        if not isinstance(node, dict):
+            continue
+        module: object = getattr(node.get("function"), "__module__", None)
+        if node.get("type") in VALIDATOR_CALLS and module != Schema.__module__:
+            return True
+        if node.get("type") == "default":
+            nodes.append(node.get("schema"))
+            continue
+        nodes.extend(node.values())
     return False
 
 
@@ -332,6 +392,7 @@ def _when_holds(
     listed: list[dict[str, JsonValue]] = [p for p in raw if isinstance(p, dict)]
     converters: dict[str, str] = fact["converters"]
     has_body: bool = isinstance(body, dict)
+    can_fail: bool = any(_can_fail(p, converters) for p in listed)
     checks: dict[When, bool] = {
         "all": True,
         "auth": fact["auth"],
@@ -341,7 +402,8 @@ def _when_holds(
         "body": has_body,
         "json_body": isinstance(content, dict) and "application/json" in content,
         "query": any(p.get("in") == "query" for p in listed),
-        "input": has_body or any(_can_fail(p, converters) for p in listed),
+        "input": has_body or can_fail or fact["validator"],
+        "cursor": fact["cursor"],
     }
     return checks[when]
 
