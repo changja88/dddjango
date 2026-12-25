@@ -9843,6 +9843,35 @@ class SharedCodeRegression(unittest.TestCase):
                                      {**self.shared("billing"), "shipping": self.module("shipping", ("NOTE", '"shipping" + "_note"'))})
             self.assert_lines((repo, anchor), argv, f"{self.X}=billing,orders", new=self.differ("billing", "billing,orders"))
 
+    def test_role_texts_and_checker_use_the_same_words(self) -> None:
+        """두 조정자가 적은 렌더 꼴을 검사기가 받고, 처방이 짚는 진단 글자가 검사기가 찍는 글자이며, 그 재료인 slot 8 줄 꼴이 두
+        런타임 architect 에 있다 — 이름만 대조하고 문장은 고정하지 않는다(닫는 백틱도 안 봐, 진단을 더 길게 인용해도 붉지 않다)."""
+        form: str = "--shared-code <값>=<bc>,<bc>[,…]"
+        mismatch: str = "shared code owners differ"
+        collision: str = "duplicate project code wire value"
+        repo, anchor = self.lane("words", self.plain("billing", "orders", "shipping"), self.shared("billing", "orders"))
+        argv: list[str] = [*self.argv("billing", "orders", "shipping"), "--anchor", anchor]
+
+        def render(owners: str) -> list[str]:
+            return form.replace("<bc>,<bc>[,…]", owners).replace("<값>", self.X).split(" ")
+
+        for flag, code, printed in ((render("billing,orders"), 0, ""), (render("billing,orders,shipping"), 2, f": {mismatch} "),
+                                    ([], 2, f": {collision}: {self.X}: "), (render("billing"), 1, f"({form.split(' ')[1]})")):
+            with self.subTest(flag=flag):
+                got, out = self.check(repo, [*argv, *flag])
+                self.assertEqual(got, code, out)
+                self.assertIn(printed, out)
+        for rel, phrases in {
+            "dddjango/commands/dddjango.md": (f"`{form}", f"`{mismatch}", f"`{collision}"),
+            "codex-dddjango/skills/dddjango/SKILL.md": (f"`{form}", f"`{mismatch}", f"`{collision}"),
+            "dddjango/agents/design-architect.md": ("`공유 오류: <값> — <bc>, <bc>",),
+            "codex-dddjango/skills/dddjango-design-architect/SKILL.md": ("`공유 오류: <값> — <bc>, <bc>",),
+        }.items():
+            text: str = (ROOT / rel).read_text(encoding="utf-8")
+            for phrase in phrases:
+                with self.subTest(path=rel, phrase=phrase):
+                    self.assertTrue(phrase in text, f"{rel}: 글자 없음 — {phrase}")
+
 
 def _toy_rule_lines(files: dict[str, str], script: str, rules: frozenset[str], prefix: str) -> list[tuple[str, str, str]]:
     """장난감 저장소를 임시 폴더에 쓰고 검사기를 돌려 (규칙, 경로[:줄], 글) — 고른 규칙만 · 다른 판정은 보지 않는다."""
