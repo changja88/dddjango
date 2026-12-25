@@ -3930,6 +3930,35 @@ class BaselineLadderHoldsRegression(unittest.TestCase):
         self.assertEqual(new, {"- application/lesson/driving_layer/api/bc_error_schema.py:N: duplicate project code wire value: "
                                "lesson_not_found: from enum import StrEnum"}, out)
 
+    def test_160_S3_line_only_in_the_emptied_render_does_not_mask_lane_violation(self) -> None:
+        """앵커의 lesson 컨트롤러가 갈래마다 catalog(식별자 칸 = title · `code` 는 자유 문자열) · lesson 오류를 같은 이름에 담고
+        `error.code` 에 글자를 넣는다 — 넣은 렌더는 catalog 로 읽어 조용하고, catalog 를 모르는 비운 렌더만 lesson 의 raw 식별자
+        대입으로 읽는다. 레인이 catalog 를 비우고 lesson 오류에 같은 글자 대입을 실제로 만듦 — 비운 렌더만 쓰면 앵커에 없던
+        그 위반이 기존분이 된다(교집합이 막는다)."""
+        controller: str = "application/lesson/driving_layer/controller.py"
+        importing: str = "from application.{0}.driving_layer.api.bc_error_schema import {1}NotFoundError\n"
+        write_code: str = '    if from_catalog:\n        error.code = "hidden"\n    return error\n'
+        catalog: "dict[str, str]" = self.owner("catalog")
+        catalog[self.schema_rel("catalog")] = (
+            catalog[self.schema_rel("catalog")]
+            .replace("    code: CatalogErrorCode\n", "    title: CatalogErrorCode\n")
+            .replace('    code: CatalogErrorCode = CatalogErrorCode.NOT_FOUND\n    title: str = "Catalog not found"\n',
+                     '    code: str = ""\n    title: CatalogErrorCode = CatalogErrorCode.NOT_FOUND\n'))
+        files: "dict[str, str]" = self.prime_files(catalog=catalog)
+        files[controller] = (importing.format("catalog", "Catalog") + importing.format("lesson", "Lesson")
+                             + "\n\ndef get_lesson(request, from_catalog):\n    if from_catalog:\n"
+                               "        error = CatalogNotFoundError()\n    else:\n        error = LessonNotFoundError()\n" + write_code)
+
+        def lane(repo: Path) -> None:
+            _write(repo, self.schema_rel("catalog"), "")
+            _write(repo, controller, importing.format("lesson", "Lesson")
+                   + "\n\ndef get_lesson(request, from_catalog):\n    error = LessonNotFoundError()\n" + write_code)
+        code, out = self.prime_lane("s3", files, lane, "lesson")
+        self.assertEqual(code, 2, out)
+        self.assertIn(self.PRIME_HEAD.format("catalog"), out)
+        self.assertEqual(self.partition(out), (
+            {f'- {controller}:N: raw string one-step discriminator assignment: error.code = "hidden"'}, {self.LEGACY_LINE}), out)
+
     def test_한계_160_T1_three_owners_one_emptied_leaves_one_new_line(self) -> None:
         """앵커에 같은 값 주인 셋(lesson · catalog · music) · 레인이 첫 주인 catalog 를 비움 — 남은 둘의 옛 중복이 대표 주어만
         옮겨(catalog → lesson) 교집합에서 빠져 신규 한 줄로 남는다(fail-closed · 2.38.0 의 신규 둘보다 덜 붉음). 비운 렌더만

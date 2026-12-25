@@ -4156,7 +4156,7 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
     ("F4-160 넣은 렌더만(교집합 걷음)", "anchor_diff.py", (("[line for line in ilines if line in emptied]", "ilines"),),
      "anchor_diff_smoke.py", (_LADDER + "test_160_S2_emptied_module_duplicate_does_not_mask_lane_duplicate",)),
     ("F4-160 비운 렌더만", "anchor_diff.py", (("[line for line in ilines if line in emptied]", "blines"),),
-     "anchor_diff_smoke.py", (_LADDER + "test_한계_160_T1_three_owners_one_emptied_leaves_one_new_line",)),
+     "anchor_diff_smoke.py", (_LADDER + "test_160_S3_line_only_in_the_emptied_render_does_not_mask_lane_violation",)),
     ("F4-160 사본 복원 걷음", "anchor_diff.py", (
         ("                for rel, data in saved.items():\n                    (snap / rel).write_bytes(data)\n",
          "                pass\n"),),
