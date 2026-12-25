@@ -4325,7 +4325,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b11": {
-      "h": "350103e58905ead2",
+      "h": "46c178407d3801d9",
       "n": 15,
       "works": [
         "R-3533",
@@ -4369,7 +4369,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b14": {
-      "h": "562efef4e3a63a5c",
+      "h": "201ecb0e014b8428",
       "n": 6,
       "works": [
         "R-3587",
@@ -4385,7 +4385,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s012/b15": {
-      "h": "8b812c3f1274490b",
+      "h": "48d64eea61efb0a0",
       "n": 4,
       "works": [
         "R-3535",
@@ -15150,7 +15150,7 @@
     },
     {
       "path": "ontology/rules/command-dddjango.ttl",
-      "sha256": "e9a2abee8ee22b3c0e9c51f6492dd7af7b7b72f37e6d90cb6686c1d74effc59e"
+      "sha256": "e3c8621b248344b461f9b48f9265bfe148a9c2dd599f4b2b792104c2828e4fb3"
     },
     {
       "path": "ontology/rules/discipline-cleancode-final.ttl",
@@ -86960,8 +86960,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3642@2026-12-18",
-      "label": "G1 ⑥ pre-gate·arrange·resolution --gate·changes --gate exit 0 → G1 변경판 확정 <시각> · digest · 후보 · 명세 sha 줄(창 결속 기준 — open·rebind·close·suite·verify 가 digest 와 명세 sha 대조 · sha 빠지면 실행 불능 · sha 없는 줄은 옛 후보만) · --gate 는 ⑤ 다시 · 무배너 길 둘(G1 답 반영 · 재상정 반영) · 확정 뒤 반송·그 밖 명세 바뀜은 G1′ 배너 · G1′ 같은 순서 · 열린 창 중이면 changes 모든 꼴(기본·--candidate·--applied·--gate)에 --baseline <그 창 w<n>-open.json>(집행이 결속된 원소는 그 창 기준선) · 확인 뒤 열린 창·마지막으로 닫은 창(다음 창 전)이 follow/change 이고 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 rebind(닫은 창은 rebind 뒤 다음 창 전에 close 다시 · test/code 는 close 가 확정 대조 · 그 뒤 다른 창을 열었으면 재승인반영 창) · 재상정 반영 전 집행된 뺀 V 는 철회 창 먼저(집행된 원소 red 의 길 꼬리) · rebind 는 그 창 몫만 — 밖 닫힌 슬라이스 바뀜은 재승인반영 창",
+      "expression": "https://numchida.com/ns/djr#R-3642@2026-12-25",
+      "label": "G1 ⑥ pre-gate·arrange·resolution --gate·changes --gate exit 0 → G1 변경판 확정 <시각> · digest · 후보 · 명세 sha 줄(창 결속 기준 — open·rebind·close·suite·verify 가 digest 와 명세 sha 대조 · sha 빠지면 실행 불능 · sha 없는 줄은 옛 후보만) · --gate 는 ⑤ 다시 · 무배너 길 둘(G1 답 반영 · 재상정 반영) · 확정 뒤 반송·그 밖 명세 바뀜은 G1′ 배너 · G1′ 같은 순서 · 열린 창 중이면 changes 모든 꼴(기본·--candidate·--applied·--gate)에 --baseline <그 창 w<n>-open.json>(집행이 결속된 원소는 그 창 기준선) · 확인 뒤 열린 창·마지막으로 닫은 창(다음 창 전)이 follow/change 이고 digest 가 다르거나 명세 sha 만 바뀌어 그 창 허용 표가 달라졌으면 rebind(닫은 창은 rebind 뒤 다음 창 전에 close 다시 · test/code 는 close 가 확정 대조 · 그 뒤 다른 창을 열었으면 재승인반영 창) · 재상정 반영 전 집행된 뺀 V 는 철회 창 먼저(집행된 원소 red 의 길 꼬리) · rebind 는 그 창 몫만 — 밖 닫힌 슬라이스 바뀜은 재승인반영 창 · V 결정 줄 제자리 고침 금지(바뀐 답 = 새 결정 절) · open(철회 창 빼고)·rebind·verify(옛 꼴 실행 빼고)는 확정 줄 ↔ 결정 절 · 뒤 결정 절 대조 · 새 확정이 뺀 V 의 이 창 집행은 시험·제품 함께 되돌림",
       "norm_kind": "Obligation",
       "order_rank": 1544,
       "overrides": [],
@@ -86979,8 +86979,8 @@
         "behavior_guard.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3643@2026-11-25",
-      "label": "리팩토링 모드 전체 suite = behavior_guard.py suite(G1 결속 실행 정의 · 지금 명세 = 마지막 확정 명세 sha · 탐침 · 첫 실패 멈춤 · G0 유지·개명·옮김 대조 원점 = 첫 확정 지원 기록) · 마지막 close 뒤 · verify red(감사 키·suite 기록·지문 다섯·허용 목록·양 확인)면 G2 미제시 · 지문 다르면 suite 폐기·재실행(close 뒤 커밋이면 그 창 close 재실행 뒤) · 창 안 분류 밖 시험 기계는 되돌리거나 옮긴 뒤 재실행",
+      "expression": "https://numchida.com/ns/djr#R-3643@2026-12-25",
+      "label": "리팩토링 모드 전체 suite = behavior_guard.py suite(G1 결속 실행 정의 · 지금 명세 = 마지막 확정 명세 sha · 탐침 · 첫 실패 멈춤 · G0 유지·개명·옮김 대조 원점 = 첫 확정 지원 기록) · 마지막 close 뒤 · verify red(감사 키·suite 기록·지문 다섯·허용 목록·양 확인·확정 ↔ 결정 절·확정 밖 V 집행 몫)면 G2 미제시 · 지문 다르면 suite 폐기·재실행(close 뒤 커밋이면 그 창 close 재실행 뒤) · 창 안 분류 밖 시험 기계는 되돌리거나 옮긴 뒤 재실행",
       "norm_kind": "Obligation",
       "order_rank": 1550,
       "overrides": [],
@@ -89679,8 +89679,8 @@
         "refactor_audit.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-3794@2026-12-17",
-      "label": "창 까닭 닫힌 목록 — 편집고침·검사반영·잔존반송·철회·끝맞춤·정렬맞춤·재승인반영·보탬 밖 까닭과 까닭 없는 지난 차례 창 금지 · 까닭마다 종류·슬라이스(편집고침·검사반영 = 그 편집이 걸린 슬라이스 · 끝맞춤·정렬맞춤 0C 는 계획에 없어도 됨)·--ref 판형(끝맞춤·정렬맞춤은 ref 없음) · 편집고침 = 이 실행이 내용을 고친 줄의 흠(앵커 판부터 있었어도)·편집 때문에 틀리게 된 줄의 흠·변경 창 밖 감사 다름 철회 · 철회 = 뺀 항목 변경 · 시험 쪽은 집행 창 기준 원문 복귀만(단위 = 최상위 정의·머리 그대로인 클래스는 메서드·정의 밖 줄은 줄 단위 · 집행 뒤 다른 창 안 바꿈 · 남은 V 케이스 단위·재료 아님 · 파일 집행 창 하나) · 키 철회 <단위> · 되돌린 집행은 집행 셈에서 빠짐 · 못 받으면 까닭 줄·지금 판정 · 철회 창은 창 단위 미검출 밖 · 뺀 V = 근거 항목이 모두 뺀 항목(G1′ 앞에도) · 철회 창은 명세 = 마지막 확정일 때 · 시험과 제품 함께 되돌림(제품은 기계 대조 · 못 가르면 철회 키 자료) · 마이그레이션 지움 STOP · 재승인반영 = 새 확정이 앞 확정과 견줘 바꾼 슬라이스의 더함·바뀜 몫만(빠짐은 결속만 옮김 · 안 바꿨으면 안 열림) · 보탬 = ⓐ 보탬 B 항목 · 까닭 창은 차례를 옮기지 않음 · 변경 창은 까닭이 있어도 그 슬라이스 몫만 · framework 새 모듈은 차례 안 0C 창 · S 뒤 고침은 code 까닭 창 여섯",
+      "expression": "https://numchida.com/ns/djr#R-3794@2026-12-25",
+      "label": "창 까닭 닫힌 목록 — 편집고침·검사반영·잔존반송·철회·끝맞춤·정렬맞춤·재승인반영·보탬 밖 까닭과 까닭 없는 지난 차례 창 금지 · 까닭마다 종류·슬라이스(편집고침·검사반영 = 그 편집이 걸린 슬라이스 · 끝맞춤·정렬맞춤 0C 는 계획에 없어도 됨)·--ref 판형(끝맞춤·정렬맞춤은 ref 없음) · 편집고침 = 이 실행이 내용을 고친 줄의 흠(앵커 판부터 있었어도)·편집 때문에 틀리게 된 줄의 흠·변경 창 밖 감사 다름 철회 · 철회 = 뺀 항목 변경 · 시험 쪽은 집행 창 기준 원문 복귀만(단위 = 최상위 정의·머리 그대로인 클래스는 메서드·정의 밖 줄은 줄 단위 · 집행 뒤 다른 창 안 바꿈 · 남은 V 케이스 단위·재료 아님 · 파일 집행 창 하나) · 키 철회 <단위> · 되돌린 집행은 집행 셈에서 빠짐 · 못 받으면 까닭 줄·지금 판정 · 철회 창은 창 단위 미검출 밖 · 뺀 V = 근거 항목이 모두 뺀 항목(G1′ 앞에도) · 철회 창은 명세 = 마지막 확정일 때(확정 ↔ 결정 절 대조 밖) · 시험과 제품 함께 되돌림(제품은 기계 대조 · 못 가르면 철회 키 자료) · 마이그레이션 지움 STOP · 재승인반영 = 새 확정이 앞 확정과 견줘 바꾼 슬라이스의 더함·바뀜 몫만(빠짐은 결속만 옮김 · 안 바꿨으면 안 열림) · 보탬 = ⓐ 보탬 B 항목 · 까닭 창은 차례를 옮기지 않음 · 변경 창은 까닭이 있어도 그 슬라이스 몫만 · framework 새 모듈은 차례 안 0C 창 · S 뒤 고침은 code 까닭 창 여섯",
       "norm_kind": "Prohibition",
       "order_rank": 1520,
       "overrides": [],
