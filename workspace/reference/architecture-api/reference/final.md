@@ -170,7 +170,7 @@ GET /products?q=keyboard                     # 검색
 | 401 | Unauthorized | **인증** 필요 (누구인지 모름) |
 | 403 | Forbidden | **인가** 부족 (누구인지는 알지만 권한 없음) |
 | 404 | Not Found | 자원 없음 (또는 존재를 숨기기 위해) |
-| 409 | Conflict | 자원 충돌 (중복 생성, 동시 수정) |
+| 409 | Conflict | 자원 충돌 (중복 생성, 동시 수정) · 업무 거절 (재고 부족, 자격 거절 — §8.1) |
 | 422 | Unprocessable Entity | 입력 Schema 검증 실패(framework), 문법은 맞지만 의미적으로 처리 불가 |
 | 429 | Too Many Requests | Rate Limit 초과 |
 
@@ -375,7 +375,7 @@ Accept-Language: ko-KR,ko;q=0.9,en-US;q=0.8
 
 - 인증이 있어야 인가가 있다
 - 401은 이름이 Unauthorized지만 실제로는 **인증(Authentication)** 오류다
-- 로그인 필요(인증 정보 없음 · 무효 · 인증 틀 뒤에 알게 된 인증 실패)는 401 이다 — 403 은 인증 실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절). 확립된 계약이 로그인 필요를 403 으로 답해 왔어도 §5.4 ① 의 보존 대상이 아니다 — 401 로 바꾸는 것은 리팩토링이 바뀌는 것 목록으로 올린다(`implementation-django-ninja` §4.1). 기능 요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다(리뷰어 nit `G1 전 닫기: 아니오` · 새로 짓는 operation 은 401).
+- 로그인이 필요함(인증 정보 없음 · 요청이 든 인증 정보(토큰 · 세션 · API 키 · 서명)가 무효 · 인증 틀 뒤에 알게 된 인증 실패)은 401 이다 — 403 은 인증 실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절). 확립된 계약이 로그인 필요를 403 으로 답해 왔어도 §5.4 ① 의 보존 대상이 아니다 — 401 로 바꾸는 것은 리팩토링이 바뀌는 것 목록으로 올린다(`implementation-django-ninja` §4.1). 기능 요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다(리뷰어 nit `G1 전 닫기: 아니오` · 새로 짓는 operation 은 401). 자격을 확인해 달라는 요청에 낸 자격이 틀린 것(로그인 요청의 틀린 비밀번호 · 로그인한 사람의 재확인 실패)은 로그인이 필요함이 아니다 — 업무 오류와 까닭 코드로 답한다(기본 409 · 다르게 승인할 수 있는 status 와 이미 401 · 403 으로 답하던 것의 처분은 `implementation-django-ninja` §4.1).
 - **RFC 9110 과 Ninja 401**: RFC 9110 은 401 에 `WWW-Authenticate` challenge 를 요구하지만 Django Ninja 가 내는 401(인증 틀이 막은 요청 · 컨트롤러가 던진 `AuthenticationError`)은 challenge 를 싣지 못한다. 이 표준은 그 401 을 그대로 쓴다 — challenge 를 요구하지 않는다. 감사 · 리뷰는 challenge 없는 Ninja 401 을 위반으로 올리지 않는다(확립된 계약이 challenge 를 요구하는 경우는 아래 «구현/프로필 경계» 줄).
 - **구현/프로필 경계**: Django Ninja 401 은 이 challenge 를 제공하지 않는다(위 줄). 이미 배포되었거나 공개적으로 요구된 계약이 challenge 를 요구하면 G1 에서 멈춘다(`STOP_FOR_USER_APPROVAL` — 이 표준에는 Ninja 401 에 challenge 를 붙이는 꼴이 없다). code-profile body를 강제하려고 전역 handler나 helper로 challenge를 합성하지 않는다.
 

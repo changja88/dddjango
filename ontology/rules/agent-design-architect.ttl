@@ -491,8 +491,8 @@ djr:R-1613 a djr:Obligation ;
     djr:revision 1 .
 
 djr:R-1614 a djr:Obligation ;
-    skos:prefLabel "slot 10 — code-json prepared error mapping chain 의 표 기록(concrete exception 또는 조회의 `None`) · 사건 값 칸 · 인증 틀 뒤 로그인 필요 예외는 «인증 실패(Ninja 401)» 행(예외 칸 = 정의 모듈 원 경로 <예외 모듈>.<클래스> · catch 는 raise AuthenticationError() 한 문장 · response= 401 없음)"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-1614@2026-11-20> .
+    skos:prefLabel "slot 10 — code-json prepared error mapping chain 의 표 기록(concrete exception 또는 조회의 `None`) · 사건 값 칸 · 인증 틀 뒤 로그인 필요 예외(하위 서버 답 · 세션 · 토큰 확인)는 «인증 실패(Ninja 401)» 행(예외 칸 = 정의 모듈 원 경로 <예외 모듈>.<클래스> · catch 는 raise AuthenticationError() 한 문장 · response= 401 없음)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-1614@2026-12-27> .
 
 <https://numchida.com/ns/djr#R-1614@2026-08-22> a djr:Expression ;
     prov:specializationOf djr:R-1614 ;
@@ -521,6 +521,12 @@ djr:R-1614 a djr:Obligation ;
     prov:wasRevisionOf <https://numchida.com/ns/djr#R-1614@2026-11-10> ;
     djr:revision 5 ;
     djr:revisionKind djr:revision-amendment .
+
+<https://numchida.com/ns/djr#R-1614@2026-12-27> a djr:Expression ;
+    prov:specializationOf djr:R-1614 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-1614@2026-11-20> ;
+    djr:revision 6 ;
+    djr:revisionKind djr:revision-clarification .
 
 djr:R-1615 a djr:Obligation ;
     skos:prefLabel "slot 10 — internal failure type 과 output object 의 구분"@ko ;
@@ -2686,7 +2692,7 @@ djr:R-3798 a djr:Obligation ;
     djr:kind djr:kind-norm ;
     djr:order 11 ;
     djr:statesNorm djr:R-1614, djr:R-1615, djr:R-1616, djr:R-1617, djr:R-1618, djr:R-3737 ;
-    djr:text "10. **`prepared error mapping`**: `dddjango-code-json`이면 concrete 도메인 예외(응용 예외는 포트 예외(바깥 행위자의 죽음)뿐이고 유스케이스가 도메인 예외로 번역해 넘긴다) 또는 조회의 `None` → concrete `ErrorSchema`(무인자 · 또는 설명 칸 keyword 하나), 또는 승인 값으로 명시적으로 채운 BC base `ErrorSchema` → controller의 direct `Status(<승인된 HTTP status 표현>, error)` chain과 각 output의 slot-6 body(설명 칸은 문구 틀)/approved header, 그리고 잡은 예외의 승인 필드 값(사건 값)을 쓰는 output 행마다 «사건 값» 칸 — 필드(`<예외 모듈>.<클래스>.<필드>`와 타입 `str`·`int`·`datetime`, 값이 없을 수 있으면 `| None`) · 자리(설명 문구 틀 · 머리 이름) · 값의 뜻과 출처(예외 생성부 · 던지는 자리 파일:행) · 공개 까닭(내부 정보 · 개인정보가 아닌 까닭) · 머리 계약(값 꼴 — 날짜는 RFC 3339 `+00:00` · 값 없음(머리 생략)의 뜻 · 화면이 읽는 법) — 을 표로 기록한다(칸이 비면 사건 값은 0이다). 인증 틀이 있는 operation 에서 유스케이스가 하위 서버 답 · 세션 확인으로 로그인이 필요함을 알린 구체 예외는 그 행의 예외 칸에 그 예외를 정의한 모듈의 원 경로 `<예외 모듈>.<클래스>`(꾸러미 재수출 경로가 아니다 — «사건 값» 칸의 필드와 같은 꼴)를, 출력 칸에 ErrorSchema · Status 대신 «인증 실패(Ninja 401)» 를 적는다 — 그 예외의 catch 는 `raise AuthenticationError()` 한 문장이고 `response=` 에 401 을 적지 않는다(`implementation-django-ninja` §6.2 «인증 틀 뒤 인증 실패»). 입력 모양 실패(빈 값 · 범위 같은 입력 확인)는 입력 Schema 선언 → framework 422 이므로 이 표에 `400` 행으로 적지 않는다(적으면 blocker 다 — 승인된 `400` 을 바꾸는 일은 계약 변경 또는 사용자 승인 빚 목록으로 명세에 적는다). internal failure type과 output object를 명확히 구분한다. 여러 internal failures가 하나의 public ErrorCode로 수렴할 수 있다. 이미 잡은 IntegrityError의 승인된 알려진 제약 실패는 구체 계약 예외로, 나머지는 승인된 일반 저장소 실패 계약으로 번역한다. repository 실패 계약은 domain 소유, capability port 실패 계약은 해당 port 소유다. 이 내부 정규화는 공개 HTTP 오류 승인이 아니므로 일반 저장소 실패의 외부 응답은 기존 safe 500을 유지한다. 새 ErrorCode/ErrorSchema/4xx/503을 만들지 않는다. 잡지 않은 unknown 인프라 오류를 새로 catch-all하지 않는다. 안정된 public meaning이 별도로 승인된 경우에만 그 외부 계약에 맞는 controller mapping을 한다. 이미 선언된 계약 예외의 관찰 후 재던짐은 허용한다. `preserve-established`이면 관찰된 profile-native preparation/mapping artifact·behavior 또는 evidence가 있는 `none | not applicable`을 기록하고 code-profile chain을 강제하지 않는다.\n"@ko .
+    djr:text "10. **`prepared error mapping`**: `dddjango-code-json`이면 concrete 도메인 예외(응용 예외는 포트 예외(바깥 행위자의 죽음)뿐이고 유스케이스가 도메인 예외로 번역해 넘긴다) 또는 조회의 `None` → concrete `ErrorSchema`(무인자 · 또는 설명 칸 keyword 하나), 또는 승인 값으로 명시적으로 채운 BC base `ErrorSchema` → controller의 direct `Status(<승인된 HTTP status 표현>, error)` chain과 각 output의 slot-6 body(설명 칸은 문구 틀)/approved header, 그리고 잡은 예외의 승인 필드 값(사건 값)을 쓰는 output 행마다 «사건 값» 칸 — 필드(`<예외 모듈>.<클래스>.<필드>`와 타입 `str`·`int`·`datetime`, 값이 없을 수 있으면 `| None`) · 자리(설명 문구 틀 · 머리 이름) · 값의 뜻과 출처(예외 생성부 · 던지는 자리 파일:행) · 공개 까닭(내부 정보 · 개인정보가 아닌 까닭) · 머리 계약(값 꼴 — 날짜는 RFC 3339 `+00:00` · 값 없음(머리 생략)의 뜻 · 화면이 읽는 법) — 을 표로 기록한다(칸이 비면 사건 값은 0이다). 인증 틀이 있는 operation 에서 유스케이스가 하위 서버 답 · 세션 확인 · 토큰 확인으로 로그인이 필요함을 알린 구체 예외는 그 행의 예외 칸에 그 예외를 정의한 모듈의 원 경로 `<예외 모듈>.<클래스>`(꾸러미 재수출 경로가 아니다 — «사건 값» 칸의 필드와 같은 꼴)를, 출력 칸에 ErrorSchema · Status 대신 «인증 실패(Ninja 401)» 를 적는다 — 그 예외의 catch 는 `raise AuthenticationError()` 한 문장이고 `response=` 에 401 을 적지 않는다(`implementation-django-ninja` §6.2 «인증 틀 뒤 인증 실패»). 입력 모양 실패(빈 값 · 범위 같은 입력 확인)는 입력 Schema 선언 → framework 422 이므로 이 표에 `400` 행으로 적지 않는다(적으면 blocker 다 — 승인된 `400` 을 바꾸는 일은 계약 변경 또는 사용자 승인 빚 목록으로 명세에 적는다). internal failure type과 output object를 명확히 구분한다. 여러 internal failures가 하나의 public ErrorCode로 수렴할 수 있다. 이미 잡은 IntegrityError의 승인된 알려진 제약 실패는 구체 계약 예외로, 나머지는 승인된 일반 저장소 실패 계약으로 번역한다. repository 실패 계약은 domain 소유, capability port 실패 계약은 해당 port 소유다. 이 내부 정규화는 공개 HTTP 오류 승인이 아니므로 일반 저장소 실패의 외부 응답은 기존 safe 500을 유지한다. 새 ErrorCode/ErrorSchema/4xx/503을 만들지 않는다. 잡지 않은 unknown 인프라 오류를 새로 catch-all하지 않는다. 안정된 public meaning이 별도로 승인된 경우에만 그 외부 계약에 맞는 controller mapping을 한다. 이미 선언된 계약 예외의 관찰 후 재던짐은 허용한다. `preserve-established`이면 관찰된 profile-native preparation/mapping artifact·behavior 또는 evidence가 있는 `none | not applicable`을 기록하고 code-profile chain을 강제하지 않는다.\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/agents/design-architect.md/s005/b12> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/agents/design-architect.md/s005> ;

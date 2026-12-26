@@ -1955,8 +1955,8 @@ djr:R-0756 a djr:Prohibition ;
     djr:revision 1 .
 
 djr:R-0757 a djr:Obligation ;
-    skos:prefLabel "인증 실패·인증 필요(인증 틀 뒤 포함)는 401 — 403 으로 답하지 않음(403 은 권한 부족 · CSRF · 출처 거절) · 계약의 로그인 필요 403 은 §5.4 ① 대상 아님(리팩토링 = 바뀌는 것 목록 · 기능 요청 = 그 403 을 바꾸지 않고 리뷰어 nit · 새로 짓는 operation 은 401)"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-0757@2026-11-20> .
+    skos:prefLabel "로그인이 필요함(인증 정보 없음 · 요청이 든 인증 정보가 무효 · 인증 틀 뒤 인증 실패)은 401 — 403 으로 답하지 않음(403 은 권한 부족 · CSRF · 출처 거절) · 인증 틀이 막은 요청은 언제나 401 · 자격 거절(로그인 요청의 틀린 비밀번호 · 재확인 실패)은 업무 오류 + 까닭 코드(기본 409 · G1 승인이 다르게 정하면 그것 · 401 · 403 · 422 · 429 는 아님) · 계약의 로그인 필요 403 은 §5.4 ① 대상 아님(리팩토링 = 바뀌는 것 목록 · 기능 요청 = 그 403 을 바꾸지 않고 리뷰어 nit · 새로 짓는 operation 은 401) · 이미 401 · 403 으로 답하던 자격 거절도 같은 처분"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-0757@2026-12-27> .
 
 <https://numchida.com/ns/djr#R-0757@2026-08-22> a djr:Expression ;
     prov:specializationOf djr:R-0757 ;
@@ -1967,6 +1967,12 @@ djr:R-0757 a djr:Obligation ;
     prov:wasRevisionOf <https://numchida.com/ns/djr#R-0757@2026-08-22> ;
     djr:revision 2 ;
     djr:revisionKind djr:revision-clarification .
+
+<https://numchida.com/ns/djr#R-0757@2026-12-27> a djr:Expression ;
+    prov:specializationOf djr:R-0757 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-0757@2026-11-20> ;
+    djr:revision 3 ;
+    djr:revisionKind djr:revision-amendment .
 
 djr:R-0758 a djr:Obligation ;
     skos:prefLabel "auth adapter의 성공 반환 = identity/principal"@ko ;
@@ -2865,12 +2871,18 @@ djr:R-3782 a djr:Prohibition ;
     djr:revision 1 .
 
 djr:R-3786 a djr:Exception ;
-    skos:prefLabel "인증 틀 뒤 인증 실패 — 인증 틀 있는 operation 에서 slot 10 «인증 실패(Ninja 401)» 로 승인한 예외 하나를 잡은 catch(튜플 · as 없음) 본문은 raise AuthenticationError()(ninja.errors · 인자 없음 · 이름만 · from None 도 됨) 한 문장 — 두 인자 Status 직접 반환 · HttpError forwarding 금지의 예외 · response= 에 401 을 적지 않음 · 프로젝트 표 operations 행 없음 · BC 401 · 403 으로 바꾸지 않음"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-3786@2026-11-20> .
+    skos:prefLabel "인증 틀 뒤 인증 실패 — 인증 틀 있는 operation 에서 slot 10 «인증 실패(Ninja 401)» 로 승인한 예외 하나를 잡은 catch(튜플 · as 없음) 본문은 raise AuthenticationError()(ninja.errors · 인자 없음 · 이름만 · from None 도 됨) 한 문장 — 두 인자 Status 직접 반환 · HttpError forwarding 금지의 예외 · response= 에 401 을 적지 않음 · 프로젝트 표 operations 행 없음 · BC 401 · 403 으로 바꾸지 않음 · 토큰 재발급도 인증 틀로 받음(틀이 refresh 토큰을 주체로 바꿔 돌려주고, 뒤늦게 안 폐기만 이 catch)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-3786@2026-12-27> .
 
 <https://numchida.com/ns/djr#R-3786@2026-11-20> a djr:Expression ;
     prov:specializationOf djr:R-3786 ;
     djr:revision 1 .
+
+<https://numchida.com/ns/djr#R-3786@2026-12-27> a djr:Expression ;
+    prov:specializationOf djr:R-3786 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-3786@2026-11-20> ;
+    djr:revision 2 ;
+    djr:revisionKind djr:revision-clarification .
 
 djr:R-3787 a djr:Permission ;
     skos:prefLabel "스트림 설명서 보충 — Ninja 가 OpenAPI 3.1.0 을 내는 동안 스트리밍 성공(response= 에 그 성공 status 를 None)의 프레임 설명서는 openapi_extra 그 성공 status 칸의 content.\"text/event-stream\".schema 에 — 메타데이터 보충(architecture-api §5.2 «스트리밍 응답 설명서 꼴») · Ninja 1.7 내장 SSE[T] 는 대신 못 함(오류 status 와 함께 선언 안 됨 · event: 줄 없음)"@ko ;
@@ -3550,7 +3562,7 @@ djr:R-3787 a djr:Permission ;
     djr:kind djr:kind-norm ;
     djr:order 5 ;
     djr:statesNorm djr:R-0757 ;
-    djr:text "- 인증 실패 또는 인증 필요(인증 정보 없음 · 무효 · 인증 틀 뒤에 알게 된 인증 실패)는 `401`로 응답한다 — 403 으로\n  답하지 않는다. 403 은 인증 실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절에 쓴다).\n  확립된 계약이 로그인 필요를 403 으로 답해 왔어도 `architecture-api` §5.4 ① 의 보존 대상이 아니다 — 401 로\n  바꾸는 것은 밖 동작 변경(받는 쪽 맞춤 동반)이다: 리팩토링은 바뀌는 것 목록(영향 칸에 받는 쪽)으로 올린다. 기능\n  요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다 — 리뷰어는 그것을 발견이 아니라 nit(`G1 전 닫기: 아니오` — 그\n  BC 리팩토링 몫)로 적는다(G1 배너 «미반영 minor·nit» 와 G2 감수 리포트로 간다) · 기능 요청이 새로 짓는\n  operation 은 401 이다.\n"@ko .
+    djr:text "- 로그인이 필요함(인증 정보 없음 · 요청이 든 인증 정보(토큰 · 세션 · API 키 · 서명)가 무효 · 인증 틀 뒤에 알게 된\n  인증 실패)은 `401`로 응답한다 — 403 으로 답하지 않는다. 인증 틀이 막은 요청은 언제나 401 이다. 403 은 인증\n  실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절에 쓴다).\n  확립된 계약이 로그인 필요를 403 으로 답해 왔어도 `architecture-api` §5.4 ① 의 보존 대상이 아니다 — 401 로\n  바꾸는 것은 밖 동작 변경(받는 쪽 맞춤 동반)이다: 리팩토링은 바뀌는 것 목록(영향 칸에 받는 쪽)으로 올린다. 기능\n  요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다 — 리뷰어는 그것을 발견이 아니라 nit(`G1 전 닫기: 아니오` — 그\n  BC 리팩토링 몫)로 적는다(G1 배너 «미반영 minor·nit» 와 G2 감수 리포트로 간다) · 기능 요청이 새로 짓는\n  operation 은 401 이다.\n  자격을 확인해 달라는 요청에 낸 자격이 틀린 것(로그인 요청의 틀린 비밀번호 · 로그인한 사람의 재확인 실패)은\n  로그인이 필요함이 아니다 — 업무 오류와 까닭 코드로 답한다. status 는 기본 `409` 이고, G1 승인이 다르게 정하면\n  그것이다(framework 몫인 401 · 403 · 422 · 429 는 아니다). 이미 401 · 403 으로 답하던 자격 거절은 위 로그인 필요\n  403 과 같은 처분이다(리팩토링은 바뀌는 것 목록 · 기능 요청은 바꾸지 않음). 자격은 맞는데 업무 규칙이 막는\n  거절의 status 는 이 줄이 정하지 않는다.\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s016-4.1/b6> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s016-4.1> ;
@@ -3791,7 +3803,7 @@ djr:R-3787 a djr:Permission ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s022-6.1> ;
     djr:kind djr:kind-norm ;
     djr:order 11 ;
-    djr:text "- `409`: conflict\n"@ko .
+    djr:text "- `409`: conflict 또는 업무 거절(재고 부족 · 자격 거절 §4.1)\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s022-6.1/b12> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s022-6.1> ;
@@ -3866,7 +3878,7 @@ djr:R-3787 a djr:Permission ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s022-6.1> ;
     djr:kind djr:kind-norm ;
     djr:order 7 ;
-    djr:text "- `401`: authentication 실패 또는 필요\n"@ko .
+    djr:text "- `401`: 로그인이 필요함(§4.1)\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s022-6.1/b8> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s022-6.1> ;
@@ -4157,7 +4169,7 @@ djr:R-3787 a djr:Permission ;
     djr:kind djr:kind-norm ;
     djr:order 18 ;
     djr:statesNorm djr:R-3786 ;
-    djr:text "   - **인증 틀 뒤 인증 실패.** 인증 틀이 있는 operation 에서 유스케이스가 하위 서버 답 · 세션 확인으로 로그인이\n     필요함을 알린 구체 예외(slot 10 이 «인증 실패(Ninja 401)» 로 승인한 예외 하나)를 잡으면 그 catch\n     (`except <그 예외>:` — 튜플 · `as` 없음) 본문은 `raise AuthenticationError()`(`ninja.errors` · 인자 없음 — 호출 없이\n     이름만 써도 · `from None` 을 붙여도 된다) 한 문장이다 — 위 두 인자 `Status` 직접 반환 · `HttpError` forwarding\n     금지의 예외다. 인자를 주면 몸통이 경로 앞 응답의 Ninja 기본 401 행과 달라진다. 이 401 은 Ninja 기본 경로 앞 응답\n     행이 이미 문서에 적으므로 `response=` 에 401 을 적지 않고 프로젝트 표 `operations` 행도 두지 않는다. BC 401\n     (`Status(401, …)`) · 403 으로 바꾸지 않는다.\n"@ko .
+    djr:text "   - **인증 틀 뒤 인증 실패.** 인증 틀이 있는 operation 에서 유스케이스가 하위 서버 답 · 세션 확인 · 토큰 확인으로\n     로그인이 필요함을 알린 구체 예외(slot 10 이 «인증 실패(Ninja 401)» 로 승인한 예외 하나)를 잡으면 그 catch\n     (`except <그 예외>:` — 튜플 · `as` 없음) 본문은 `raise AuthenticationError()`(`ninja.errors` · 인자 없음 — 호출 없이\n     이름만 써도 · `from None` 을 붙여도 된다) 한 문장이다 — 위 두 인자 `Status` 직접 반환 · `HttpError` forwarding\n     금지의 예외다. 인자를 주면 몸통이 경로 앞 응답의 Ninja 기본 401 행과 달라진다. 이 401 은 Ninja 기본 경로 앞 응답\n     행이 이미 문서에 적으므로 `response=` 에 401 을 적지 않고 프로젝트 표 `operations` 행도 두지 않는다. BC 401\n     (`Status(401, …)`) · 403 으로 바꾸지 않는다. 토큰 재발급도 인증 틀로 받는다: 틀이 머리 · 쿠키 · 본문에서 꺼낸\n     refresh 토큰을 등록된 해석 함수(`discipline-houserules` #90)로 주체로 바꿔 돌려주고, 없거나 만료면 Ninja 401\n     이다. 틀을 지난 뒤 유스케이스가 폐기를 알게 되면 그 예외의 catch 가 이 한 문장이다. 본문으로 받으면 입력\n     Schema 에도 그 칸을 둔다.\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2/b47> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2> ;

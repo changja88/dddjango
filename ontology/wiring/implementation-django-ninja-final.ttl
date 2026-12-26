@@ -268,7 +268,8 @@ djr:R-0680 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-discipline-revie
 
 djr:R-0681 djr:enforcedBy <https://numchida.com/ns/djr#c/check-openapi-error-declaration.py> .
 
-djr:R-0682 djr:enforcedBy <https://numchida.com/ns/djr#c/check-business-vocabulary.py>, <https://numchida.com/ns/djr#c/check-openapi-error-declaration.py> .
+djr:R-0682 djr:delegatedTo <https://numchida.com/ns/djr#a/agent-design-review-api>, <https://numchida.com/ns/djr#a/agent-discipline-reviewer> ;
+    djr:enforcedBy <https://numchida.com/ns/djr#c/check-openapi-error-declaration.py> .
 
 djr:R-0683 djr:enforcedBy <https://numchida.com/ns/djr#c/check-openapi-error-declaration.py> .
 

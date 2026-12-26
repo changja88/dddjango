@@ -129,12 +129,18 @@ djr:R-1947 a djr:Obligation ;
     djr:revision 1 .
 
 djr:R-1948 a djr:Obligation ;
-    skos:prefLabel "409 Conflict 매핑(자원 충돌)"@ko ;
-    djr:currentExpression <https://numchida.com/ns/djr#R-1948@2026-08-22> .
+    skos:prefLabel "409 Conflict 매핑(자원 충돌 · 업무 거절 — 재고 부족 · 자격 거절)"@ko ;
+    djr:currentExpression <https://numchida.com/ns/djr#R-1948@2026-12-27> .
 
 <https://numchida.com/ns/djr#R-1948@2026-08-22> a djr:Expression ;
     prov:specializationOf djr:R-1948 ;
     djr:revision 1 .
+
+<https://numchida.com/ns/djr#R-1948@2026-12-27> a djr:Expression ;
+    prov:specializationOf djr:R-1948 ;
+    prov:wasRevisionOf <https://numchida.com/ns/djr#R-1948@2026-08-22> ;
+    djr:revision 2 ;
+    djr:revisionKind djr:revision-clarification .
 
 djr:R-1949 a djr:Obligation ;
     skos:prefLabel "422 Unprocessable Entity 매핑(입력 Schema 검증 실패(framework) · 의미적 처리 불가)"@ko ;
@@ -1627,7 +1633,7 @@ djr:R-3785 a djr:Obligation ;
     djr:kind djr:kind-table-row ;
     djr:order 13 ;
     djr:statesNorm djr:R-1948 ;
-    djr:text "| 409 | Conflict | 자원 충돌 (중복 생성, 동시 수정) |\n" .
+    djr:text "| 409 | Conflict | 자원 충돌 (중복 생성, 동시 수정) · 업무 거절 (재고 부족, 자격 거절 — §8.1) |\n" .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/architecture-api/references/final.md/s018-4.2/b14> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/architecture-api/references/final.md/s018-4.2> ;
@@ -2257,7 +2263,7 @@ djr:R-3785 a djr:Obligation ;
     djr:kind djr:kind-norm ;
     djr:order 8 ;
     djr:restates <https://numchida.com/ns/djr#s/dddjango/skills/implementation-django-ninja/references/final.md/s016-4.1/b5> ;
-    djr:text "- 로그인 필요(인증 정보 없음 · 무효 · 인증 틀 뒤에 알게 된 인증 실패)는 401 이다 — 403 은 인증 실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절). 확립된 계약이 로그인 필요를 403 으로 답해 왔어도 §5.4 ① 의 보존 대상이 아니다 — 401 로 바꾸는 것은 리팩토링이 바뀌는 것 목록으로 올린다(`implementation-django-ninja` §4.1). 기능 요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다(리뷰어 nit `G1 전 닫기: 아니오` · 새로 짓는 operation 은 401).\n"@ko .
+    djr:text "- 로그인이 필요함(인증 정보 없음 · 요청이 든 인증 정보(토큰 · 세션 · API 키 · 서명)가 무효 · 인증 틀 뒤에 알게 된 인증 실패)은 401 이다 — 403 은 인증 실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절). 확립된 계약이 로그인 필요를 403 으로 답해 왔어도 §5.4 ① 의 보존 대상이 아니다 — 401 로 바꾸는 것은 리팩토링이 바뀌는 것 목록으로 올린다(`implementation-django-ninja` §4.1). 기능 요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다(리뷰어 nit `G1 전 닫기: 아니오` · 새로 짓는 operation 은 401). 자격을 확인해 달라는 요청에 낸 자격이 틀린 것(로그인 요청의 틀린 비밀번호 · 로그인한 사람의 재확인 실패)은 로그인이 필요함이 아니다 — 업무 오류와 까닭 코드로 답한다(기본 409 · 다르게 승인할 수 있는 status 와 이미 401 · 403 으로 답하던 것의 처분은 `implementation-django-ninja` §4.1).\n"@ko .
 
 <https://numchida.com/ns/djr#s/dddjango/skills/architecture-api/references/final.md/s036-8.1/b2> a djr:Block ;
     djr:inSection <https://numchida.com/ns/djr#s/dddjango/skills/architecture-api/references/final.md/s036-8.1> ;

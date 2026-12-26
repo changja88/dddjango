@@ -800,7 +800,7 @@
       ]
     },
     "dddjango/agents/design-architect.md/s005/b11": {
-      "h": "f2b6530a3d0a5771",
+      "h": "da69eb43745aa2df",
       "n": 1,
       "works": [
         "R-1614",
@@ -3700,7 +3700,7 @@
       ]
     },
     "dddjango/commands/dddjango.md/s007/b22": {
-      "h": "0b96ad81907d2649",
+      "h": "8c73f0998bf3a2a8",
       "n": 1,
       "works": [
         "R-0339"
@@ -4667,7 +4667,7 @@
       ]
     },
     "dddjango/skills/architecture-api/references/final.md/s018-4.2/b13": {
-      "h": "f47aff0f65d800cf",
+      "h": "1997620ce5dc3021",
       "n": 1,
       "works": [
         "R-1948"
@@ -10798,8 +10798,8 @@
       ]
     },
     "dddjango/skills/implementation-django-ninja/references/final.md/s016-4.1/b5": {
-      "h": "a6bae2922976028d",
-      "n": 7,
+      "h": "d7fd9570aaab8d19",
+      "n": 13,
       "works": [
         "R-0757"
       ]
@@ -11233,8 +11233,8 @@
       ]
     },
     "dddjango/skills/implementation-django-ninja/references/final.md/s023-6.2/b46": {
-      "h": "f696a43ea718b658",
-      "n": 7,
+      "h": "43ad9d0588296553",
+      "n": 10,
       "works": [
         "R-3786"
       ]
@@ -15106,7 +15106,7 @@
     },
     {
       "path": "ontology/rules/agent-design-architect.ttl",
-      "sha256": "bc14ba782f767fd389ca60086b49ac697fa0826c300aa68e92034f8838309c72"
+      "sha256": "53874489828ae300e041daba1bc77d55d9f01f7dc43ca34b7d1981e510b50446"
     },
     {
       "path": "ontology/rules/agent-design-review-api.ttl",
@@ -15126,7 +15126,7 @@
     },
     {
       "path": "ontology/rules/architecture-api-final.ttl",
-      "sha256": "095789932fc7d1e34c0197f41b553246fb42ee90e34c23c087c363f8615bbb96"
+      "sha256": "7106a0e845864f27af22a676f35ba59a27162c74dd0c5543a709643af1323ba1"
     },
     {
       "path": "ontology/rules/architecture-api-skill.ttl",
@@ -15150,7 +15150,7 @@
     },
     {
       "path": "ontology/rules/command-dddjango.ttl",
-      "sha256": "e3c8621b248344b461f9b48f9265bfe148a9c2dd599f4b2b792104c2828e4fb3"
+      "sha256": "787ed29f41668f26a984abab7aaf5bb23d303d84eee3ea5681ccd4ff4dd71c04"
     },
     {
       "path": "ontology/rules/discipline-cleancode-final.ttl",
@@ -15182,7 +15182,7 @@
     },
     {
       "path": "ontology/rules/implementation-django-ninja-final.ttl",
-      "sha256": "b91a7af9947634b2757439a003aca25eb2445c1c4256c64253a54d5bc75fce5c"
+      "sha256": "23c5f935ca47cfea8fedf2716651f67369dfae46f541f7dfe30e85f1e48a1e3a"
     },
     {
       "path": "ontology/rules/implementation-django-ninja-skill.ttl",
@@ -15306,7 +15306,7 @@
     },
     {
       "path": "ontology/wiring/implementation-django-ninja-final.ttl",
-      "sha256": "d2ecbd70b9fe800a7f204c85c2670f6005f669b054f6cf365ab455c472ba1ba7"
+      "sha256": "a05f7bbd99010bcb17dc0f91edcd096450bd926b4a54ff5731f672c87a834c65"
     },
     {
       "path": "ontology/wiring/implementation-django-ninja-skill.ttl",
@@ -15642,7 +15642,6 @@
       "R-3197",
       "R-2913",
       "R-2930",
-      "R-0682",
       "R-0075",
       "R-0785",
       "R-0789",
@@ -29080,8 +29079,8 @@
         "check-openapi-error-declaration.py"
       ],
       "document": "dddjango/commands/dddjango.md",
-      "expression": "https://numchida.com/ns/djr#R-0339@2026-11-13",
-      "label": "registry #5 — OpenAPI 오류 선언 대조(반환 타입 그대로)·response= 의 framework status 금지·경로 앞 응답 꼴 밖 수동 후처리 금지 + 표준 트리 슬라이스(경로 앞 응답 꼴·빠짐·정본 지문·표·미들웨어 답·머리 보충 정수 키·주입 응답 머리 — 머리 대조는 캐시 지시 머리 셋 뺌)",
+      "expression": "https://numchida.com/ns/djr#R-0339@2026-12-27",
+      "label": "registry #5 — OpenAPI 오류 선언 대조(반환 타입 그대로)·401 을 BC 오류로 직접 돌려줌 금지·response= 의 framework status 금지·경로 앞 응답 꼴 밖 수동 후처리 금지 + 표준 트리 슬라이스(경로 앞 응답 꼴·빠짐·정본 지문·표·미들웨어 답·머리 보충 정수 키·주입 응답 머리 — 머리 대조는 캐시 지시 머리 셋 뺌)",
       "norm_kind": "Prohibition",
       "order_rank": 1336,
       "overrides": [],
@@ -35055,12 +35054,14 @@
       "section_number": "2.2"
     },
     "R-0682": {
-      "agents": [],
+      "agents": [
+        "agent-design-review-api",
+        "agent-discipline-reviewer"
+      ],
       "aliases": [],
       "block": "dddjango/skills/implementation-django-ninja/references/final.md/s009-2.2/b9",
       "block_order": 9,
       "checkers": [
-        "check-business-vocabulary.py",
         "check-openapi-error-declaration.py"
       ],
       "document": "dddjango/skills/implementation-django-ninja/references/final.md",
@@ -36367,8 +36368,8 @@
       "block_order": 5,
       "checkers": [],
       "document": "dddjango/skills/implementation-django-ninja/references/final.md",
-      "expression": "https://numchida.com/ns/djr#R-0757@2026-11-20",
-      "label": "인증 실패·인증 필요(인증 틀 뒤 포함)는 401 — 403 으로 답하지 않음(403 은 권한 부족 · CSRF · 출처 거절) · 계약의 로그인 필요 403 은 §5.4 ① 대상 아님(리팩토링 = 바뀌는 것 목록 · 기능 요청 = 그 403 을 바꾸지 않고 리뷰어 nit · 새로 짓는 operation 은 401)",
+      "expression": "https://numchida.com/ns/djr#R-0757@2026-12-27",
+      "label": "로그인이 필요함(인증 정보 없음 · 요청이 든 인증 정보가 무효 · 인증 틀 뒤 인증 실패)은 401 — 403 으로 답하지 않음(403 은 권한 부족 · CSRF · 출처 거절) · 인증 틀이 막은 요청은 언제나 401 · 자격 거절(로그인 요청의 틀린 비밀번호 · 재확인 실패)은 업무 오류 + 까닭 코드(기본 409 · G1 승인이 다르게 정하면 그것 · 401 · 403 · 422 · 429 는 아님) · 계약의 로그인 필요 403 은 §5.4 ① 대상 아님(리팩토링 = 바뀌는 것 목록 · 기능 요청 = 그 403 을 바꾸지 않고 리뷰어 nit · 새로 짓는 operation 은 401) · 이미 401 · 403 으로 답하던 자격 거절도 같은 처분",
       "norm_kind": "Obligation",
       "order_rank": 2894,
       "overrides": [],
@@ -51334,8 +51335,8 @@
         "check-api-error-controller-contract.py"
       ],
       "document": "dddjango/agents/design-architect.md",
-      "expression": "https://numchida.com/ns/djr#R-1614@2026-11-20",
-      "label": "slot 10 — code-json prepared error mapping chain 의 표 기록(concrete exception 또는 조회의 `None`) · 사건 값 칸 · 인증 틀 뒤 로그인 필요 예외는 «인증 실패(Ninja 401)» 행(예외 칸 = 정의 모듈 원 경로 <예외 모듈>.<클래스> · catch 는 raise AuthenticationError() 한 문장 · response= 401 없음)",
+      "expression": "https://numchida.com/ns/djr#R-1614@2026-12-27",
+      "label": "slot 10 — code-json prepared error mapping chain 의 표 기록(concrete exception 또는 조회의 `None`) · 사건 값 칸 · 인증 틀 뒤 로그인 필요 예외(하위 서버 답 · 세션 · 토큰 확인)는 «인증 실패(Ninja 401)» 행(예외 칸 = 정의 모듈 원 경로 <예외 모듈>.<클래스> · catch 는 raise AuthenticationError() 한 문장 · response= 401 없음)",
       "norm_kind": "Obligation",
       "order_rank": 307,
       "overrides": [],
@@ -57227,8 +57228,8 @@
       "block_order": 13,
       "checkers": [],
       "document": "dddjango/skills/architecture-api/references/final.md",
-      "expression": "https://numchida.com/ns/djr#R-1948@2026-08-22",
-      "label": "409 Conflict 매핑(자원 충돌)",
+      "expression": "https://numchida.com/ns/djr#R-1948@2026-12-27",
+      "label": "409 Conflict 매핑(자원 충돌 · 업무 거절 — 재고 부족 · 자격 거절)",
       "norm_kind": "Obligation",
       "order_rank": 1598,
       "overrides": [],
@@ -89532,8 +89533,8 @@
         "check-api-error-controller-contract.py"
       ],
       "document": "dddjango/skills/implementation-django-ninja/references/final.md",
-      "expression": "https://numchida.com/ns/djr#R-3786@2026-11-20",
-      "label": "인증 틀 뒤 인증 실패 — 인증 틀 있는 operation 에서 slot 10 «인증 실패(Ninja 401)» 로 승인한 예외 하나를 잡은 catch(튜플 · as 없음) 본문은 raise AuthenticationError()(ninja.errors · 인자 없음 · 이름만 · from None 도 됨) 한 문장 — 두 인자 Status 직접 반환 · HttpError forwarding 금지의 예외 · response= 에 401 을 적지 않음 · 프로젝트 표 operations 행 없음 · BC 401 · 403 으로 바꾸지 않음",
+      "expression": "https://numchida.com/ns/djr#R-3786@2026-12-27",
+      "label": "인증 틀 뒤 인증 실패 — 인증 틀 있는 operation 에서 slot 10 «인증 실패(Ninja 401)» 로 승인한 예외 하나를 잡은 catch(튜플 · as 없음) 본문은 raise AuthenticationError()(ninja.errors · 인자 없음 · 이름만 · from None 도 됨) 한 문장 — 두 인자 Status 직접 반환 · HttpError forwarding 금지의 예외 · response= 에 401 을 적지 않음 · 프로젝트 표 operations 행 없음 · BC 401 · 403 으로 바꾸지 않음 · 토큰 재발급도 인증 틀로 받음(틀이 refresh 토큰을 주체로 바꿔 돌려주고, 뒤늦게 안 폐기만 이 catch)",
       "norm_kind": "Exception",
       "order_rank": 2978,
       "overrides": [],

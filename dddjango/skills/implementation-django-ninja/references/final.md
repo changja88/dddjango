@@ -495,13 +495,19 @@ operation 수준에 auth를 연결할 수 있다. 프로젝트의 기존 auth me
 
 - API credential은 `Authorization` header 같은 header 기반 전달을 우선한다.
 - secret을 query parameter에 넣지 않는다.
-- 인증 실패 또는 인증 필요(인증 정보 없음 · 무효 · 인증 틀 뒤에 알게 된 인증 실패)는 `401`로 응답한다 — 403 으로
-  답하지 않는다. 403 은 인증 실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절에 쓴다).
+- 로그인이 필요함(인증 정보 없음 · 요청이 든 인증 정보(토큰 · 세션 · API 키 · 서명)가 무효 · 인증 틀 뒤에 알게 된
+  인증 실패)은 `401`로 응답한다 — 403 으로 답하지 않는다. 인증 틀이 막은 요청은 언제나 401 이다. 403 은 인증
+  실패를 뜻하지 않는다(인증된 주체의 권한 부족 · CSRF · 출처 같은 요청 거절에 쓴다).
   확립된 계약이 로그인 필요를 403 으로 답해 왔어도 `architecture-api` §5.4 ① 의 보존 대상이 아니다 — 401 로
   바꾸는 것은 밖 동작 변경(받는 쪽 맞춤 동반)이다: 리팩토링은 바뀌는 것 목록(영향 칸에 받는 쪽)으로 올린다. 기능
   요청은 이미 있는 로그인 필요 403 을 바꾸지 않는다 — 리뷰어는 그것을 발견이 아니라 nit(`G1 전 닫기: 아니오` — 그
   BC 리팩토링 몫)로 적는다(G1 배너 «미반영 minor·nit» 와 G2 감수 리포트로 간다) · 기능 요청이 새로 짓는
   operation 은 401 이다.
+  자격을 확인해 달라는 요청에 낸 자격이 틀린 것(로그인 요청의 틀린 비밀번호 · 로그인한 사람의 재확인 실패)은
+  로그인이 필요함이 아니다 — 업무 오류와 까닭 코드로 답한다. status 는 기본 `409` 이고, G1 승인이 다르게 정하면
+  그것이다(framework 몫인 401 · 403 · 422 · 429 는 아니다). 이미 401 · 403 으로 답하던 자격 거절은 위 로그인 필요
+  403 과 같은 처분이다(리팩토링은 바뀌는 것 목록 · 기능 요청은 바꾸지 않음). 자격은 맞는데 업무 규칙이 막는
+  거절의 status 는 이 줄이 정하지 않는다.
 - auth adapter는 성공 시 identity/principal을 반환한다. 실패는 `None`을 반환하거나
   framework `AuthenticationError`를 raise한다.
 - `ErrorSchema`를 auth 결과로 반환하거나 `request.auth`에 저장하지 않는다. framework 401을
@@ -606,11 +612,11 @@ def list_orders(request):
 - `202`: 비동기 작업 접수
 - `204`: body 없는 delete/update 성공
 - `400`: malformed request
-- `401`: authentication 실패 또는 필요
+- `401`: 로그인이 필요함(§4.1)
 - `403`: authorization 부족
 - `404`: resource 없음 또는 존재 숨김
 - `406`: 응답 표현 협상 실패 — `Accept`를 만족하는 표현 없음 (`architecture-api` §7.2)
-- `409`: conflict
+- `409`: conflict 또는 업무 거절(재고 부족 · 자격 거절 §4.1)
 - `415`: 요청 페이로드 형식 미지원 — `Content-Type`을 이 리소스가 처리 못 함 (`architecture-api` §7.2)
 - `422`: semantically invalid input 또는 framework validation error 계약
 - `429`: rate limit
@@ -765,13 +771,16 @@ dictionary unpacking, builder, factory, mapping table로 field 작성을 우회�
    두 인자 `Status(<승인된 HTTP status 표현>, error)`를 직접 반환한다 — 잡은 예외의 승인 필드
    값(사건 값)은 설명 칸과 머리 값에만 싣고, 값 유무로 가를 때만 아래 사건 값 한 꼴 분기를 쓴다. status 표현은 literal/Ninja
    status 상수 또는 slot 6이 실제로 승인한 body field 접근일 수 있다. 성공 변환은 `try` 뒤에 둔다.
-   - **인증 틀 뒤 인증 실패.** 인증 틀이 있는 operation 에서 유스케이스가 하위 서버 답 · 세션 확인으로 로그인이
-     필요함을 알린 구체 예외(slot 10 이 «인증 실패(Ninja 401)» 로 승인한 예외 하나)를 잡으면 그 catch
+   - **인증 틀 뒤 인증 실패.** 인증 틀이 있는 operation 에서 유스케이스가 하위 서버 답 · 세션 확인 · 토큰 확인으로
+     로그인이 필요함을 알린 구체 예외(slot 10 이 «인증 실패(Ninja 401)» 로 승인한 예외 하나)를 잡으면 그 catch
      (`except <그 예외>:` — 튜플 · `as` 없음) 본문은 `raise AuthenticationError()`(`ninja.errors` · 인자 없음 — 호출 없이
      이름만 써도 · `from None` 을 붙여도 된다) 한 문장이다 — 위 두 인자 `Status` 직접 반환 · `HttpError` forwarding
      금지의 예외다. 인자를 주면 몸통이 경로 앞 응답의 Ninja 기본 401 행과 달라진다. 이 401 은 Ninja 기본 경로 앞 응답
      행이 이미 문서에 적으므로 `response=` 에 401 을 적지 않고 프로젝트 표 `operations` 행도 두지 않는다. BC 401
-     (`Status(401, …)`) · 403 으로 바꾸지 않는다.
+     (`Status(401, …)`) · 403 으로 바꾸지 않는다. 토큰 재발급도 인증 틀로 받는다: 틀이 머리 · 쿠키 · 본문에서 꺼낸
+     refresh 토큰을 등록된 해석 함수(`discipline-houserules` #90)로 주체로 바꿔 돌려주고, 없거나 만료면 Ninja 401
+     이다. 틀을 지난 뒤 유스케이스가 폐기를 알게 되면 그 예외의 catch 가 이 한 문장이다. 본문으로 받으면 입력
+     Schema 에도 그 칸을 둔다.
 2. **`None` path:** 조회 use case가 대상이 없어 `None`을 돌려주는 경우에만 쓴다. 입력 Schema를
    준비한 뒤 application call을 정확히 한 번 하고, `try` 없이 call 바로 다음 `if result is None:`
    branch에서 같은 ErrorSchema/header/두 인자 Status 구성을 직접 수행하며, 성공 변환은 그 branch
