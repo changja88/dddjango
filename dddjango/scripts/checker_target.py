@@ -260,8 +260,8 @@ def cache_only_instance(path: Path) -> bool:
 
 def no_real_files(d: Path) -> bool:
     """실파일이 없는 폴더인가 — 비었거나 `.DS_Store` · `__pycache__`(그 안은 보지 않는다)뿐이다. `__init__.py` ·
-    `.gitkeep` 같은 점 파일 · 링크 · 자신이 링크인 폴더는 실파일이 있는 것으로 센다."""
-    if d.is_symlink():
+    `.gitkeep` 같은 점 파일 · 링크 · 자신이 링크인 폴더 · 읽지 못하는 폴더는 실파일이 있는 것으로 센다."""
+    if d.is_symlink() or not os.access(d, os.R_OK | os.X_OK):
         return False
     for p in d.iterdir():
         if p.is_symlink():

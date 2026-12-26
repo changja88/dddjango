@@ -2712,17 +2712,19 @@ def _response_findings(
     for status, returned in sorted(requirements.items()):
         if status == 401:
             # h — 고칠 길은 선언이 아니라 반환이다. 선언 대조는 그대로 돈다(기존 401 을 두는 동안 새로 어긋난 선언을 놓치지 않게).
-            findings.append(
+            # 오류 타입마다 한 줄 — 묶으면 여럿 가운데 하나를 고친 실행에서 남은 것의 줄 글이 바뀌어 앵커 기존분이 신규분으로 뜬다.
+            findings.extend(
                 Finding(
                     operation.relative_path,
                     operation.decorator.lineno,
                     "bc-authentication-failure",
-                    f"{operation.identity} 가 status 401 을 BC 오류 {_schema_set_text(returned)} 로 직접 돌려준다 — 401 은 «로그인이 필요함» "
-                    "하나이고 Ninja 가 낸다. 로그인이 필요함이면 slot 10 «인증 실패(Ninja 401)» 로 승인받아(`--auth-failure`) 그 예외의 catch 를 "
+                    f"{operation.identity} 가 status 401 을 BC 오류 {schema} 로 직접 돌려준다 — 401 은 «로그인이 필요함» "
+                    "하나이고 Ninja 가 낸다. 로그인이 필요함이면 인증 틀을 건 operation 에서 slot 10 «인증 실패(Ninja 401)» 로 승인받아(`--auth-failure`) 그 예외의 catch 를 "
                     "`raise AuthenticationError()` 한 문장으로 두고(catch 가 없으면 유스케이스가 예외로 알린다) `response=` 에서 401 을 뺀다 · "
                     "틀린 비밀번호 같은 자격 거절이면 401 · 403 이 아닌 승인 status(기본 409)의 업무 오류로 답한다(implementation-django-ninja §4.1 · §6.2)",
                     symbol=operation.function.name,
                 )
+                for schema in sorted(returned)
             )
         if status in uncertain:
             raise UsageError(

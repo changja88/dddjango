@@ -11624,6 +11624,23 @@ class EmptyFolderHintRegression(_RosterToyCase):
         self.assertTrue(self.of(lines, "application/orders/application_layer/order/cancel_order/"), lines)
         self.assertEqual(notes, [])
 
+    def test_bare_target_and_unreadable_folder(self) -> None:
+        """대상 전체에 실파일이 없어도 `.` 실행이 끝나고 대상 자신은 지우라고 하지 않는다. 읽지 못하는 폴더는 비었는지 모르니 안내하지 않는다."""
+        bare: Path = self.root.parent / "bare"
+        for rel in ("application/ghost/domain_layer", "config/settings"):
+            (bare / rel).mkdir(parents=True)
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "check-layer-skeleton.py"), "."], cwd=bare,
+                              capture_output=True, text=True, env=self.env, timeout=60)
+        self.assertEqual([line for line in done.stdout.splitlines() if line.startswith("주의: `")],
+                         [self.note("application/ghost"), self.note("config")], done.stdout + done.stderr)
+        locked: Path = bare / "application/ghost/domain_layer"
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o755)
+        probe = subprocess.run([sys.executable, "-B", "-c", "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                                "import checker_target; print(checker_target.no_real_files(Path(sys.argv[2])))", str(SCRIPTS),
+                                str(bare / "application/ghost")], capture_output=True, text=True, env=self.env)
+        self.assertEqual((probe.stdout, probe.stderr), ("False\n", ""))
+
 
 class CacheOnlyAreaRegression(_RosterToyCase):
     """현장 보고 밖 N1 — 캐시만 남은 영역 폴더는 #15 직접 실행에서도 없는 폴더다(게이트 사본 · 다른 검사기와 같게)."""
@@ -12024,7 +12041,7 @@ class PortVerbHintRegression(_CheckerToyCase):
 
 
 class LoginRequired401Regression(unittest.TestCase):
-    """현장 보고 밖 C16 · A16 ① — 401 을 BC 오류로 직접 돌려주는 #63 줄과 #125 줄 끝의 까닭. 사례는 `api_error_backstop_matrix` 가 갖고
+    """현장 보고 밖 C16 · A16 ① — 401 을 BC 오류로 직접 돌려주는 #63 줄과 #125 의 까닭 `안내:` 줄. 사례는 `api_error_backstop_matrix` 가 갖고
     (이름 앞머리 `c16-` · `a16-`), 여기서는 `--scripts` 폴더(변이 사본)의 검사기로 그 사례를 돈다."""
 
     def failures(self, cases: "list[backstop_matrix.Case]", prefix: str) -> "list[str]":
@@ -12805,7 +12822,11 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
          "    def empty(d: Path) -> bool:\n        sub_dirs, real = _entries(d)\n"
          "        return not real and all(empty(x) for x in sub_dirs)\n"),), ("EmptyFolderHintRegression",)),
     ("B13 링크 폴더도 빈 폴더로 셈", "checker_target.py", (
-        ("    if d.is_symlink():\n        return False\n    for p in d.iterdir():\n", "    for p in d.iterdir():\n"),),
+        ("    if d.is_symlink() or not os.access(", "    if not os.access("),), ("EmptyFolderHintRegression",)),
+    ("B13 읽지 못하는 폴더에서 죽음", "checker_target.py", (
+        ("    if d.is_symlink() or not os.access(d, os.R_OK | os.X_OK):\n", "    if d.is_symlink():\n"),), ("EmptyFolderHintRegression",)),
+    ("B13 대상 자신까지 오름", "check-layer-skeleton.py", (
+        ("while folder not in roots and folder.parent != target and folder.parent not in fixed", "while folder not in roots and folder.parent not in fixed and folder.parent != folder"),),
      ("EmptyFolderHintRegression",)),
     ("B13 안내 줄 걷음", "check-layer-skeleton.py", (
         ("        for note in _leftover_notes(target, bcs, findings):\n            print(note)\n", ""),), ("EmptyFolderHintRegression",)),
@@ -12816,7 +12837,8 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ("        folder: Path = where if where.is_dir() else where.parent\n",
          "        folder: Path = where.parent\n"),), ("EmptyFolderHintRegression",)),
     ("B13 가장 위 빈 폴더로 오르지 않음", "check-layer-skeleton.py", (
-        ("        while folder not in roots and folder.parent not in fixed and empty(folder.parent):", "        while False:"),),
+        ("        while folder not in roots and folder.parent != target and folder.parent not in fixed and empty(folder.parent):",
+         "        while False:"),),
      ("EmptyFolderHintRegression",)),
     ("B13 `framework/` · `cross_context/` 뿌리 뺌", "check-layer-skeleton.py", (
         ('[*bcs, *(p for p in (target / "framework", target / "cross_context") if p.is_dir())]', "[*bcs]"),),
@@ -12933,7 +12955,7 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ('"response=에서 누락" + (' + _L4_SUFFIX + ")", '"response=에서 누락 — 위 401 반환을 걷으면 이 줄도 없어진다"'),), _L4_DIRECT),
     ("C16 틀린 선언 줄의 덧글 걷음", _OD_FILE, (
         ('(현재 {_schema_set_text(declared_paths)})" + (' + _L4_SUFFIX + ")", '(현재 {_schema_set_text(declared_paths)})"'),), _L4_DIRECT),
-    ("A16 까닭 걷음", _CC_FILE, (("            shown + note,\n", "            shown,\n"),), _L4_NOTE),
+    ("A16 까닭 걷음", _CC_FILE, (("            note=note,\n", ""),), _L4_NOTE),
     ("A16 까닭을 다른 raise 에도", _CC_FILE, (
         ("""    if "'AuthenticationError'" not in "".join(map(ast.dump, handler.body)):\n""", "    if False:\n"),), _L4_NOTE),
     ("A16 경로 다름 까닭 걷음", _CC_FILE, (

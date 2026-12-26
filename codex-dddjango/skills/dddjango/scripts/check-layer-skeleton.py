@@ -124,9 +124,9 @@ def _leftover_notes(target: Path, bcs: "list[Path]", findings: Findings) -> "lis
     fixed: "set[Path]" = {w.parent if w.name == "__init__.py" else w for w, msg in wheres if msg == _FIXED_NO_INIT}
     for where, _msg in wheres:
         folder: Path = where if where.is_dir() else where.parent
-        if folder in fixed or not folder.is_dir() or not empty(folder):
+        if folder == target or folder in fixed or not folder.is_dir() or not empty(folder):
             continue
-        while folder not in roots and folder.parent not in fixed and empty(folder.parent):
+        while folder not in roots and folder.parent != target and folder.parent not in fixed and empty(folder.parent):
             folder = folder.parent
         found.append(folder)
     notes: "list[str]" = []

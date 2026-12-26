@@ -1930,6 +1930,8 @@ class BookAdmin(TranslatableAdmin):
                        'email: str | None = None, password: str | None = None, **extra: object) -> AccountUserModel')
         gendered = f'{ACCOUNT_MODEL}::AccountUserManager.' + _SUPERUSER.format('gender: str, ')
         missing = 'AccountUserManager: `create_superuser` 는 프레임워크가 대신 부른다'
+        own = full.replace('def create_superuser(self, username: str, ', 'def create_superuser(self, username: str, gender: str, ')
+        self.assertNotEqual(own, full)
         old_scripts = self.scripts_at(_RELEASED_24613_COMMIT)
         for name, (base, main, lane, more), rows, old_code, code, detail in [
             ('auto', (plain, full, plain + tail, {}), [], 4, 2, missing),
@@ -1940,14 +1942,18 @@ class BookAdmin(TranslatableAdmin):
             ('lane-made', (plain, plain.replace('max_length=1', 'max_length=2'), full, {}), [], 4, 4, ''),
             ('off-list', (plain, full.replace('create_superuser', 'create_staff'), plain + tail, {}), [], 4, 4, ''),
             ('dropped', (plain, full, plain + tail, {'head': plain + tail.replace('LaneNote', 'Resolved')}), [], 4, 4, ''),
+            # main 쪽 판을 읽지 못하면 그 파일은 다시 보지 않는다(이 실행은 해소하며 고쳤다) · main 이 지운 메서드로는 후보도 더하지 않는다.
+            ('main-unreadable', (plain, 'x = (\n' + full, plain + tail, {'head': plain + tail.replace('LaneNote', 'Resolved')}), [], 4, 4, ''),
+            ('main-removed', (own, plain, own + tail, {}), [gendered], 4, 4, ''),
             ('from-baseline', (full, full.replace('max_length=1', 'max_length=2'), full + tail, {}), [], 2, 2, missing),
         ]:
             with self.subTest(form=name):
                 extra = self.merged_account_repo(name, base, main, lane, **more)
                 text = spec_text([f'update {ACCOUNT_MODEL}'], [_MANAGER, create_user, *rows])
-                old, _ = self.cli(text, scripts=old_scripts, extra=extra)
+                old, old_report = self.cli(text, scripts=old_scripts, extra=extra)
                 self.assertEqual(old.returncode, old_code, old.stdout + old.stderr)
                 run, report = self.cli(text, extra=extra)
+                self.assertEqual(*(pg._subsection(r, '선언 후보').count('[#663]') for r in (report, old_report)), report)
                 self.assertEqual(run.returncode, code, run.stdout + run.stderr)
                 self.assertIn('충돌 해소 제외 1', run.stdout)
                 confirmed = pg._subsection(report, '선언 확정')

@@ -3287,6 +3287,9 @@ _FRAMEWORK_CALLED_MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
     ("#663 유입에서 뺀 파일을 다시 안 봄", "                repo, head_sha, inflow, framework_material)) if f.confirmed and",
      "                repo, head_sha, inflow, {})) if f.confirmed and"),
     ("#663 main 쪽 판 대신 이 실행 쪽 판을 봄", 'for rev in (f"{inflow.merges[-1]}^2", head_sha))', 'for rev in (f"{inflow.merges[-1]}^1", head_sha))'),
+    ("#663 main 쪽 판의 후보도 더함", "if f.confirmed and f not in framework_findings]", "if f not in framework_findings]"),
+    ("#663 main 쪽 판을 못 읽으면 멈춤", "        except (RunError, SyntaxError, ValueError, RecursionError):\n            continue\n        kept",
+     "        except RunError:\n            continue\n        kept"),
     ("#663 HEAD 에 남은 정의로 좁히지 않음", 'if (cls.name, getattr(n, "name", "")) in kept]', "]"),
 )
 

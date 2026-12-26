@@ -5241,8 +5241,8 @@ class MovedLineVerdictRegression(unittest.TestCase):
 
 class LoginRequired401AnchorRegression(unittest.TestCase):
     """현장 보고 밖 C16 · A16 ① — 이미 401 을 BC 오류로 돌려주던 코드는 그대로 두는 동안 앵커 기존분이고, 그 줄(#63
-    `bc-authentication-failure`)이 새로 어긋난 선언을 가리지 않는다. #125 줄 끝의 까닭은 catch · `AuthenticationError` 의 import
-    경로만 바뀌어도 그대로라 기존분이 신규분으로 뜨지 않는다. 재료는 `api_error_backstop_matrix` 의 C16 · F4-192 장난감이다."""
+    `bc-authentication-failure` · 오류 타입마다 하나)이 새로 어긋난 선언을 가리지 않는다. #125 의 까닭은 그 줄 밖 `안내:` 한 줄이라, catch 를
+    고치는 동안 까닭이 달라져도 기존분이 신규분으로 뜨지 않는다. 재료는 `api_error_backstop_matrix` 의 C16 · F4-192 장난감이다."""
 
     CTRL: str = "application/lesson/driving_layer/controller.py"
     ERRORS: str = "application/lesson/driving_layer/api/bc_error_schema.py"
@@ -5304,6 +5304,28 @@ class LoginRequired401AnchorRegression(unittest.TestCase):
                 got, out = self.lane(name, OPENAPI, {}, work)
                 self.assertEqual((got, self.kinds(out, "신규분"), self.kinds(out, "앵커 기존분")), (code, new, existing), out)
 
+    def test_c16_fixing_one_of_two_401_errors_keeps_the_other_existing(self) -> None:
+        # 오류 타입 둘을 한 줄에 묶으면, 하나만 409 로 고치거나 지운 실행에서 남은 하나의 줄 글이 바뀌어 신규분으로 뜬다.
+        one: str = self.matrix.C16_CONTROLLER
+        arm: str = self.matrix.C16_ARM
+        refused: str = "    except LessonWrongPassword:\n        error = LessonWrongPasswordError()\n        return Status(%d, error)\n"
+        both: str = self.swap(one, ("401: LessonLoginRequiredError", "401: LessonLoginRequiredError | LessonWrongPasswordError"),
+                              (arm, arm + refused % 401))
+        as_409: str = self.swap(one, ("401: LessonLoginRequiredError", "401: LessonLoginRequiredError, 409: LessonWrongPasswordError"),
+                                (arm, arm + refused % 409))
+        kept: str = "bc-authentication-failure get_lesson_controller"
+        errors: "tuple[str, str]" = ('title: str = "Wrong password"\n    status: int = 401', 'title: str = "Wrong password"\n    status: int = 409')
+        cases: "dict[str, tuple[str, dict[str, str], int, list[str], list[str]]]" = {
+            "둘 다 그대로": (both, {self.CTRL: "# 줄 밀기\n" + both}, 0, [], [kept, kept]),
+            "하나를 409 로": (both, {self.CTRL: as_409, self.ERRORS: self.swap(self.matrix.C16_ERRORS, errors)}, 0, [], [kept]),
+            "하나를 지움": (both, {self.CTRL: one}, 0, [], [kept]),
+            "하나를 더함": (one, {self.CTRL: both}, 2, [kept], [kept]),
+        }
+        for name, (anchor, work, code, new, existing) in cases.items():
+            with self.subTest(name):
+                got, out = self.lane(name, OPENAPI, {self.CTRL: anchor}, work)
+                self.assertEqual((got, self.kinds(out, "신규분"), self.kinds(out, "앵커 기존분")), (code, new, existing), out)
+
     def test_c16_kept_401_does_not_hide_a_newly_broken_declaration(self) -> None:
         base: str = self.matrix.C16_CONTROLLER
         response: str = self.matrix.C16_RESPONSE
@@ -5326,7 +5348,7 @@ class LoginRequired401AnchorRegression(unittest.TestCase):
             self.assertEqual(got, 1, out)
             self.assertIn("required response mapping overwrite 분석 불능", out)
 
-    def test_a16_note_does_not_turn_an_existing_line_new_when_only_import_paths_change(self) -> None:
+    def test_a16_note_does_not_turn_an_existing_line_new(self) -> None:
         reraise: str = self.matrix.F4192_CONTROLLER
         ninja_import: str = "from ninja.errors import AuthenticationError, HttpError\n"
         project_import: str = "from ninja.errors import HttpError\nfrom framework.ninja.auth_error import AuthenticationError\n"
@@ -5335,7 +5357,25 @@ class LoginRequired401AnchorRegression(unittest.TestCase):
             self.CTRL: self.swap(reraise, ("exception.lesson_login_required import", "exception.login_required import")),
             self.EXCEPTIONS + "lesson_login_required.py": None,
             self.EXCEPTIONS + "login_required.py": self.matrix.F4192_LOGIN_REQUIRED}
+        approved: "tuple[str, ...]" = ("--auth-failure", "application.lesson.domain_layer.lesson.exception.login_required.LessonLoginRequired")
+        raised: str = "        raise AuthenticationError()\n"
+
+        def moved_with(*edits: "tuple[str, str]") -> "tuple[dict[str, str], dict[str, str | None], tuple[str, ...], str]":
+            """비켜지지 않는 catch 를 그대로 둔 채 예외 모듈만 옮기고, 승인 값은 새 경로 — 까닭이 «경로가 다르다» 에서 «조건 전부» 로 바뀐다."""
+            return ({self.CTRL: self.swap(reraise, *edits)}, {**moved, self.CTRL: self.swap(str(moved[self.CTRL]), *edits)}, approved,
+                    self.matrix.AUTH_FAILURE_NOTE)
+
+        logged: str = self.swap(reraise, (raised, "        logger.info('x')\n" + raised))
         cases: "dict[str, tuple[dict[str, str], dict[str, str | None], tuple[str, ...], str]]" = {
+            "예외 모듈만 옮김 · 승인 값이 새 경로 · `as`": moved_with(("except LessonLoginRequired:", "except LessonLoginRequired as exc:")),
+            "예외 모듈만 옮김 · 승인 값이 새 경로 · 다른 문장": moved_with((raised, "        logger.info('x')\n" + raised)),
+            "예외 모듈만 옮김 · 승인 값이 새 경로 · 인자": moved_with((raised, "        raise AuthenticationError(message='x')\n")),
+            "별칭을 본이름으로(까닭이 새로 붙음)": (
+                {self.CTRL: self.swap(logged, (ninja_import, "from ninja.errors import AuthenticationError as LoginFailed, HttpError\n"),
+                                      (raised, "        raise LoginFailed()\n"))}, {self.CTRL: logged}, (), self.matrix.AUTH_FAILURE_NOTE),
+            "HttpError(401) 을 AuthenticationError 로(까닭이 새로 붙음)": (
+                {self.CTRL: self.swap(logged, (raised, '        raise HttpError(401, "Unauthorized")\n'))}, {self.CTRL: logged}, (),
+                self.matrix.AUTH_FAILURE_NOTE),
             "예외 모듈만 옮김": ({self.CTRL: reraise}, moved, (), self.matrix.AUTH_FAILURE_NOTE),
             "예외 모듈만 옮김 · 이름이 같은 다른 승인 값": ({self.CTRL: reraise}, moved, ("--auth-failure", self.matrix.AUTH_FAILURE_OTHER_PATH),
                                            self.matrix.AUTH_FAILURE_PATH_NOTE),
@@ -5350,7 +5390,9 @@ class LoginRequired401AnchorRegression(unittest.TestCase):
             with self.subTest(name):
                 got, out = self.lane(name, CONTRACT, anchor, work, *flags)
                 self.assertEqual((got, _section(out, "신규분"), len(_section(out, "앵커 기존분"))), (0, set(), 2), out)
-                self.assertTrue(any(line.startswith("[#125] ") and line.endswith(note) for line in _section(out, "앵커 기존분")), out)
+                self.assertIn(note + "\n", out)
+                self.assertFalse(any("AuthenticationError()` 한 문장만" in line or "import 경로가 다르다" in line
+                                     for line in _section(out, "앵커 기존분")), out)
 
 
 def _main() -> int:
