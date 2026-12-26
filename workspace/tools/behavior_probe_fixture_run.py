@@ -78,11 +78,11 @@ IMPL_DIR: Path = ROOT / "dddjango" / "scripts"
 PRODUCT_TIMEOUT_SECONDS: int = 600      # 정오 2 — 제품 고정값(구현판 상수가 이 값인지 먼저 본다)
 PRODUCT_SUITE_TIMEOUT_SECONDS: int = 3600
 def _worker_cap() -> int:
-    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 20%(CLAUDE.md «자원 20%»)."""
     raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
     if raw.isdigit() and int(raw) > 0:
         return int(raw)
-    return max(1, (os.cpu_count() or 4) * 3 // 10)
+    return max(1, (os.cpu_count() or 4) // 5)
 
 
 MAX_JOBS: int = 8

@@ -361,12 +361,10 @@
     },
     "codex": {
       "checked": 35,
-      "mismatch": [
-        "codex-dddjango/.codex-plugin/plugin.json"
-      ],
+      "mismatch": [],
       "missing": [],
-      "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.12",
-      "status": "drift"
+      "root": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.13",
+      "status": "ok"
     }
   },
   "claude_install": {
@@ -661,7 +659,7 @@
         "workspace/eval/fixtures/bounce_counter/expected.json": "2de2acde68dd4a255db02dc5316e1263bbb5fbb93b39b86e3b458007626189b9",
         "workspace/tools/collect_violations.py": "b1376af5cab3714a89f4a0b464e8d7c7d3b78ad42b1bfbd1dc74cfce0eff93de",
         "workspace/tools/construct_drift_report.py": "89eea8a362aefcfe865f1c0f48a273f7190e68960d88d99a27a28f4a7960da47",
-        "workspace/tools/field_report_checker_smoke.py": "e0050685be8f02970e4213de05d18c872f48bf1eb5697c98c18237ddc0fd9ee0",
+        "workspace/tools/field_report_checker_smoke.py": "930c1c27d658849fb4d56ff7262340c7fe807cfb888d7da446bcd9d6949c6e94",
         "workspace/tools/findings_count_matrix.py": "87960484e5ed616156d7e59844180a95111af3c676dd170f3d3479edcae23655",
         "workspace/tools/firing_probe.py": "09994ac306dbb06dfce46429bdd8701cdd39bf6964f515e596dbae3dbd918003",
         "workspace/tools/manifest_seal.py": "778d65127d5047b9d2e2723c1cfdbff49af720abc7e2f566c42711234ebb1c1f",
@@ -698,7 +696,7 @@
         "workspace/tools/probe-fixture-requirements.txt"
       ],
       "n_files": 36,
-      "tree_sha256": "92eee0335f7f58309512d0d053048dbcea13cfb45f1c00f760529803705793c7",
+      "tree_sha256": "c4f747bfdfed1d3fc6454e752d963b46ff37fce756ec5ad72e668a381bab5ef2",
       "why": "측정기. 실런 중 측정기가 바뀌면 앞뒤 런의 수치가 같은 자를 안 쓴 것이 된다(D11)."
     },
     "orders": {
@@ -862,8 +860,8 @@
     },
     "protocol": {
       "files": {
-        "Makefile": "33c415d9eb14426252487b1260e47c003e97a68fb6a38dfe73472f8c3a3aed6a",
-        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "646a698339c0973389594326df8df0f01aeebcebb6aafdddcb6337767e210e2e",
+        "Makefile": "ef5280bbcd00be3d41e4762f3fa7ba0406ff18772d3a5255b26e35ac62a62d29",
+        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "b2caf4f5666aab614432d336427ad78eeb811c97145266ef4d341034586cd0e6",
         "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a1e7f8bad155639a73040b99ece36dbea18bc1e6d90c43fc01619bb28b36fb7f",
         "workspace/plan/templates/request-template.md": "91e36658afbe86279053f2da2f66ea310f50439bf0121ba86fa6ade164441c0f",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
@@ -878,7 +876,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "838babec0231de81fbbaca4c53eb403b980a8a57c0b9226b3763fc10b579116c",
+      "tree_sha256": "5761bb77771ab19690b4d6e718f907887d35d7b962093eb3e25e6c46cace621e",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -1016,12 +1014,12 @@
     "cache-claude": "7a06997d19c5b5d1a444c6e3443b243e8baeda8fe9e0050d3324518f82c2c893",
     "cache-claude_path": "~/.claude/plugins/cache/changja88-dddjango/dddjango/2.46.11/scripts",
     "cache-codex": "1e072e1d7873a3dbc6251ee2a4faab3bf5afec417f226a2b56d437c8618ea00e",
-    "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.12/skills/dddjango/scripts",
+    "cache-codex_path": "~/.codex/plugins/cache/changja88-dddjango/dddjango/2.46.13/skills/dddjango/scripts",
     "source-claude": "1e072e1d7873a3dbc6251ee2a4faab3bf5afec417f226a2b56d437c8618ea00e",
     "source-codex": "1e072e1d7873a3dbc6251ee2a4faab3bf5afec417f226a2b56d437c8618ea00e"
   },
-  "sealed_commit": "e95377d433e62398728d4eaac7d75564f82b4de1",
-  "self_sha256": "240fa19604fc1531e576cfbf3951fc8c3700c49212f1b5b41ef9f5e25baa0699",
+  "sealed_commit": "0a4c1b3957301a7d9eec5e090d210fc00c349200",
+  "self_sha256": "ce1547aca90dcccb3cf48696e728b25b7b7d15f7efc8139d412acb369fc9ea9e",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [

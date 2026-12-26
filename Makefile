@@ -7,18 +7,18 @@ DRY ?= 0
 
 VENV_PY := .venv/bin/python
 
-# 자원 상한 30%(2026-12-18 사용자 «리소스는 최대 30%» — CLAUDE.md · DEVELOPMENT §5 «자원 상한»).
-# DJR_MAX_WORKERS = 도구 병렬 일꾼 상한(CPU 수의 30%) · DJR_REGISTRY_WORKERS = 게이트 안 검사기 동시 수
+# 자원 상한 20%(2026-12-27 사용자 «이 맥의 리소스의 20%까지만» — CLAUDE.md · DEVELOPMENT §5 «자원 상한»).
+# DJR_MAX_WORKERS = 도구 병렬 일꾼 상한(CPU 수의 20%) · DJR_REGISTRY_WORKERS = 게이트 안 검사기 동시 수
 # (러너 일꾼 안에서 곱해지지 않게 1) · VERIFY_JOBS = verify 타깃 동시 수 · NICE = 무거운 일의 낮은 우선순위.
 NCPU := $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
-DJR_MAX_WORKERS ?= $(shell n=$$(( $(NCPU) * 3 / 10 )); [ "$$n" -lt 1 ] && n=1; echo $$n)
+DJR_MAX_WORKERS ?= $(shell n=$$(( $(NCPU) / 5 )); [ "$$n" -lt 1 ] && n=1; echo $$n)
 DJR_REGISTRY_WORKERS ?= 1
 VERIFY_JOBS ?= 1
 NICE ?= nice -n 10
 export DJR_MAX_WORKERS DJR_REGISTRY_WORKERS
 
 # 저장소 검증 세트 단일 출처 (D1 — release [2/7] 이 이 타깃을 호출)
-# 타깃은 VERIFY_JOBS 개씩(기본 1 — 자원 상한 30%) 돈다. 전 도구의 verify 모드가 저장소 읽기 전용(쓰기는
+# 타깃은 VERIFY_JOBS 개씩(기본 1 — 자원 상한 20%) 돈다. 전 도구의 verify 모드가 저장소 읽기 전용(쓰기는
 # --write/--emit 플래그 뒤·임시 산출은 tempfile 격리)이라 동시 실행도 되지만(2026-08-24 실측) 기본은 차례로.
 # 기본은 조용 모드(2026-08-25 사용자 확정): 타깃별 완료 한 줄(✓/✖) + TTY 제자리 갱신 진행
 # 줄 + 요약만 표출하고, 전체 로그는 /tmp/djr-verify.* 에 남긴다. RED 타깃만 전체 로그를
@@ -53,7 +53,7 @@ verify:
 	logdir=$$(mktemp -d /tmp/djr-verify.XXXXXX); \
 	if [ -t 1 ]; then TTY=1; ESC=$$(printf '\033'); GR="$$ESC[32m"; RD="$$ESC[31m"; DM="$$ESC[2m"; X="$$ESC[0m"; CL="$$(printf '\r')$$ESC[K"; \
 	else TTY=0; GR=""; RD=""; DM=""; X=""; CL=""; fi; \
-	echo "[verify] 실행: $(VERIFY_TARGETS) — 동시 $(VERIFY_JOBS) · 도구 일꾼 $(DJR_MAX_WORKERS)(자원 상한 30%)"; \
+	echo "[verify] 실행: $(VERIFY_TARGETS) — 동시 $(VERIFY_JOBS) · 도구 일꾼 $(DJR_MAX_WORKERS)(자원 상한 20%)"; \
 	printf '%s(전체 로그: %s · 상세 출력: make verify VERBOSE=1)%s\n' "$$DM" "$$logdir" "$$X"; \
 	T0=$$(date +%s); n=0; todo="$(VERIFY_TARGETS)"; for t in $$todo; do n=$$((n+1)); done; \
 	rc=0; reds=""; done_n=0; remaining=""; \

@@ -239,11 +239,11 @@ def _invariant2(fg, scripts: Path, name: str, src: Path, td: Path) -> "list[tupl
 
 
 def _worker_cap() -> int:
-    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 30%(CLAUDE.md «자원 30%»)."""
+    """병렬 일꾼 상한 — `DJR_MAX_WORKERS`(양의 정수 · Makefile 이 내보냄) · 없으면 CPU 수의 20%(CLAUDE.md «자원 20%»)."""
     raw: str = os.environ.get("DJR_MAX_WORKERS", "").strip()
     if raw.isdigit() and int(raw) > 0:
         return int(raw)
-    return max(1, (os.cpu_count() or 4) * 3 // 10)
+    return max(1, (os.cpu_count() or 4) // 5)
 
 
 def check_checkers(fg, scripts: Path, run: Run, td: Path) -> None:
