@@ -4097,28 +4097,29 @@ def _unnumbered_debt_rows(td: Path, repo: Path, anchor: str, debt: Path,
 # 쌍 계산 · 줄 대응은 anchor_diff.py(scope 렌더 다섯과 같이 씀 · F4-222) · 차례 · 유입 판정은 registry_gate.py 에 있다.
 _MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...]" = (
     ("채널 지움", "registry_gate.py",
-     (("attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source)",
+     (("attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source, group.pure)",
        "moved = {}"),)),
     ("쌍을 실제만으로(계산과 교집합 안 함)", "anchor_diff.py", (("if expected.get(a) == c:", "if True:"),)),
     ("1:1 대신 다:1", "anchor_diff.py", (("[line for line in resolved if line not in taken]",
                                          "[line for line in resolved if mover(line) not in moved]"),)),
     ("채널을 승인 유입 판정 앞에", "registry_gate.py", (
-        ("            attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source)\n", ""),
+        ("            attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source, group.pure)\n",
+         "            moved = {}\n"),
         ("        if approved_path is not None:\n            # 순서: attributed → 빚 분리 → provenance 분리(빚 우선) → 잔여 = exit 근거.\n",
-         "        if group_pairs is not None:\n"
+         "        if group is not None and group_pairs is not None:\n"
          "            attributed, resolved, _early = anchor_diff.follow_moves(attributed, resolved, group_pairs,\n"
-         "                                                                    anchor_diff.snapshot_reader(pair_root))\n"
+         "                                                                    anchor_diff.snapshot_reader(pair_root), group.pure)\n"
          "        if approved_path is not None:\n            # 순서: attributed → 빚 분리 → provenance 분리(빚 우선) → 잔여 = exit 근거.\n"))),
     ("병합 몫을 이어 붙이지 않음", "anchor_diff.py", (("b: str = merge_share.get(a, a)", "b: str = a"),)),
     ("상대 import 깊이 표 없이(경로 치환만 — 검토 B6)", "anchor_diff.py",
      (("tables[path] = depth_table(text, path, where.get(path, path), moves) if text else {}", "tables[path] = {}"),)),
     ("ⓓ 후보 줄은 이동을 따라가지 않음(검토 SB1)", "registry_gate.py", (
         ("            cand_new, _cand_gone, cand_moved = anchor_diff.follow_moves(\n"
-         "                cand_new, sorted((l_cands - n_cands) - set(cand_shrunk.values())), group_pairs, source)\n",
+         "                cand_new, sorted((l_cands - n_cands) - set(cand_shrunk.values())), group_pairs, source, group.pure)\n",
          "            _cand_gone: \"list[str]\" = []\n"),)),
     ("이동 따라 유입 판정 지움(검토 B1)", "registry_gate.py",
      (("            if provenance is not None and group is not None and group.lane and attributed:", "            if False:"),)),
-    ("순수 이동 확인 지움(검토 B1)", "registry_gate.py", (("        if c not in self.pure:", "        if False:"),)),
+    ("순수 이동 확인 지움(검토 B1)", "anchor_diff.py", (("        if c not in self.pure:", "        if False:"),)),
     ("앵커 밖 T₀′ 파일은 계산과 견주지 않음(검토 B1)", "anchor_diff.py",
      (("lane.update({b: c for b, c in fresh.items() if base_final.get(b) == c})", "lane.update(fresh)"),)),
     ("앵커 밖 승격 폴더를 통째로 넓히지 않음(검토 B1 × B5)", "anchor_diff.py",
@@ -4130,12 +4131,12 @@ _MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...]" = (
     ("F4-220 이동 따라 유입 판정의 멈춤 갈래 지움(traceback)", "registry_gate.py",
      (("                try:\n"
        "                    attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,\n"
-       "                                               cur_prefixes, Path(td), group, provenance)\n"
+       "                                               cur_prefixes, Path(td), group, provenance, has_sister)\n"
        "                except folder_group.FolderGroupStall as exc:\n"
        "                    print(f\"계측 실패(멈춤 의심): --group-moves 이동 따라 승인 유입 판정 — {exc}\", file=sys.stderr)\n"
        "                    return 1\n",
        "                attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,\n"
-       "                                           cur_prefixes, Path(td), group, provenance)\n"),)),
+       "                                           cur_prefixes, Path(td), group, provenance, has_sister)\n"),)),
 )
 
 
@@ -4190,6 +4191,12 @@ _GROUP_SCOPE_INFLOW: str = (
     "            else:\n"
     "                split = _InflowSplit([], {})\n"
 )
+_MOVED: str = "MovedLineVerdictRegression."
+_LONG_CHAIN: str = "GroupMoveGateRegression.test_long_chain_reason_and_sister_subject_after_the_window"
+_LIST_SORT: str = (
+    "    return _LISTS_RE.sub(lambda m: \" · \".join(sorted(m[0].split(\" · \"))) if m[0][0] == \"`\"\n"
+    "                         else repr(sorted(ast.literal_eval(m[0]))), line)\n")
+_REASON: str = 'return second if unmeasured(second) or second == first else f"{first} — 묶음 이동 따라: {second}"'
 _GROUP_SCOPE_PASS: str = "**({{\"group_moves\": {0}.anchor_group_moves}} if {0}.anchor_group_moves is not None else {{}}),\n"
 # 기준선 · 귀속 변이(F4-160 · F4-162 · F4-166 · F4-226 · 2.40.0 F4-27 · F4-28 · F4-46) — (이름, scripts 파일, ((옛 글, 새 글) …),
 # 시험 파일, 붉어야 할 시험 이름).
@@ -4419,15 +4426,14 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
          "        if group_folder is not None and new and normal_measurement:\n"),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_pending_analysis_run_still_follows_moves",)),
     ("F4-222 상대 import 깊이 표 없이(경로 치환만)", "anchor_diff.py", (
-        ("group.pairs, snapshot_reader(snap))[2]", "group.pairs, None)[2]"),),
+        ("group.pairs, snapshot_reader(snap), group.pure)[2]", "group.pairs, None, group.pure)[2]"),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_relative_import_line_follows_the_depth_rewrite",)),
     ("F4-222 게이트 줄 머리 걷음(주어를 못 읽음)", "anchor_diff.py", (
         ('prefix: str = f"{script.name} :: "', 'prefix: str = ""'),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_relative_import_line_follows_the_depth_rewrite",)),
     ("F4-222 따라가기를 승인 유입 앞에", "anchor_diff.py", (
         (_GROUP_SCOPE_INFLOW, ""),
-        ('            new = rest\n\n    sister: "list[str]" = []\n',
-         '            new = rest\n' + _GROUP_SCOPE_INFLOW + '\n    sister: "list[str]" = []\n')),
+        ('\n    sister: "list[str]" = []\n', _GROUP_SCOPE_INFLOW + '\n    sister: "list[str]" = []\n')),
      "anchor_diff_smoke.py", (_GROUP_SCOPE + "test_approved_inflow_wins_over_following",)),
     ("F4-222 기준선 재실행 argv 에서 flag 를 걷지 않음", "anchor_diff.py", (
         ('        if token in ("--anchor", DEBT_FLAG, APPROVED_MERGE_FLAG, GROUP_MOVES_FLAG):\n',
@@ -4469,6 +4475,59 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
     ("F4-222 #16 넘김 걷음", "check-composition-root.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
+    # 묶음 이동 줄 대응 — 창이 옮기거나 import 를 고쳐 쓴 파일의 줄(렌더 · 게이트가 같은 함수를 쓴다): 목록 칸 · 꾸러미 경로 · 상대 / 절대 표 ·
+    # 제자리 파일 · 인용만 바뀐 줄 · 순수 확인 · 커밋 안 한 되돌림 · `^1` 재기 · 자매 · 사유 · 멈춤.
+    ("줄 대응: 목록 칸을 정렬하지 않음", "anchor_diff.py", ((_LIST_SORT, "    return line\n"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
+    ("줄 대응: 목록 칸을 통째로 무시", "anchor_diff.py", ((_LIST_SORT, "    return _LISTS_RE.sub('[…]', line)\n"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_followed_files_stay_new",)),
+    ("줄 대응: 백틱 이음 목록은 정렬하지 않음", "anchor_diff.py", (("return _LISTS_RE.sub(lambda", "return STR_LIST_RE.sub(lambda"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
+    ("줄 대응: 꾸러미 경로를 옮기지 않음", "anchor_diff.py", (("if where.get(path, path) not in whole:", "if True:"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
+    ("줄 대응: 꾸러미 경로를 레인이 고친 파일에서도 옮김", "anchor_diff.py", (("if where.get(path, path) not in whole:", "if False:"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_followed_files_stay_new",)),
+    ("줄 대응: 상대 글과 절대 경로를 한 목록으로 셈", "anchor_diff.py", (
+        ("for olds, news in zip(before or (), after or ()):",
+         "for olds, news in ([(before[0] + before[1], after[0] + after[1])] if before and after else []):"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
+    ("이동 따라 유입: 렌더의 둘째 판정 지움", "anchor_diff.py", (
+        ("            if split is not None and new and group.lane:\n", "            if False:\n"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_inflow_lines_of_the_composition_root_render",)),
+    ("이동 따라 유입: 렌더의 상류 줄을 되돌리지 않고 견줌", "anchor_diff.py", (
+        ("frozenset(unmove.back(f\"{script.name} :: {k}\") for k in got.lines)", "frozenset(f\"{script.name} :: {k}\" for k in got.lines)"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_inflow_lines_are_judged_as_without_the_window",)),
+    ("이동 따라 유입: import 만 고쳐 쓴 제자리 파일을 안 봄", "anchor_diff.py", (
+        ("for p in kept if p.endswith(\".py\") and p not in still]", "for p in kept if False]"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_inflow_lines_of_the_composition_root_render",)),
+    ("이동 따라 유입: 인용만 바뀐 줄(손대지 않은 주어)을 안 봄", "anchor_diff.py", (("if p in pure or p in still}}", "if p in pure}}"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_inflow_lines_are_judged_as_without_the_window",)),
+    ("이동 따라 유입: 제자리 파일의 표를 안 씀", "anchor_diff.py", (
+        ("table(subject) if subject in group.origin else {}", "table(subject) if subject in set(group.lane.values()) else {}"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_inflow_lines_are_judged_as_without_the_window",)),
+    ("이동 따라 유입: 레인이 고친 제자리 파일도 순수로 봄", "anchor_diff.py", (
+        ("        if c not in self.pure:\n", "        if False:\n"), ("for p in kept if p in pure or p in still}}", "for p in kept}}")),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: 커밋 안 한 되돌림(제자리)을 유입으로 봄", "anchor_diff.py", (
+        ("        if c == b and c in facts.dirty and facts.head.get(c) != oid:\n", "        if False:\n"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: 커밋 안 한 되돌림을 옮긴 파일까지 붉힘(배포판 게이트에서 통과하던 꼴)", "anchor_diff.py", (
+        ("if c == b and c in facts.dirty and facts.head.get(c) != oid:", "if c in facts.dirty and facts.head.get(c) != oid:"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: `^1` 에 옛 자리 파일이 없으면 재지 않고 증명", "anchor_diff.py", (
+        ('if kind == "파일" and unmove is None and p in facts.head and not', 'if kind == "파일" and not'),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_violation_moved_before_the_merge_stays_new",)),
+    ("이동 따라 유입: 첫 판정의 사유를 버림", "anchor_diff.py", ((_REASON, "return second"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: 렌더의 멈춤 갈래 지움(traceback)", "anchor_diff.py", (
+        ("                except folder_group.FolderGroupStall as exc:\n"
+         "                    print(f\"계측 실패(멈춤 의심): {GROUP_MOVES_FLAG} 이동 따라 승인 유입 판정 — {exc}\", file=sys.stderr)\n"
+         "                    return 1\n", "                finally:\n                    pass\n"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_second_judgement_stall_is_measurement_failure",)),
+    ("이동 따라 유입: 못 잰 사유를 첫 사유 뒤에 이음", "anchor_diff.py", ((_REASON, _REASON.replace("unmeasured(second) or ", "")),),
+     "registry_gate_smoke.py", (_LONG_CHAIN,)),
+    ("이동 따라 유입: 자매 주어도 다시 봄", "anchor_diff.py", (("not (has_sister and sister_path(c))", "True"),),
+     "registry_gate_smoke.py", (_LONG_CHAIN,)),
     # 현장 보고 밖 ②(게이트 · 기준선 입구) — B9 끝 `/` 폴더 주어 · B10 끊어진 링크 · 특수 파일 · 사본 실패 원인 줄 · B12 두 쪽 같은 합성 줄
     # 측정 실패 · B15 하위 폴더 대상 `./` · S5 BC 뿌리 목록의 하위 폴더 꼴.
     ("B9 게이트 폴더 주어 끝 / 걷음 빠짐", "registry_gate.py", (
