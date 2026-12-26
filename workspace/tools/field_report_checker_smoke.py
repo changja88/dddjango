@@ -11625,6 +11625,33 @@ class EmptyFolderHintRegression(_RosterToyCase):
         self.assertEqual(notes, [])
 
 
+class CacheOnlyAreaRegression(_RosterToyCase):
+    """현장 보고 밖 N1 — 캐시만 남은 영역 폴더는 #15 직접 실행에서도 없는 폴더다(게이트 사본 · 다른 검사기와 같게)."""
+
+    def areas(self) -> "tuple[int, list[str]]":
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "check-api-error-controller-contract.py"), str(self.root),
+                               "--error-profile", "auto"], capture_output=True, text=True, env=self.env)
+        self.assertIn(done.returncode, (0, 2), done.stdout + done.stderr)
+        return done.returncode, [line.strip() for line in done.stdout.splitlines() if re.match(r"\s*\[#12[13]\]", line)]
+
+    def test_cache_only_entrance_area_is_absent_and_an_empty_one_is_not(self) -> None:
+        self.write("application/orders/driving_layer/api/refund/__pycache__/x.cpython-314.pyc", "x")
+        self.write("application/orders/driving_layer/api/refund/schema/__pycache__/x.cpython-314.pyc", "x")
+        self.assertEqual(self.areas(), (0, []))
+        shutil.rmtree(self.root / "application/orders/driving_layer/api/refund")
+        (self.root / "application/orders/driving_layer/api/refund").mkdir()   # 대조 — 빈 폴더는 전처럼 센다
+        code, lines = self.areas()
+        self.assertEqual((code, [line[:6] for line in lines]), (2, ["[#121]", "[#123]"]), lines)
+
+    def test_cache_only_application_area_does_not_pair_a_real_entrance(self) -> None:
+        shutil.rmtree(self.root / "application/orders/application_layer/order")
+        self.write("application/orders/application_layer/order/place_order/__pycache__/x.cpython-314.pyc", "x")
+        self.assertEqual(self.areas(), (2, ["[#121] application/orders/driving_layer/api/order/: `api/<area>/` 이름은 안쪽 "
+                                            "`application_layer/<area>/` 와 글자까지 같아야 한다"]))
+        shutil.rmtree(self.root / "application/orders/driving_layer/api/order")   # 입구도 지웠으면 옮김이 끝난 것이다
+        self.assertEqual(self.areas(), (0, []))
+
+
 class PublishBindingRegression(_CheckerToyCase):
     """현장 보고 밖 ③ C9 — ⓓ#520 ㉡(발행 반환값 바인딩)은 맨 대입만이 아니라 주석 대입(`x: T = publish(…)`)과 `:=` 도 센다.
     하우스룰 #493 이 첫 대입에 타입을 걸어 지킨 코드는 늘 주석 대입이다(a678ba87 은 맨 대입만 셌다). 발행만 하는 줄 ·
@@ -12782,6 +12809,11 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
         ("비어도 `__init__.py` 로 만든다 (트리 {crow.r}행)\")",
          "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if checker_target.no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
      ("EmptyFolderHintRegression",)),
+    ("N1 캐시만 남은 입구 영역을 다시 셈", "check-api-error-controller-contract.py", (
+        (' or area.name.startswith(".") or checker_target.cache_only_instance(area):', ' or area.name.startswith("."):'),),
+     ("CacheOnlyAreaRegression",)),
+    ("N1 캐시만 남은 응용 영역이 짝을 채움", "check-api-error-controller-contract.py", (
+        ("\n             and not checker_target.cache_only_instance(p)}", "}"),), ("CacheOnlyAreaRegression",)),
     # 현장 보고 밖 ③-1 — C9 · C11 · C12 · C2(+ 검토 S1) · C17(+ 검토 M2) · C13: 고침을 되돌린 것과 설계 · 검토가 «변이를 죽인다» 고 적은 넓힘.
     ("③ C9 주석 대입 걷음", _BK_FILE, (("(ast.Assign, ast.AnnAssign, ast.NamedExpr)", "(ast.Assign, ast.NamedExpr)"),), _PB_CLASS),
     ("③ C9 := 걷음", _BK_FILE, (("(ast.Assign, ast.AnnAssign, ast.NamedExpr)", "(ast.Assign, ast.AnnAssign)"),), _PB_CLASS),

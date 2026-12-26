@@ -8873,7 +8873,8 @@ def _tree_slice2(
     for bc in bcs:
         app_layer = bc / "application_layer"
         app_areas = (
-            {p.name for p in app_layer.iterdir() if p.is_dir() and p.name not in ("port", "domain_bypass_query", "unit_of_work")}
+            {p.name for p in app_layer.iterdir() if p.is_dir() and p.name not in ("port", "domain_bypass_query", "unit_of_work")
+             and not checker_target.cache_only_instance(p)}
             if app_layer.is_dir()
             else None
         )
@@ -8881,7 +8882,7 @@ def _tree_slice2(
             api = bc / driving / "api"
             if api.is_dir():
                 for area in sorted(p for p in api.iterdir() if p.is_dir()):
-                    if area.name in ("webhook", "__pycache__") or area.name.startswith("."):
+                    if area.name in ("webhook", "__pycache__") or area.name.startswith(".") or checker_target.cache_only_instance(area):
                         continue
                     if area.name in ("api_router", "bc_error_schema"):
                         continue  # api 직계 «파일 칸»의 동명 폴더 — 배제 칸 승격 red 는 registry #4 소유(area 오인·이중 발화 방지)

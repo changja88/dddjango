@@ -1,7 +1,7 @@
 {
   "schema": "pregate-symbol-kinds/0",
   "source_sha": {
-    "check-api-error-controller-contract.py": "55781c5ae118542b",
+    "check-api-error-controller-contract.py": "4c2a5a376e71b06e",
     "check-app-container.py": "ebffa7f380f727ae",
     "check-broker-contract.py": "4c2d501a28277f52",
     "check-business-vocabulary.py": "01d5287824920927",
