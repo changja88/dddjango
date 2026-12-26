@@ -3281,6 +3281,14 @@ _JOINT_MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
     ("꼴 틀린 앵커 표지를 늘 새 것으로(시제품)", "return (a is None and b is None) or", "return False or"),
     ("git 경로를 NUL 로 가르지 않음(시제품)", '"grep", "-I", "-l", "-z", "-e"', '"grep", "-I", "-l", "-e"'),
 )
+# 현장 보고 밖(#663 · 자동 머지) 변이 — `pregate_field_report_smoke.py` 의 그 시험이 붉어야 한다.
+_FRAMEWORK_CALLED_TEST: str = "FieldReportTest.test_f52_auto_merged_file_reads_the_main_side_methods_that_remain"
+_FRAMEWORK_CALLED_MUTATIONS: "tuple[tuple[str, str, str], ...]" = (
+    ("#663 유입에서 뺀 파일을 다시 안 봄", "                repo, head_sha, inflow, framework_material)) if f.confirmed and",
+     "                repo, head_sha, inflow, {})) if f.confirmed and"),
+    ("#663 main 쪽 판 대신 이 실행 쪽 판을 봄", 'for rev in (f"{inflow.merges[-1]}^2", head_sha))', 'for rev in (f"{inflow.merges[-1]}^1", head_sha))'),
+    ("#663 HEAD 에 남은 정의로 좁히지 않음", 'if (cls.name, getattr(n, "name", "")) in kept]', "]"),
+)
 
 
 def _only_group(scratch: Path) -> "list[str]":
@@ -3298,7 +3306,8 @@ def _mutation_test() -> int:
     survived: "list[str]" = []
     src: str = EXECUTOR.read_text(encoding="utf-8")
     runs: "list[tuple[str, str, str, str]]" = ([(n, o, w, "--only-group") for n, o, w in _MUTATIONS]
-                                               + [(n, o, w, "--only-joint") for n, o, w in _JOINT_MUTATIONS])
+                                               + [(n, o, w, "--only-joint") for n, o, w in _JOINT_MUTATIONS]
+                                               + [(n, o, w, _FRAMEWORK_CALLED_TEST) for n, o, w in _FRAMEWORK_CALLED_MUTATIONS])
     for name, old, new, only in runs:
         if src.count(old) != 1:
             survived.append(f"{name}: 변이 지점이 정확히 한 곳이 아니다({src.count(old)})")
@@ -3307,11 +3316,13 @@ def _mutation_test() -> int:
             copy: Path = Path(tmp) / "scripts"
             shutil.copytree(EXECUTOR.parent, copy, symlinks=False, ignore=shutil.ignore_patterns("__pycache__"))
             (copy / EXECUTOR.name).write_text(src.replace(old, new, 1), encoding="utf-8")
-            proc = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--scripts", str(copy), only],
-                                  capture_output=True, text=True)
+            smoke: Path = Path(__file__).resolve()
+            if only == _FRAMEWORK_CALLED_TEST:
+                smoke = smoke.with_name("pregate_field_report_smoke.py")
+            proc = subprocess.run([sys.executable, str(smoke), "--scripts", str(copy), only], capture_output=True, text=True)
         if proc.returncode == 0:
             survived.append(f"{name}: 변이가 살아남음")
-        elif "FAIL — pre-gate 픽스처 기대 불일치" not in proc.stdout:
+        elif "FAIL — pre-gate 픽스처 기대 불일치" not in proc.stdout and "FAILED (failures=" not in proc.stderr:
             survived.append(f"{name}: 변이가 러너를 깨뜨림 — {(proc.stdout + proc.stderr).strip()[-300:]}")
         else:
             print(f"  죽음 {name}")
@@ -3320,7 +3331,8 @@ def _mutation_test() -> int:
         for line in survived:
             print(f"  {line}", file=sys.stderr)
         return 2
-    print(f"[mutation] pre-gate 변이 {len(runs)}종 모두 red(묶음 {len(_MUTATIONS)} · 함께 커밋 {len(_JOINT_MUTATIONS)})")
+    print(f"[mutation] pre-gate 변이 {len(runs)}종 모두 red(묶음 {len(_MUTATIONS)} · 함께 커밋 {len(_JOINT_MUTATIONS)} · "
+          f"#663 {len(_FRAMEWORK_CALLED_MUTATIONS)})")
     return 0
 
 

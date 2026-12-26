@@ -200,7 +200,8 @@ file-plan update 칸에서 symbols 의 공개 메서드 · 모듈 함수 가운�
 symbols 에 그 메서드 행을 적는다 — 적지 않으면 선언 확정이다(다른 update 채널의 «적지 않은 서명 바꿈은 예보 밖» 과 다르다). 적은
 행이 기준선 정의보다 기본값 없는 인자(수신자 · `*args` · `**kwargs` 뺌)를 더하거나 행을 서명으로 읽지 못하면 선언 확정 · 기준선
 클래스에 그 정의가 없거나(물려받음 · 새 클래스 — 첫 인자 뒤를 셈) 둘 이상이면 후보다. 행 끝 `대신부름` 칸이 인자 판정을 푼다(위
-문법). 이 규칙의 선언 확정은 `--check-report` 가 ignored · filtered 처분으로 받지 않는다(corrected 뿐). 직계 베이스 밖 · 메서드
+문법). 충돌 해소로 유입에서 뺀(사본 = 기준선 판) update 칸은 main 쪽 판에서 HEAD 에 남은 정의로 한 번 더 보고 선언 확정만
+더한다. 이 규칙의 선언 확정은 `--check-report` 가 ignored · filtered 처분으로 받지 않는다(corrected 뿐). 직계 베이스 밖 · 메서드
 본문(`REQUIRED_FIELDS` 포함) · add 칸 · 목록 밖 길은 보지 않는다(설계 글의 몫).
 번역 출처 칸(F4-115 · #474 · #62): 창구가 검사기 OHS 선택(`…/application/<bc>/driving_layer/open_host_service/**/*_service.py` —
 `_tree_bcs2` 의 BC 고르기를 계획 경로로 바로 맞춤)과 같은 행만 판정한다. `Exception` · `BaseException` 출처는 `as` 와 무관하게 최소 catch 투영을 검사기 트리 슬라이스(`_slice_check_controller_ast`)
@@ -3729,6 +3730,23 @@ def framework_called_baseline(copy: Path, plan: Plan) -> "dict[str, ast.Module |
     return baseline
 
 
+def framework_called_incoming(repo: Path, head_sha: str, inflow: ApprovedInflow,
+                              baseline: "dict[str, ast.Module | None]") -> "dict[str, ast.Module | None]":
+    """#663 을 한 번 더 볼 판 — 충돌 해소로 유입에서 뺀(사본 = 기준선 판) update 칸의 main 쪽 판(마지막 참여 머지의 `^2`)에서 HEAD
+    에 남은 정의만. 이 규칙은 G2 에 짝 검사기가 없어 여기서 놓치면 끝까지 간다."""
+    out: "dict[str, ast.Module | None]" = {}
+    for path in (p for p in baseline if "/".join(_plan_parts(p)) in inflow.conflict_resolved):
+        try:
+            main, head = (ast.parse(_git(repo, "show", f"{rev}:{path}").stdout) for rev in (f"{inflow.merges[-1]}^2", head_sha))
+        except (RunError, SyntaxError, ValueError, RecursionError):
+            continue
+        kept: "set[tuple[str, str]]" = {(c.name, getattr(n, "name", "")) for c in head.body if isinstance(c, ast.ClassDef) for n in c.body}
+        for cls in (c for c in main.body if isinstance(c, ast.ClassDef)):
+            cls.body = [n for n in cls.body if (cls.name, getattr(n, "name", "")) in kept]
+        out[path] = main
+    return out
+
+
 def check_framework_called_forecast(plan: Plan, baseline: "dict[str, ast.Module | None]") -> list[DeclarationFinding]:
     """#663 — file-plan update `.py` 칸에서 직계 베이스가 목록 클래스인 기준선 클래스가 직접 정의한 목록 메서드는 symbols 에 그 메서드
     행을 적어야 한다(적지 않으면 선언 확정 — 행 없이는 기본값 없는 인자를 더하는지 가를 수 없다). 적은 행이 기준선 정의보다 기본값
@@ -6490,8 +6508,11 @@ def _main(argv: "list[str]") -> int:
         forecast_material: "dict[str, bytes | None]" = forecast_baseline(copy, plan)
         declared_scope: "dict[str, str]" = forecast_scope(plan, copy)
         # 프레임워크가 대신 부르는 메서드(#663)의 비교 기준선도 전사 «전» 실물이다(F4-52).
-        framework_findings: list[DeclarationFinding] = check_framework_called_forecast(
-            plan, framework_called_baseline(copy, plan))
+        framework_material: "dict[str, ast.Module | None]" = framework_called_baseline(copy, plan)
+        framework_findings: list[DeclarationFinding] = check_framework_called_forecast(plan, framework_material)
+        if inflow is not None:
+            framework_findings += [f for f in check_framework_called_forecast(plan, framework_called_incoming(
+                repo, head_sha, inflow, framework_material)) if f.confirmed and f not in framework_findings]
         # 함께 커밋 두 소절(2.36.0)의 기준선 주석도 전사 «전» 실물에서 읽는다 — remove 가 지우고 add 스텁이 덮기 전.
         joint_lines: "list[str]" = joint_report_lines(text, *joint_baseline(copy, plan))
 

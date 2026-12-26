@@ -7,8 +7,12 @@ F4-48 · F4-155 — 저장소 쓰기 인자(#287) · `add_all`(#599) · update �
 구현 뒤 실검사기의 G2 줄 키 차분으로 고정한다.
 F4-137 · F4-105(pre-gate) · F4-37 · F4-44(`check-error-centralization.py` git inventory) — 2.33.0 배포판 대조로 고정한다.
 F4-52 — 프레임워크가 대신 부르는 메서드(#663)의 선언 예보 · 끝 칸 `대신부름` · `--check-report` 처분을 2.34.0 배포판 대조로 고정한다.
+현장 보고 밖 — 이 실행과 main 이 같은 파일을 고쳐 자동 머지된(유입에서 뺀) update 칸의 #663 을 2.46.13 배포판 대조로 고정한다.
 2.36.0 함께 커밋 — use-case-effects 행 끝 칸(형식 · 같은 BC 애그리거트) · 리포트 지문 1행 · 두 소절 · `--joint-verify` 사용 꼴을
 2.35.0 배포판 대조로 고정한다(`JointCommitPregateTest` — G2 대조 장면은 pregate_fixture_run 묶음 joint).
+
+사용: python3 workspace/tools/pregate_field_report_smoke.py [--scripts <폴더>] [시험 이름 …]
+      (`--scripts` = 변이 사본 — `pregate_fixture_run.py --mutation-test` 가 부른다)
 """
 from __future__ import annotations
 
@@ -28,6 +32,9 @@ from pregate_fixture_run import _git, _load_module, _make_repo
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "dddjango/scripts"
+if __name__ == "__main__" and sys.argv[1:2] == ["--scripts"]:
+    SCRIPTS = Path(sys.argv[2]).resolve()
+    del sys.argv[1:3]
 pg = _load_module(SCRIPTS / "design_pregate.py", "field_report_pregate")
 SERVICE_DIR = "application/garden/driving_layer/open_host_service/catalog"
 SERVICE = f"{SERVICE_DIR}/catalog_service.py"
@@ -137,6 +144,10 @@ ACCOUNT_MODEL_ORIGINAL = ('from django.contrib.auth.models import AbstractUser, 
                           'class AccountUserModel(AbstractUser):\n'
                           '    gender: "models.CharField[str, str]" = models.CharField(max_length=1, default="")\n'
                           '    objects: AccountUserManager = AccountUserManager()\n')
+# 현장 보고 밖(#663 · 자동 머지) — «옛 판» 은 2.46.13 배포 커밋 고정(HEAD 금지). 기준선 = `create_superuser` 가 아직 없는 판.
+_RELEASED_24613_COMMIT = "5bed71de"
+_SUPERUSER_BLOCK = ACCOUNT_MODEL_ORIGINAL[ACCOUNT_MODEL_ORIGINAL.index('    def create_superuser('):ACCOUNT_MODEL_ORIGINAL.index('\n\nclass AccountUserModel')]
+ACCOUNT_MODEL_PLAIN = ACCOUNT_MODEL_ORIGINAL.replace('\n' + _SUPERUSER_BLOCK, '')
 ACCOUNT_BACKEND = "framework/authentication/account_backend_adapter.py"
 ACCOUNT_BACKEND_ORIGINAL = ('from django.contrib.auth.backends import ModelBackend\nfrom django.http import HttpRequest\n\n\n'
                             'class AccountBackend(ModelBackend):\n'
@@ -547,13 +558,13 @@ class FieldReportTest(unittest.TestCase):
             self.assertEqual(errors, [])
             self.assertEqual([(x.rule, x.confirmed) for x in pg.check_declarations(plan, self.source)], [('#202', False)])
 
-    def cli(self, text, scripts=SCRIPTS):
+    def cli(self, text, scripts=SCRIPTS, extra=()):
         spec = self.root / 'design.md'
         spec.write_text(text)
         report = self.root / 'report.md'
         if report.exists(): report.unlink()
         run = subprocess.run([sys.executable, '-B', str(scripts / 'design_pregate.py'), str(spec),
-                              str(self.source), '--report', str(report)], capture_output=True, text=True, env=self.env)
+                              str(self.source), '--report', str(report), *extra], capture_output=True, text=True, env=self.env)
         return run, report.read_text() if report.exists() else ''
 
     def test_generated_admin_cli_defers_open_slots_but_keeps_bare_any(self):
@@ -1873,6 +1884,75 @@ class BookAdmin(TranslatableAdmin):
                 self.assertEqual([(f.rule, f.confirmed) for f in found], [('#663', True)])
                 self.assertTrue(found[0].detail.startswith('대신 부르는 메서드의 symbols 행을 파이썬 서명으로 읽지 못했다'), found[0].detail)
                 self.assertEqual(found[0].detail.endswith(tail), tailed, found[0].detail)
+
+    def merged_account_repo(self, name: str, base: str, main: str, lane: str, head: "str | None" = None,
+                            later: bool = False) -> "list[str]":
+        """main 과 이 실행이 같은 사용자 모델을 고치고 승인 머지로 만난 저장소 — `head` 는 머지가 해소한 글(없으면 자동 머지) ·
+        `later` 면 그 파일을 안 바꾼 머지를 하나 더. pre-gate 에 덧붙일 인자를 돌려준다."""
+        self.source = self.root / name
+        self.source.mkdir()
+
+        def commit(path: str, text: str) -> None:
+            self.write(self.source, path, text)
+            _git(self.source, 'add', '-A')
+            _git(self.source, 'commit', '-qm', path)
+
+        _git(self.source, 'init', '-q', '-b', 'main')
+        commit(ACCOUNT_MODEL, base)
+        anchor = _git(self.source, 'rev-parse', 'HEAD')
+        _git(self.source, 'checkout', '-q', '-b', 'lane')
+        commit(ACCOUNT_MODEL, lane)
+        _git(self.source, 'checkout', '-q', 'main')
+        commit(ACCOUNT_MODEL, main)
+        merges = []
+        for step in range(2 if later else 1):
+            if step:
+                _git(self.source, 'checkout', '-q', 'main')
+                commit('docs/main.md', 'x\n')
+            _git(self.source, 'checkout', '-q', 'lane')
+            _git(self.source, 'merge', '-q', '--no-ff', '-m', 'approved', 'main')   # 충돌이 나면 _git 이 멈춘다
+            if head is not None:
+                self.write(self.source, ACCOUNT_MODEL, head)
+                _git(self.source, 'commit', '-qa', '--amend', '-m', 'approved(resolved)')
+            merges.append(_git(self.source, 'rev-parse', 'HEAD'))
+        approved = self.root / f'{name}-approved.txt'
+        approved.write_text('\n'.join(merges) + '\n')
+        return ['--base', anchor, '--approved-merge-file', str(approved)]
+
+    def test_f52_auto_merged_file_reads_the_main_side_methods_that_remain(self):
+        # main 이 사용자 매니저에 `create_superuser` 를 더하고 이 실행이 같은 파일의 딴 자리를 고쳐 충돌 없이 머지되면 그 파일은 유입에서
+        # 빠져(사본 = 기준선 판) 2.46.13 은 #663 을 못 봤다 — G2 에 짝 검사기가 없어 끝까지 가고 `manage.py createsuperuser` 가 이메일을
+        # 새 칸에, 비밀번호 글자를 email 칸에 넣는다. main 쪽 판에서 HEAD 에 남은 정의만 보므로 이 실행이 만든 메서드 · 해소하며 버린
+        # 메서드로는 막지 않는다.
+        plain, full, tail = ACCOUNT_MODEL_PLAIN, ACCOUNT_MODEL_ORIGINAL, '\n\nclass LaneNote:\n    pass\n'
+        self.assertNotIn('create_superuser', plain)
+        create_user = (f'{ACCOUNT_MODEL}::AccountUserManager.create_user(self, username: str, gender: str, '
+                       'email: str | None = None, password: str | None = None, **extra: object) -> AccountUserModel')
+        gendered = f'{ACCOUNT_MODEL}::AccountUserManager.' + _SUPERUSER.format('gender: str, ')
+        missing = 'AccountUserManager: `create_superuser` 는 프레임워크가 대신 부른다'
+        old_scripts = self.scripts_at(_RELEASED_24613_COMMIT)
+        for name, (base, main, lane, more), rows, old_code, code, detail in [
+            ('auto', (plain, full, plain + tail, {}), [], 4, 2, missing),
+            ('row-kept', (plain, full, plain + tail, {}), [_SUPERUSER_ROW], 4, 4, ''),
+            ('row-cell', (plain, full, plain + tail, {}), [f'{gendered}  대신부름 -'], 4, 4, ''),
+            ('row-required', (plain, full, plain + tail, {}), [gendered], 4, 2, 'AccountUserManager.create_superuser: 기본값 없는 인자 `gender`'),
+            ('two-merges', (plain, full, plain + tail, {'later': True}), [], 4, 2, missing),
+            ('lane-made', (plain, plain.replace('max_length=1', 'max_length=2'), full, {}), [], 4, 4, ''),
+            ('off-list', (plain, full.replace('create_superuser', 'create_staff'), plain + tail, {}), [], 4, 4, ''),
+            ('dropped', (plain, full, plain + tail, {'head': plain + tail.replace('LaneNote', 'Resolved')}), [], 4, 4, ''),
+            ('from-baseline', (full, full.replace('max_length=1', 'max_length=2'), full + tail, {}), [], 2, 2, missing),
+        ]:
+            with self.subTest(form=name):
+                extra = self.merged_account_repo(name, base, main, lane, **more)
+                text = spec_text([f'update {ACCOUNT_MODEL}'], [_MANAGER, create_user, *rows])
+                old, _ = self.cli(text, scripts=old_scripts, extra=extra)
+                self.assertEqual(old.returncode, old_code, old.stdout + old.stderr)
+                run, report = self.cli(text, extra=extra)
+                self.assertEqual(run.returncode, code, run.stdout + run.stderr)
+                self.assertIn('충돌 해소 제외 1', run.stdout)
+                confirmed = pg._subsection(report, '선언 확정')
+                self.assertEqual(confirmed.count('[#663]'), 1 if code == 2 else 0, confirmed)
+                self.assertIn(detail, confirmed)
 
     def test_f52_check_report_takes_only_corrected(self):
         # #663 선언 확정은 ignored · filtered 처분으로 풀리지 않는다(2.34.0 `_disposed` 는 라벨 글자만 봐서 ignored 한 줄로 풀렸다) —
