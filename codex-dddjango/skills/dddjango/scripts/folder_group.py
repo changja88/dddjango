@@ -1472,6 +1472,14 @@ def string_substituter(pairs: "Iterable[Tuple[str, str]]") -> "Callable[[str], s
     return lambda s: behavior_guard._sub_string(s, maps)
 
 
+def moved_names(pairs: "Iterable[Tuple[str, str]]") -> "Set[str]":
+    """옮긴 모듈의 끝 이름 — 글에 이 가운데 하나도 없는 제자리 파일은 이동이 import 를 고쳐 쓰지 않는다(`move_texts` 와
+    `anchor_diff.group_pairs` 의 같은 거름)."""
+    olds: "list[str]" = [old for old, _ in pairs]
+    return ({old.rsplit("/", 1)[1][:-3] for old in olds if old.endswith(".py")}
+            | {old.rsplit("/", 2)[1] for old in olds if old.endswith("/__init__.py")})
+
+
 def move_texts(files: "Mapping[str, str]", pairs: "Iterable[Tuple[str, str]]",
                drops: "Iterable[str]" = ()) -> "Dict[str, str]":
     """경로 → 글 트리에 이동 쌍을 적용한다(설계 8 — `apply` · `apply_to_copy` · 창 판정 · 불변식이 같은 함수를 쓴다).
@@ -1483,8 +1491,7 @@ def move_texts(files: "Mapping[str, str]", pairs: "Iterable[Tuple[str, str]]",
     moves: "dict[str, str]" = module_moves(pair_list)
     sub: "Optional[Callable[[str], str]]" = string_substituter(pair_list) if pair_list else None
     where: "dict[str, str]" = dict(pair_list)
-    names: "set[str]" = {old.rsplit("/", 1)[1][:-3] for old, _ in pair_list if old.endswith(".py")}
-    names |= {old.rsplit("/", 2)[1] for old, _ in pair_list if old.endswith("/__init__.py")}
+    names: "set[str]" = moved_names(pair_list)
     out: "dict[str, str]" = {}
     for path, text in files.items():
         new: str = where.get(path, path)

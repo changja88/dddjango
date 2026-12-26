@@ -4196,7 +4196,7 @@ _LONG_CHAIN: str = "GroupMoveGateRegression.test_long_chain_reason_and_sister_su
 _LIST_SORT: str = (
     "    return _LISTS_RE.sub(lambda m: \" · \".join(sorted(m[0].split(\" · \"))) if m[0][0] == \"`\"\n"
     "                         else repr(sorted(ast.literal_eval(m[0]))), line)\n")
-_REASON: str = 'return second if unmeasured(second) or second == first else f"{first} — 묶음 이동 따라: {second}"'
+_REASON: str = 'return second if unmeasured(second) or second == first else f"{second} — 묶음 이동 따라(첫 판정: {first})"'
 _GROUP_SCOPE_PASS: str = "**({{\"group_moves\": {0}.anchor_group_moves}} if {0}.anchor_group_moves is not None else {{}}),\n"
 # 기준선 · 귀속 변이(F4-160 · F4-162 · F4-166 · F4-226 · 2.40.0 F4-27 · F4-28 · F4-46) — (이름, scripts 파일, ((옛 글, 새 글) …),
 # 시험 파일, 붉어야 할 시험 이름).
@@ -4476,7 +4476,7 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
     ("F4-222 #16 넘김 걷음", "check-composition-root.py", ((_GROUP_SCOPE_PASS.format("config"), ""),),
      "anchor_diff_smoke.py", (_GROUP_SCOPE_WIRE,)),
     # 묶음 이동 줄 대응 — 창이 옮기거나 import 를 고쳐 쓴 파일의 줄(렌더 · 게이트가 같은 함수를 쓴다): 목록 칸 · 꾸러미 경로 · 상대 / 절대 표 ·
-    # 제자리 파일 · 인용만 바뀐 줄 · 순수 확인 · 커밋 안 한 되돌림 · `^1` 재기 · 자매 · 사유 · 멈춤.
+    # 제자리 파일 · 인용만 바뀐 줄 · 순수 확인 · 커밋 안 한 되돌림 · 커밋 안 한 창 · 홀로 CR 글 · `^1` 재기 · 자매 · 사유 · 멈춤.
     ("줄 대응: 목록 칸을 정렬하지 않음", "anchor_diff.py", ((_LIST_SORT, "    return line\n"),),
      "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
     ("줄 대응: 목록 칸을 통째로 무시", "anchor_diff.py", ((_LIST_SORT, "    return _LISTS_RE.sub('[…]', line)\n"),),
@@ -4517,14 +4517,31 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
     ("이동 따라 유입: `^1` 에 옛 자리 파일이 없으면 재지 않고 증명", "anchor_diff.py", (
         ('if kind == "파일" and unmove is None and p in facts.head and not', 'if kind == "파일" and not'),),
      "anchor_diff_smoke.py", (_MOVED + "test_lane_violation_moved_before_the_merge_stays_new",)),
+    ("이동 따라 유입: 커밋 안 한 창이면 제자리 파일을 늘 worktree 수정 중으로 봄", "anchor_diff.py", (
+        ("if c == b and c in facts.dirty and facts.head.get(c) != oid:", "if c == b and c in facts.dirty:"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_uncommitted_window_is_judged_like_a_committed_one",)),
+    ("이동 따라 유입: 이동 밖 제자리 파일도 모두 치환해 봄(홀로 CR 파일에서 traceback)", "anchor_diff.py", (
+        ("if b == c and (not any(n in before for n in names) or _LONE_CR_RE.search(before)):", "if False:"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
+    ("이동 따라 유입: 옮긴 모듈 이름이 든 홀로 CR 파일은 치환해 봄(traceback)", "anchor_diff.py", (
+        (" or _LONE_CR_RE.search(before)):", "):"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_anchor_lines_follow_the_window",)),
     ("이동 따라 유입: 첫 판정의 사유를 버림", "anchor_diff.py", ((_REASON, "return second"),),
      "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: 첫 판정의 사유를 앞에 적음", "anchor_diff.py", (
+        (_REASON, _REASON.replace("{second} — 묶음 이동 따라(첫 판정: {first})", "{first} — 묶음 이동 따라: {second}")),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: 두 판정의 사유가 같아도 두 번 적음", "anchor_diff.py", ((_REASON, _REASON.replace(" or second == first", "")),),
+     "anchor_diff_smoke.py", (_MOVED + "test_lane_edits_of_inflow_files_stay_new",)),
+    ("이동 따라 유입: 렌더가 자매 주어도 다시 봄", "anchor_diff.py", (
+        ("_subject_file(_normalize(line, roots)), has_sister)]", "_subject_file(_normalize(line, roots)), False)]"),),
+     "anchor_diff_smoke.py", (_MOVED + "test_inflow_lines_of_the_composition_root_render",)),
     ("이동 따라 유입: 렌더의 멈춤 갈래 지움(traceback)", "anchor_diff.py", (
         ("                except folder_group.FolderGroupStall as exc:\n"
          "                    print(f\"계측 실패(멈춤 의심): {GROUP_MOVES_FLAG} 이동 따라 승인 유입 판정 — {exc}\", file=sys.stderr)\n"
          "                    return 1\n", "                finally:\n                    pass\n"),),
      "anchor_diff_smoke.py", (_MOVED + "test_second_judgement_stall_is_measurement_failure",)),
-    ("이동 따라 유입: 못 잰 사유를 첫 사유 뒤에 이음", "anchor_diff.py", ((_REASON, _REASON.replace("unmeasured(second) or ", "")),),
+    ("이동 따라 유입: 못 잰 사유에도 첫 사유를 이음", "anchor_diff.py", ((_REASON, _REASON.replace("unmeasured(second) or ", "")),),
      "registry_gate_smoke.py", (_LONG_CHAIN,)),
     ("이동 따라 유입: 자매 주어도 다시 봄", "anchor_diff.py", (("not (has_sister and sister_path(c))", "True"),),
      "registry_gate_smoke.py", (_LONG_CHAIN,)),

@@ -1988,6 +1988,9 @@ class GroupMoves:
     origin: "dict[str, str]"          # C → B — 옮긴 파일 + 순수한 제자리 파일 · `still`(둘은 C = B)
 
 
+_LONE_CR_RE: "re.Pattern[str]" = re.compile(r"\r(?!\n)")
+
+
 def group_pairs(root: Path, folder: Path, anchor_sha: str, merges: "list[ApprovedMerge]",
                 legacy: "Path | None") -> GroupMoves:
     """설계 9.4 — 쌍 = 실제(병합 몫 `앵커 → T₀′` 과 레인 이동 `T₀′ → 지금` 을 이은 `A → C`) ∩ 계산(`expected_moves`).
@@ -2029,12 +2032,15 @@ def group_pairs(root: Path, folder: Path, anchor_sha: str, merges: "list[Approve
     kept: "list[str]" = [p for p in sorted(t0p) if p in now] if forward else []
     still: "set[str]" = {p for p in kept if now[p] == t0p[p]}
     stayed: "list[tuple[str, str]]" = [(p, p) for p in kept if p.endswith(".py") and p not in still]
+    names: "set[str]" = folder_group.moved_names(forward)
     texts: "dict[str, bytes]" = folder_group.blob_bytes(root, [t0p[b] for b, _c in forward + stayed if b in t0p])
     pure: "set[str]" = set()
     for b, c in forward + stayed:
         if b not in t0p or t0p[b] not in texts:
             continue
         before: str = texts[t0p[b]].decode("utf-8", "replace")
+        if b == c and (not any(n in before for n in names) or _LONE_CR_RE.search(before)):
+            continue   # 이동이 고쳐 쓸 리 없는 제자리 파일(`move_texts` 와 같은 거름) · 홀로 CR 이 든 글(치환이 줄 자리를 못 센다)은 순수가 아니다
         want: str = folder_group.rewrite_source(before, b, c, moves, sub) if c.endswith(".py") else before
         if now_bytes[c].decode("utf-8", "replace") == want:
             pure.add(c)
@@ -2155,8 +2161,10 @@ def follow_moves(attributed: "list[str]", resolved: "list[str]", pairs: "dict[st
 
 def _back_mover(group: GroupMoves, base_text: "Callable[[str], str | None]") -> "Callable[[str], str]":
     """지금 줄(이동 뒤 C 자리) → T₀′ 자리(B) 줄 — B 의 T₀′ 원문으로 낸 깊이 표(B → C)를 뒤집고(한 새 글에 옛 글 둘이면 뺀다)
-    경로 · 점 경로를 C → B 로 치환한다(검토 B1 — 승인 유입 증명은 상류 경로의 줄로 한다). 이동 전 커밋의 B 자리 줄은 그대로다.
-    앞으로 가는 치환(`_line_mover`)은 이동 뒤 커밋의 줄을 두 번 옮길 수 있어(`tide.py` → `tide/tide.py`) 쓰지 않는다."""
+    경로 · 점 경로를 C → B 로 치환한다(검토 B1 — 승인 유입 증명은 상류 경로의 줄로 한다). 이동 전 커밋의 B 자리 줄은 그대로다 —
+    단 제자리 파일(C = B)의 표는 창 앞 커밋의 줄에도 걸려, 레인이 그 import 를 묶음 쪽 다른 모듈로 바꿔 커밋했다가 되돌린 줄은 사슬에
+    계속 있던 것으로 읽힌다(끝 글 전체가 상류판의 기계 치환일 때만이라 가려지는 위반은 없다). 앞으로 가는 치환(`_line_mover`)은 이동 뒤
+    커밋의 줄을 두 번 옮길 수 있어(`tide.py` → `tide/tide.py`) 쓰지 않는다."""
     import folder_group
     forward: "list[tuple[str, str]]" = sorted(group.lane.items())
     moves: "dict[str, str]" = folder_group.module_moves(forward)
@@ -2201,7 +2209,7 @@ class Unmove:
             return "묶음 이동 뒤 내용이 이동 치환만이 아니다(레인 수정)"
         oid: "str | None" = self.base.get(b)
         if c == b and c in facts.dirty and facts.head.get(c) != oid:
-            return "worktree 수정 중"   # 커밋된 판이 상류판이 아닌 제자리 파일 — 창이 없을 때와 같다(커밋하면 다시 본다)
+            return "worktree 수정 중"   # 커밋된 판이 상류판이 아닌 제자리 파일 — 창이 고쳐 쓴 판을 이미 커밋했으면 다음 창도 커밋해야 다시 본다
         deliver: "ApprovedMerge | None" = next(
             (m for m in active if facts.blobs(m.parent1).get(b) != facts.blobs(m.sha).get(b)
              and facts.blobs(m.sha).get(b) == facts.blobs(m.parent2).get(b) == oid), None)
@@ -2225,8 +2233,9 @@ def unmove_of(root: Path, group: GroupMoves) -> Unmove:
 
 
 def moved_reason(first: str, second: str) -> str:
-    """이동 따라 다시 보고도 증명하지 못한 줄의 사유 — 첫 판정의 사유를 남기고 뒤에 잇는다. 잴 수 없어 남긴 사유는 그것만(측정 실패가 먼저다)."""
-    return second if unmeasured(second) or second == first else f"{first} — 묶음 이동 따라: {second}"
+    """이동 따라 다시 보고도 증명하지 못한 줄의 사유 — 처방이 걸리는 둘째 사유를 앞에 두고 첫 판정의 사유(흔히 창 커밋)는 뒤에 적는다. 잴 수
+    없어 남긴 사유는 그것만(측정 실패가 먼저다)."""
+    return second if unmeasured(second) or second == first else f"{second} — 묶음 이동 따라(첫 판정: {first})"
 
 
 def snapshot_reader(base: "Path | None") -> "Callable[[str], str | None] | None":

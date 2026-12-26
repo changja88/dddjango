@@ -4853,7 +4853,8 @@ _ML_WORDS: str = "application/orders/application_layer/order/use_case/tide_words
 _ML_PRIVATE: str = "from application.orders.application_layer.order.use_case.tide_words import _TideError"
 _ML_DJANGO: str = "from django.db import models"
 _ML_LANE: str = "묶음 이동 뒤 내용이 이동 치환만이 아니다(레인 수정)"
-_ML_TITLES: "tuple[tuple[str, str], ...]" = (("신규분", "신규"), ("귀속(N∖L)", "신규"), ("승인 유입", "유입"), ("이동 따라 옮긴", "옮김"))
+_ML_TITLES: "tuple[tuple[str, str], ...]" = (("신규분", "신규"), ("귀속(N∖L)", "신규"), ("승인 유입", "유입"), ("이동 따라 옮긴", "옮김"),
+                                             ("자매 플러그인 영역", "자매"))
 # 둘째 판정의 멈춤 — 묶음 이동 계산(`group_pairs`)이 끝난 뒤의 cat-file 에서만 시간 초과를 낸다(`_GM_STALL_WRAPPER` 의 뒤 갈래).
 _ML_STALL_WRAPPER: str = _GM_STALL_WRAPPER.replace("import folder_group\n", "import anchor_diff, folder_group\narmed = []\n").replace(
     'if "cat-file" in argv:', 'if armed and "cat-file" in argv:').replace(
@@ -4881,7 +4882,11 @@ _ML_CLEAN: "dict[str, str]" = {
     _ML_DS + "resolve_moon_phase.py": _ml_service("resolve_moon_phase", "moon_phase"),
     _ML_DS + "resolve_relation_a.py": _ml_service("resolve_relation_a", "relation_a"),
     _ML_DS + "resolve_relation_c.py": _ml_service("resolve_relation_c", "relation_c"),
-    _GM_FEATURE + "__init__.py": "", _ML_UC: '"""물때 읽기."""\n'}
+    _GM_FEATURE + "__init__.py": "", _ML_UC: '"""물때 읽기."""\n',
+    # 줄 끝이 LF 만이 아닌 이동 밖 파일 셋 — 레인이 고친다(`_ML_THIRD`): 홀로 CR · CR CR LF · 옮긴 모듈 이름이 든 홀로 CR(레인이 LF 로 바꿈).
+    "scripts_old/mac_lines.py": 'A: str = "1"\rB: str = "2"\rC: str = "3"\n',
+    "scripts_old/broken_lines.py": 'A: str = "가"\r\r\nB: str = "나"\r\r\nC: str = "다"\r\r\n',
+    "scripts_old/mac_names.py": 'A: str = "tide_low"\rB: str = "2"\rC: str = "3"\n'}
 # 이 파일들이 내는 줄은 모두 이 실행이 만든 것이 아니다 — 앵커부터 있거나(앵커 장난감) 승인 병합이 들인다(유입 장난감).
 _ML_OLD: "dict[str, str]" = {
     _ML_LOW: _gm_vo("tide_low", "from ...application_layer import port", f"from {_ML_SVM} import tide, moon_phase"),
@@ -4895,9 +4900,12 @@ _ML_OLD: "dict[str, str]" = {
     _ML_DS + "resolve_moon_phase.py": _ml_service("resolve_moon_phase", "moon_phase", _ML_PRIVATE),
     _ML_DS + "resolve_relation_a.py": _ml_service("resolve_relation_a", "relation_a", _ML_PRIVATE)}
 
-# 레인이 더해 창을 부르는 셋째 파일 둘.
+# 레인이 창 앞에 하는 일 — 창을 부르는 셋째 파일 둘 + 줄 끝이 LF 만이 아닌 파일 셋을 고침.
 _ML_THIRD: "dict[str, str]" = {_GM_SV + "tide_high.py": _gm_vo("tide_high"),
-                               _ML_DS + "resolve_relation_b.py": _ml_service("resolve_relation_b", "relation_b")}
+                               _ML_DS + "resolve_relation_b.py": _ml_service("resolve_relation_b", "relation_b"),
+                               "scripts_old/mac_lines.py": _ML_CLEAN["scripts_old/mac_lines.py"].replace("3", "4"),
+                               "scripts_old/broken_lines.py": _ML_CLEAN["scripts_old/broken_lines.py"].replace("다", "라"),
+                               "scripts_old/mac_names.py": _ML_CLEAN["scripts_old/mac_names.py"].replace("\r", "\n")}
 
 
 def _ml_value(source: str = "") -> str:
@@ -4969,15 +4977,19 @@ class MovedLineVerdictRegression(unittest.TestCase):
             _write(repo, ".dddjango/run-1/approved-merges.txt", "".join(f"{m} 받음\n" for m in merges))
         return folder
 
-    def window(self, repo: Path, folder: Path, files: "dict[str, str]") -> None:
-        """레인이 셋째 파일을 더해 커밋하고 끝 맞춤 묶음 창을 돌려 커밋한다."""
-        self.put(repo, files, "레인 — 셋째 파일")
+    def window(self, repo: Path, folder: Path, files: "dict[str, str]", *, commit: bool = True) -> None:
+        """레인이 셋째 파일을 더하고 끝 맞춤 묶음 창을 돌린다 — 저마다 커밋한다(`commit=False` 면 둘 다 작업 트리에만 둔다)."""
+        for rel, text in files.items():
+            _write(repo, rel, text)
+        if commit:
+            _commit_all(repo, "레인 — 셋째 파일")
         proc: subprocess.CompletedProcess[str] = subprocess.run(
             [sys.executable, str(S / "folder_group.py"), "apply", str(repo), "--run", str(folder), "--run-moves"],
             capture_output=True, text=True, env=_scrubbed_env(), check=False)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("이동 ", proc.stdout)
-        _commit_all(repo, "끝 맞춤 묶음 창")
+        if commit:
+            _commit_all(repo, "끝 맞춤 묶음 창")
 
     def toy(self, kind: str, *, window: bool = True) -> "tuple[Path, str, Path]":
         """`anchor`(옛 줄이 앵커부터) · `inflow`(승인 병합이 들임) 장난감의 새 사본 — 한 번 만든 것을 복사한다."""
@@ -5027,12 +5039,13 @@ class MovedLineVerdictRegression(unittest.TestCase):
 
     def assert_placed(self, judged: "tuple[int, list[tuple[str, str, str]], str]",
                       wanted: "tuple[tuple[str, str, str, str, str], ...]") -> None:
-        """(규칙, 주어 경로, 줄 속 글, 칸, 바로 밑 글) — 그 줄이 있고 그 칸에만 있으며 ↳ 글이 맞는가(글이 같은 줄이 여럿이면 모두)."""
+        """(규칙, 주어 경로, 줄 속 글, 칸, 바로 밑 글) — 그 줄이 있고 그 칸에만 있으며 ↳ 글이 맞는가(글이 같은 줄이 여럿이면 모두 · `\\n` 으로
+        끝나는 바로 밑 글은 그 줄의 끝까지 맞아야 한다)."""
         for rule, subject, text, place, note in wanted:
             with self.subTest(rule=rule, subject=subject.rsplit("/", 1)[-1], place=place):
                 hits: "list[tuple[str, str, str]]" = [r for r in judged[1] if r[1].startswith(f"[{rule}] {subject}:") and text in r[1]]
                 self.assertEqual({r[0] for r in hits}, {place}, "\n".join(" | ".join(r) for r in judged[1]))
-                self.assertEqual([r[2] for r in hits if note not in r[2]], [], note)
+                self.assertEqual([r[2] for r in hits if note not in r[2] + "\n"], [], note)
 
     def test_anchor_lines_follow_the_window(self) -> None:
         # 앵커부터 있던 줄 — 창이 #668 · #292 목록의 차례를 뒤집고, 꾸러미 꼴 import 의 꾸러미 경로를 바꾸고, 상대 인용의 깊이를 바꾼다. 상대
@@ -5094,11 +5107,21 @@ class MovedLineVerdictRegression(unittest.TestCase):
                     ("#292", _ML_WORDS, f"(`{_ML_DS}relation/resolve_relation_a.py` · ", "유입", moved + _ML_WORDS)))
 
     def test_inflow_lines_of_the_composition_root_render(self) -> None:
-        # 다른 scope 렌더(#16)도 같은 자리를 쓴다 — 상류가 들인 유스케이스의 #653, 창은 그 파일의 import 한 줄만 고쳐 쓴다.
-        got = self.judge(*self.toy("inflow"), "렌더16")
+        # 다른 scope 렌더(#16)도 같은 자리를 쓴다 — 상류가 들인 유스케이스의 #653, 창은 그 파일의 import 한 줄만 고쳐 쓴다. 자매(web)가 있는
+        # 저장소에서 같은 창이 고쳐 쓴 web 파일의 줄은 다시 보지 않아 자매 절에 남는다(유입으로 옮기지 않는다).
+        web: str = "web/application/tide_board/tide_page.py"
+        repo, anchor, trunk = self.start("composition", {
+            **_ML_CLEAN, ".dddjango-web/keep": "x\n",
+            "manage.py": 'import os\n\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.local")\n'})
+        merge: str = self.merge(repo, trunk, {_ML_UC: _ML_OLD[_ML_UC], web: _ML_OLD[_ML_UC].replace("물때 읽기", "물때 화면")})
+        folder: Path = self.approve(repo, anchor, merge)
+        self.window(repo, folder, _ML_THIRD)
+        self.assertIn(".tide.tide_low import TideLow", (repo / web).read_text(encoding="utf-8"))
+        got = self.judge(repo, anchor, folder, "렌더16")
         self.assertEqual(got[0], 0, got[2])
-        self.assertEqual({(p, line.split(" ")[0], line.split(" ")[1]) for p, line, _n in got[1]}, {("유입", "[#653]", _ML_UC + ":N:")}, got[2])
-        self.assertTrue(all("묶음 이동 따라 " + _ML_UC in note for _p, _line, note in got[1]), got[2])
+        self.assertEqual({(p, line.split(" ")[0], line.split(" ")[1]) for p, line, _n in got[1]},
+                         {("유입", "[#653]", _ML_UC + ":N:"), ("자매", "[#653]", web + ":N:")}, got[2])
+        self.assert_placed(got, (("#653", _ML_UC, "", "유입", "묶음 이동 따라 " + _ML_UC),))
 
     def test_lane_edits_of_inflow_files_stay_new(self) -> None:
         # 과짝 — 상류가 들인 파일을 레인이 창 뒤에 고친 꼴마다 그 파일의 줄은 신규다. import 차례만 바꾼 것(정렬 맞춤 창)도 «글자까지 같음» 이
@@ -5128,9 +5151,25 @@ class MovedLineVerdictRegression(unittest.TestCase):
                     ("#668", _ML_LIST, "", "신규", "귀속 유지: 레인 커밋 수정 "),
                     ("#668", _ML_PACK, f"['{_ML_SVM}.tide']", "신규", "귀속 유지: 레인 커밋 수정 "),
                     ("#2", _ML_UC, "`django.db`", "신규", "귀속 유지: 레인 커밋 수정 "),
-                    ("#2", _GM_SV + "tide/tide.py", "`django.db`", "신규", f" — 묶음 이동 따라: {_ML_LANE}"),
+                    ("#2", _GM_SV + "tide/tide.py", "`django.db`", "신규", f"↳ 귀속 유지: {_ML_LANE} — 묶음 이동 따라(첫 판정: 비머지 커밋 경유 "),
                     ("#292", _ML_WORDS, f"`{_GM_SV}tide/tide_high.py`", "신규", "귀속 유지: "),
-                    ("#668", _ML_BACK, "", "신규", "귀속 유지: worktree 수정 중"),
+                    ("#668", _ML_BACK, "", "신규", "↳ 귀속 유지: worktree 수정 중\n"),
+                    ("#1", _GM_SV + "tide/tide_low.py", "`....application_layer`", "유입", "묶음 이동 따라 " + _ML_LOW)))
+
+    def test_uncommitted_window_is_judged_like_a_committed_one(self) -> None:
+        # 커밋하지 않는 실행 — 창이 작업 트리에만 있다. HEAD 의 제자리 파일은 상류판 그대로라 `worktree 수정 중` 으로 남기지 않는다. 과짝: 창이
+        # 고쳐 쓴 화면에 레인이 (커밋 없이) 도메인 import 를 더하면 그 화면의 줄은 신규다.
+        repo, anchor, folder = self.toy("inflow", window=False)
+        self.window(repo, folder, _ML_THIRD, commit=False)
+        self.edit(repo, _ML_BACK, "\n\nKEEP_0", f"\nfrom {_ML_SVM}.moon_phase import MoonPhase\n\nMORE: object = MoonPhase\nKEEP_0")
+        for tool in ("렌더", "게이트"):
+            with self.subTest(tool=tool):
+                got = self.judge(repo, anchor, folder, tool)
+                self.assertEqual({r[1].split(": ")[0] for r in got[1] if r[0] == "신규"}, {f"[#668] {_ML_BACK}"}, got[2])
+                self.assert_placed(got, (
+                    ("#668", _ML_BACK, f"'{_ML_SVM}.moon_phase'", "신규", "↳ 귀속 유지: worktree 수정 중\n"),
+                    ("#668", _ML_LIST, f"['{_ML_DSM}.relation.resolve_relation_a', '{_ML_DSM}.resolve_moon_phase']", "유입", "묶음 이동 따라 " + _ML_LIST),
+                    ("#2", _ML_UC, "`django.db`", "유입", "묶음 이동 따라 " + _ML_UC),
                     ("#1", _GM_SV + "tide/tide_low.py", "`....application_layer`", "유입", "묶음 이동 따라 " + _ML_LOW)))
 
     def test_second_judgement_stall_is_measurement_failure(self) -> None:
@@ -5147,14 +5186,19 @@ class MovedLineVerdictRegression(unittest.TestCase):
     def test_two_merges_keep_the_owner_of_the_cause(self) -> None:
         # 병합 둘 — ① 첫 병합이 들인 위반 화면을 상류가 고쳐 둘째 병합으로 보냈는데 레인이 충돌을 제 판(창이 고쳐 쓴 옛 위반)으로 풀었다: 신규.
         # ② 화면은 아무도 안 고쳤고 옆 모듈이 원인인 줄(상호작용) — 원인을 레인이 넣었으면 신규, 상류가 넣었으면 유입. ③ 상류가 들인 줄의
-        # 원인을 레인이 제 값 객체로 갈아 끼웠는데 글이 그대로면 유입이다(한계 — 창이 없을 때와 같은 답).
+        # 원인을 레인이 제 값 객체로 갈아 끼웠는데 글이 그대로면 유입이다(한계 — 창이 없을 때와 같은 답). ④ 레인이 상류 화면의 import 를 묶음과
+        # 이름이 같은 모듈로 바꿔 커밋했다가 되돌린 줄도 유입이다(한계 — 창이 없으면 신규다 · `_back_mover` 의 표가 창 앞 커밋의 줄에도 걸린다 ·
+        # 끝 글 전체가 상류판의 기계 치환이라 가려지는 위반은 없다).
         orders: str = "application/orders/driven_layer/django_orders/"
-        lane_page, up_page, swap_page = (_GM_FEATURE + f"tide_{who}_page.py" for who in ("lane", "up", "swap"))
+        lane_page, up_page, swap_page, flip_page = (_GM_FEATURE + f"tide_{who}_page.py" for who in ("lane", "up", "swap", "flip"))
         repo, anchor, trunk = self.start("two-merges", {
             **_ML_CLEAN, **{orders + f"tide_{who}.py": _ml_value() for who in ("lane", "up", "swap")},
             lane_page: _ml_value_page("tide_lane"), up_page: _ml_value_page("tide_up")})
         first: str = self.merge(repo, trunk, {_ML_LIST: _ml_page(_ML_LOW_PAIR), orders + "tide_up.py": _ml_value("moon_phase"),
-                                              orders + "tide_swap.py": _ml_value("moon_phase"), swap_page: _ml_value_page("tide_swap")})
+                                              orders + "tide_swap.py": _ml_value("moon_phase"), swap_page: _ml_value_page("tide_swap"),
+                                              flip_page: _ml_page((_ML_SVM, "tide_low"))})
+        self.put(repo, {flip_page: _ml_page((f"{_ML_SVM}.tide", "Tide"))}, "레인이 화면을 다른 값으로 바꿈")
+        self.put(repo, {flip_page: _ml_page((_ML_SVM, "tide_low"))}, "레인이 되돌림")
         folder: Path = self.approve(repo, anchor, first)
         self.window(repo, folder, {**_ML_THIRD, orders + "tide_lane.py": _ml_value("moon_phase"),
                                    _GM_SV + "star_x.py": _gm_vo("star_x"), orders + "tide_swap.py": _ml_value("star_x")})
@@ -5166,10 +5210,11 @@ class MovedLineVerdictRegression(unittest.TestCase):
                 got = self.judge(repo, anchor, folder, tool)
                 self.assertEqual(got[0], 2, got[2])
                 self.assert_placed(got, (
-                    ("#668", _ML_LIST, f"['{_ML_SVM}.tide.tide_low']", "신규", f"묶음 이동 따라: 유입 증명 실패(뒤 승인 머지 {second[:12]} 의 ^2 에 없음)"),
-                    ("#668", lane_page, "", "신규", "묶음 이동 따라: 상호작용 미증명"),
+                    ("#668", _ML_LIST, f"['{_ML_SVM}.tide.tide_low']", "신규", f"↳ 귀속 유지: 유입 증명 실패(뒤 승인 머지 {second[:12]} 의 ^2 에 없음) — "),
+                    ("#668", lane_page, "", "신규", "↳ 귀속 유지: 상호작용 미증명 — 묶음 이동 따라(첫 판정: "),
                     ("#668", up_page, "", "유입", "상호작용"),
-                    ("#668", swap_page, "", "유입", "묶음 이동 따라 " + swap_page)))
+                    ("#668", swap_page, "", "유입", "묶음 이동 따라 " + swap_page),
+                    ("#668", flip_page, f"['{_ML_SVM}.tide']", "유입", "묶음 이동 따라 " + flip_page)))
 
     def test_lane_violation_moved_before_the_merge_stays_new(self) -> None:
         # 과짝(이중 원인) — 레인이 먼저 창으로 옮긴 자리에 같은 위반을 넣었고, 병합은 상류판(같은 위반)을 옛 자리로 받고, 둘째 창이 그것을 다시
@@ -5191,7 +5236,7 @@ class MovedLineVerdictRegression(unittest.TestCase):
             with self.subTest(tool=tool):
                 got = self.judge(repo, anchor, folder, tool)
                 self.assertEqual(got[0], 2, got[2])
-                self.assert_placed(got, (("#2", _GM_SV + "tide/tide_low.py", "`django.db`", "신규", "묶음 이동 따라: 유입 증명 실패(이중 원인)"),))
+                self.assert_placed(got, (("#2", _GM_SV + "tide/tide_low.py", "`django.db`", "신규", "↳ 귀속 유지: 유입 증명 실패(이중 원인) — "),))
 
 
 def _main() -> int:
