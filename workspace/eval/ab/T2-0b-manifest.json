@@ -367,6 +367,7 @@
     "codex": {
       "checked": 35,
       "mismatch": [
+        "codex-dddjango/.codex-plugin/plugin.json",
         "codex-dddjango/skills/architecture-api/references/final.md",
         "codex-dddjango/skills/dddjango-design-architect/SKILL.md",
         "codex-dddjango/skills/dddjango/SKILL.md",
@@ -778,7 +779,7 @@
       "files": {
         ".agents/plugins/marketplace.json": "bc134ae724e1e23019506c756bc3d2a0e6dfdc25f7dbaf55881e7edf173457f9",
         ".claude-plugin/marketplace.json": "2ab8baa47e88eb8fd0b51644b7e1e422c6e3f194520476db4ee1b1a8a693c4c4",
-        "codex-dddjango/.codex-plugin/plugin.json": "8863317c20d22340fc2e4508789b87e123ae715b1bdc467958d08c751e878ca6",
+        "codex-dddjango/.codex-plugin/plugin.json": "a0f3fefad42152e77e4bb5a0926a7e59f095b98e4b42261ef3c43c5be891d0ff",
         "codex-dddjango/skills/architecture-api/SKILL.md": "9c84f2980580cf67385b1b3905693f0db364a6796903a67242698be27ac64c03",
         "codex-dddjango/skills/architecture-api/references/final.md": "99778e692cfe2ba57c74b3e893f5ddfcb7fac18fbca81278a15137517c67db7c",
         "codex-dddjango/skills/architecture-db/SKILL.md": "b1560b89855acd55e0722ddd0ad7e808b4679adb899d1b75364bb4ffe8521e1d",
@@ -812,7 +813,7 @@
         "codex-dddjango/skills/implementation-django/references/final.md": "455118a85120830d2dc36bfe8f4d63efd398dca9ac711b42085767baa223f03d",
         "codex-dddjango/skills/implementation-python/SKILL.md": "0174757ef864c0072ea2dcce511ea15dc43525cd66466b656adfd4de9f0f159b",
         "codex-dddjango/skills/implementation-python/references/final.md": "1f4478a6524fee722042945a7954a997cbff78b31287cab9c098d5fe1385d004",
-        "dddjango/.claude-plugin/plugin.json": "d08e0ac3030bd2a2145804ebe4a6e0bc8c3649e63aed917e576b62c1233db764",
+        "dddjango/.claude-plugin/plugin.json": "88cdd60e5aeff971d5cc38e943fdcf557852f3a20d70395f98f0f776fd62cc10",
         "dddjango/agents/acceptance-tester.md": "38cd2023dfd3e30e4669b63f38ded791172ce9d3456c22586cd96bdac91f4c75",
         "dddjango/agents/coder.md": "5c171f9de6cbd7bef833caf540c777a6ee101e93c723e38ac7e050897060bc0f",
         "dddjango/agents/design-architect.md": "6629283042009d672c1a017bf58d68bceff856479c8f995f4661c1e0b54b66a3",
@@ -854,7 +855,7 @@
         ".agents/plugins/marketplace.json"
       ],
       "n_files": 66,
-      "tree_sha256": "05e08f34ed245abed56d739667d46d915683d35a1dbed67b6a43e511ad6d31ec",
+      "tree_sha256": "2724ab6306ef6b2b902df632fdf287bdc6bf2ac81bc8a9cb23735c9e34a1012e",
       "why": "절차서가 **부르는 것들**. 서브에이전트 정의와 규범 산문(`references/final.md`)이 여기 있다 — 그중 ninja §6.1·§6.2 와 ddd §3.2 는 파일럿 이관 대상 클러스터 그 자체다. 절차서만 동결하고 이것들을 두면 봉투만 봉인하고 내용물을 열어 둔 것이다. 산문이 런 사이에 바뀌면 세 암이 같은 규범을 상대한 것이 아니게 되고, `coder.md` 한 줄이 바뀌면 처치와 무관하게 산출물이 달라진다."
     },
     "preregistration": {
@@ -871,7 +872,7 @@
     "protocol": {
       "files": {
         "Makefile": "ef5280bbcd00be3d41e4762f3fa7ba0406ff18772d3a5255b26e35ac62a62d29",
-        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "646a698339c0973389594326df8df0f01aeebcebb6aafdddcb6337767e210e2e",
+        "workspace/design/2026-08-20-ontology-t2-0b-design.md": "dff8a5f18da53ced1142b40d9f5ba906f1acf301c7bb13d0cd152aa278925850",
         "workspace/plan/2026-08-12-bc-rebuild-protocol.md": "a1e7f8bad155639a73040b99ece36dbea18bc1e6d90c43fc01619bb28b36fb7f",
         "workspace/plan/templates/request-template.md": "91e36658afbe86279053f2da2f66ea310f50439bf0121ba86fa6ade164441c0f",
         "workspace/tools/openapi_shape.py": "ea564e3b0ce0550352935b7a572f93dfae404f1a1d24f0fd9d4acf6dc4bc4932",
@@ -886,7 +887,7 @@
         "workspace/design/2026-08-20-ontology-t2-0b-design.md"
       ],
       "n_files": 6,
-      "tree_sha256": "312a7c2369a4f9779a334f2dccfe1ba91d258a477c2e602d5726b79477ae2c33",
+      "tree_sha256": "c67db6d8526b87a4aa2a40f80ba620fe26edae398487294bda5ad6cbda0767eb",
       "why": "**전이 의존** — 발주문이 «그대로 따르라»고 가리키는 판형과, 인수 판정이 부르는 도구와, 게이트를 배선하는 Makefile. 이 중 하나만 바뀌어도 모델이 받는 요청문·허용 범위·STOP 규약·shape 합격 여부·실런 진입 조건이 바뀐다. 그런데 대조는 글롭에 든 것만 재전개하므로, 봉인 밖이면 그 변경은 드리프트가 아니었다(레인 AU 발견 4)."
     },
     "queries": {
@@ -999,8 +1000,8 @@
     "n_files": 51
   },
   "plugin_versions": {
-    "claude": "2.46.13",
-    "codex": "2.46.13"
+    "claude": "2.46.14",
+    "codex": "2.46.14"
   },
   "schema": "t2-0b-manifest/1",
   "schemas": {
@@ -1028,8 +1029,8 @@
     "source-claude": "2b0fa20b774772bf196e9ee50f73ff22d1161bd1117d2d20f32902ee3973ec51",
     "source-codex": "2b0fa20b774772bf196e9ee50f73ff22d1161bd1117d2d20f32902ee3973ec51"
   },
-  "sealed_commit": "3024a6e821d7ecaea7027bfd9eac37834b36c4c3",
-  "self_sha256": "e501613ddb6649d4eddd7726deb03532ae41f34fde0f615ecac415ea8b0883e5",
+  "sealed_commit": "9d545f9dea626b63377f8dfb218f07bb070754fb",
+  "self_sha256": "a853b0410365c55c3d7627fa5fde6422a0f949122a8dfcab1597458a2214671a",
   "status": "draft",
   "switch_space": {
     "DJR_EXPERIMENT_RUN_ID": [
