@@ -5239,6 +5239,120 @@ class MovedLineVerdictRegression(unittest.TestCase):
                 self.assert_placed(got, (("#2", _GM_SV + "tide/tide_low.py", "`django.db`", "신규", "↳ 귀속 유지: 유입 증명 실패(이중 원인) — "),))
 
 
+class LoginRequired401AnchorRegression(unittest.TestCase):
+    """현장 보고 밖 C16 · A16 ① — 이미 401 을 BC 오류로 돌려주던 코드는 그대로 두는 동안 앵커 기존분이고, 그 줄(#63
+    `bc-authentication-failure`)이 새로 어긋난 선언을 가리지 않는다. #125 줄 끝의 까닭은 catch · `AuthenticationError` 의 import
+    경로만 바뀌어도 그대로라 기존분이 신규분으로 뜨지 않는다. 재료는 `api_error_backstop_matrix` 의 C16 · F4-192 장난감이다."""
+
+    CTRL: str = "application/lesson/driving_layer/controller.py"
+    ERRORS: str = "application/lesson/driving_layer/api/bc_error_schema.py"
+    EXCEPTIONS: str = "application/lesson/domain_layer/lesson/exception/"
+
+    def setUp(self) -> None:
+        import api_error_backstop_matrix as matrix
+        self.matrix = matrix
+        temp: "tempfile.TemporaryDirectory[str]" = tempfile.TemporaryDirectory(prefix="login-required-401-")
+        self.addCleanup(temp.cleanup)
+        self.td: Path = Path(temp.name)
+
+    def swap(self, source: str, *edits: "tuple[str, str]") -> str:
+        for old, new in edits:
+            self.assertEqual(source.count(old), 1, old)
+            source = source.replace(old, new)
+        return source
+
+    def lane(self, name: str, script: Path, anchor: "dict[str, str]", work: "dict[str, str | None]",
+             *flags: str) -> "tuple[int, str]":
+        """앵커 커밋 위에 레인 변경(None = 지움)을 얹고 그 검사기를 code-json `--anchor` 로 돈다."""
+        repo: Path = self.td / name
+        for rel, source in {**self.matrix.C16_FILES, **anchor}.items():
+            _write(repo, rel, source)
+        self.assertEqual(_git(repo, "init", "-q").returncode, 0)
+        sha: str = _commit_all(repo, "anchor")
+        for rel, change in work.items():
+            if change is None:
+                (repo / rel).unlink()
+            else:
+                _write(repo, rel, change)
+        _commit_all(repo, "lane")
+        args: "list[str]" = [a for a in self.matrix.openapi_args() if a != self.matrix.TARGET_DIR]
+        return _run(script, repo, [*args, *flags, "--anchor", sha])
+
+    @staticmethod
+    def kinds(out: str, title: str) -> "list[str]":
+        """절의 #63 줄마다 `<분류> <operation 이름>` — 같은 분류가 둘이면 둘."""
+        return sorted(f"{m.group(1)} {m.group(2)}" for line in _section(out, title)
+                      if (m := re.match(r"\[#63\] \S+:\d+: ([a-z-]+): \S+:\d+:(\w+) ", line)))
+
+    def test_c16_kept_401_is_existing_and_renamed_or_added_one_is_new(self) -> None:
+        base: str = self.matrix.C16_CONTROLLER
+        head, operation = base.split("@router.get(")
+        kept: str = "bc-authentication-failure get_lesson_controller"
+        renamed_error: "tuple[str, str]" = ("LessonLoginRequiredError", "LessonSignInRequiredError")
+        cases: "dict[str, tuple[dict[str, str], int, list[str], list[str]]]" = {
+            "그대로 둠": ({self.CTRL: "# 줄 밀기\n" + base}, 0, [], [kept]),
+            "함수 이름 바꿈": ({self.CTRL: self.swap(base, ("def get_lesson_controller(", "def read_lesson("))}, 2,
+                         ["bc-authentication-failure read_lesson"], []),
+            "오류 클래스 이름 바꿈": ({self.CTRL: base.replace(*renamed_error), self.ERRORS: self.matrix.C16_ERRORS.replace(*renamed_error)},
+                             2, [kept], []),
+            "새 operation": ({self.CTRL: base + "\n\n@router.get(" + self.swap(
+                operation, ("def get_lesson_controller(", "def peek_lesson("), ('"/{lesson_id}"', '"/{lesson_id}/peek"'))}, 2,
+                ["bc-authentication-failure peek_lesson"], [kept]),
+        }
+        for name, (work, code, new, existing) in cases.items():
+            with self.subTest(name):
+                got, out = self.lane(name, OPENAPI, {}, work)
+                self.assertEqual((got, self.kinds(out, "신규분"), self.kinds(out, "앵커 기존분")), (code, new, existing), out)
+
+    def test_c16_kept_401_does_not_hide_a_newly_broken_declaration(self) -> None:
+        base: str = self.matrix.C16_CONTROLLER
+        response: str = self.matrix.C16_RESPONSE
+        kept: str = "bc-authentication-failure get_lesson_controller"
+        undeclared: str = self.swap(base, (response, "response={200: dict, 404: LessonNotFoundError}"))
+        cases: "dict[str, tuple[str, str, int, list[str]]]" = {
+            "401 선언만 지움": (base, undeclared, 2, ["missing-response get_lesson_controller"]),
+            "401 선언을 틀린 스키마로": (base, self.swap(base, ("401: LessonLoginRequiredError", "401: LessonNotFoundError")), 2,
+                               ["wrong-response-schema get_lesson_controller"]),
+            "빠진 선언을 바로 적음": (undeclared, base, 0, []),
+        }
+        for name, (anchor, work, code, new) in cases.items():
+            with self.subTest(name):
+                got, out = self.lane(name, OPENAPI, {self.CTRL: anchor}, {self.CTRL: work})
+                self.assertEqual((got, self.kinds(out, "신규분"), self.kinds(out, "앵커 기존분")), (code, new, [kept]), out)
+        with self.subTest("response= 를 못 읽게 바꿈"):
+            unread: str = self.swap(base, (response, "response={200: dict, 404: LessonNotFoundError, **COMMON}"),
+                                    ("router = Router()\n", "COMMON = dict([(401, LessonLoginRequiredError)])\nrouter = Router()\n"))
+            got, out = self.lane("unread", OPENAPI, {}, {self.CTRL: unread})
+            self.assertEqual(got, 1, out)
+            self.assertIn("required response mapping overwrite 분석 불능", out)
+
+    def test_a16_note_does_not_turn_an_existing_line_new_when_only_import_paths_change(self) -> None:
+        reraise: str = self.matrix.F4192_CONTROLLER
+        ninja_import: str = "from ninja.errors import AuthenticationError, HttpError\n"
+        project_import: str = "from ninja.errors import HttpError\nfrom framework.ninja.auth_error import AuthenticationError\n"
+        project: str = self.swap(reraise, (ninja_import, project_import))
+        moved: "dict[str, str | None]" = {
+            self.CTRL: self.swap(reraise, ("exception.lesson_login_required import", "exception.login_required import")),
+            self.EXCEPTIONS + "lesson_login_required.py": None,
+            self.EXCEPTIONS + "login_required.py": self.matrix.F4192_LOGIN_REQUIRED}
+        cases: "dict[str, tuple[dict[str, str], dict[str, str | None], tuple[str, ...], str]]" = {
+            "예외 모듈만 옮김": ({self.CTRL: reraise}, moved, (), self.matrix.AUTH_FAILURE_NOTE),
+            "예외 모듈만 옮김 · 이름이 같은 다른 승인 값": ({self.CTRL: reraise}, moved, ("--auth-failure", self.matrix.AUTH_FAILURE_OTHER_PATH),
+                                           self.matrix.AUTH_FAILURE_PATH_NOTE),
+            "출처만 프로젝트 재수출에서 ninja 로": (
+                {self.CTRL: project, "framework/ninja/auth_error.py":
+                    "from ninja.errors import AuthenticationError as AuthenticationError\n"}, {self.CTRL: reraise}, (), self.matrix.AUTH_FAILURE_NOTE),
+            "출처만 프로젝트 클래스에서 ninja 로": (
+                {self.CTRL: project, "framework/ninja/auth_error.py": "class AuthenticationError(Exception):\n    pass\n"},
+                {self.CTRL: reraise}, (), self.matrix.AUTH_FAILURE_NOTE),
+        }
+        for name, (anchor, work, flags, note) in cases.items():
+            with self.subTest(name):
+                got, out = self.lane(name, CONTRACT, anchor, work, *flags)
+                self.assertEqual((got, _section(out, "신규분"), len(_section(out, "앵커 기존분"))), (0, set(), 2), out)
+                self.assertTrue(any(line.startswith("[#125] ") and line.endswith(note) for line in _section(out, "앵커 기존분")), out)
+
+
 def _main() -> int:
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(case) for case in (
         BaselineBcArgvRegression, EmptyScopeBcRegression, BcSelectorPartitionRegression, SisterAnchorRegression,
@@ -5246,7 +5360,7 @@ def _main() -> int:
         BcRenamePairingRegression, RenamedBcBaselineRegression, AnchorSnapshotEscapeRegression,
         SnapshotLinkHelperRegression, HiddenSnapshotRegression, BaselineLadderHoldsRegression,
         ViolationSinkRegression, NewScopeApiModuleRegression, GroupMovesScopeRenderRegression,
-        MovedLineVerdictRegression))
+        MovedLineVerdictRegression, LoginRequired401AnchorRegression))
     result = unittest.TextTestRunner(verbosity=2).run(
         suite)
     if not result.wasSuccessful():

@@ -4321,6 +4321,7 @@ _GROUP_SCOPE_INFLOW: str = (
     "                split = _InflowSplit([], {})\n"
 )
 _MOVED: str = "MovedLineVerdictRegression."
+_LOGIN_401: str = "LoginRequired401AnchorRegression."
 _LONG_CHAIN: str = "GroupMoveGateRegression.test_long_chain_reason_and_sister_subject_after_the_window"
 _LIST_SORT: str = (
     "    return _LISTS_RE.sub(lambda m: \" · \".join(sorted(m[0].split(\" · \"))) if m[0][0] == \"`\"\n"
@@ -4786,6 +4787,19 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
          '    crashed: "list[str]" = list(unmeasured)\n'),),
      "registry_gate_smoke.py", (_PARSE_FAIL + "test_a_changed_file_unreadable_on_both_sides_is_a_measurement_failure",
                                 _PARSE_FAIL + "test_c_rule_and_grouping")),
+    # 현장 보고 밖 C16 · A16 ① — 남아 있는 401 이 새 어긋남을 가리지 않는다 · #125 줄 끝의 까닭은 import 경로에 매이지 않는다.
+    ("C16 401 이면 선언 대조를 건너뜀(기준선)", "check-openapi-error-declaration.py", (
+        ("        if status in uncertain:\n            raise UsageError(\n                \"required response mapping overwrite",
+         "        if status == 401:\n            continue\n"
+         "        if status in uncertain:\n            raise UsageError(\n                \"required response mapping overwrite"),),
+     "anchor_diff_smoke.py", (_LOGIN_401 + "test_c16_kept_401_does_not_hide_a_newly_broken_declaration",)),
+    ("A16 까닭에 잡은 예외의 경로를 적음", "check-api-error-controller-contract.py", (
+        ("한 문장만 둔다\"\n    )\n", "한 문장만 둔다\" + (f\" (지금 {caught.origin})\" if caught is not None else \"\")\n    )\n"),),
+     "anchor_diff_smoke.py", (_LOGIN_401 + "test_a16_note_does_not_turn_an_existing_line_new_when_only_import_paths_change",)),
+    ("A16 까닭을 ninja 것일 때만 붙임", "check-api-error-controller-contract.py", (
+        ("""    if "'AuthenticationError'" not in "".join(map(ast.dump, handler.body)):\n""",
+         "    if AUTHENTICATION_ERROR not in {b.origin for b in _operation_import_bindings(operation).values()}:\n"),),
+     "anchor_diff_smoke.py", (_LOGIN_401 + "test_a16_note_does_not_turn_an_existing_line_new_when_only_import_paths_change",)),
 )
 
 

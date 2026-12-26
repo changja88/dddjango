@@ -12023,6 +12023,23 @@ class PortVerbHintRegression(_CheckerToyCase):
             for line, name, first in ((21, "answer_style", "answer"), (24, "run_choice", "run"), (27, "request_halt", "request"))])
 
 
+class LoginRequired401Regression(unittest.TestCase):
+    """현장 보고 밖 C16 · A16 ① — 401 을 BC 오류로 직접 돌려주는 #63 줄과 #125 줄 끝의 까닭. 사례는 `api_error_backstop_matrix` 가 갖고
+    (이름 앞머리 `c16-` · `a16-`), 여기서는 `--scripts` 폴더(변이 사본)의 검사기로 그 사례를 돈다."""
+
+    def failures(self, cases: "list[backstop_matrix.Case]", prefix: str) -> "list[str]":
+        picked: "list[backstop_matrix.Case]" = [case for case in cases if case.name.startswith(prefix)]
+        self.assertTrue(picked)
+        with patch.object(backstop_matrix, "CHECKER_DIR", SCRIPTS):
+            return [detail for ok, detail, _tracebacks in map(backstop_matrix.run_case, picked) if not ok]
+
+    def test_direct_bc_401_is_one_line_and_declaration_checks_still_run(self) -> None:
+        self.assertEqual(self.failures(backstop_matrix.login_required_401_cases(), "c16-"), [])
+
+    def test_unexempted_reraise_line_says_why(self) -> None:
+        self.assertEqual(self.failures(backstop_matrix.f496_cases(), "a16-"), [])
+
+
 # 변이 — (이름, 검사기 파일, ((옛 글, 새 글), …), 붉어야 할 시험 클래스). 옛 글은 그 파일에 정확히 한 번 있어야 한다.
 # 고침을 옛 코드로 되돌린 것 하나씩과, 설계 검토 · 구현 검토가 짚은 조건을 하나씩 무른 것.
 _CI_FILE: str = "check-context-isolation.py"
@@ -12076,6 +12093,10 @@ _C13_VERBS: str = (
     '              "get", "hold", "judge", "measure", "pick", "plan", "preview", "protect", "put", "recount",\n'
     '              "report", "restart", "resume", "return", "revise", "start", "stop", "view"}')
 _EC_FILE: str = "check-error-centralization.py"
+_OD_FILE: str = "check-openapi-error-declaration.py"
+_L4_DIRECT: tuple[str, ...] = ("LoginRequired401Regression.test_direct_bc_401_is_one_line_and_declaration_checks_still_run",)
+_L4_NOTE: tuple[str, ...] = ("LoginRequired401Regression.test_unexempted_reraise_line_says_why",)
+_L4_SUFFIX: str = '" — 위 401 반환을 걷으면 이 줄도 없어진다" if status == 401 else ""'
 _SC: str = "SharedCodeRegression."
 _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]], ...] = (
     ("F4-182 캐시만 남음 조건 뺌", "business_vocab.py", (
@@ -12902,6 +12923,23 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
     ("F4-226 승인 없는 합류가 끼어도 증명 길로 숨김(N3 진부분집합 조건 걷음)", _EC_FILE, (
         ("            hidden_by_dynamic = set(owner_bcs) < set(approved) and all(\n", "            hidden_by_dynamic = all(\n"),),
      (_SC + "test_owner_hidden_by_dynamic_shape_keeps_the_runtime_proof_path",)),
+    ("C16 401 직접 반환 줄 걷음", _OD_FILE, (("        if status == 401:\n", "        if False:\n"),), _L4_DIRECT),
+    ("C16 401 이면 선언 대조를 건너뜀", _OD_FILE, (
+        ("        if status in uncertain:\n            raise UsageError(\n                \"required response mapping overwrite",
+         "        if status == 401:\n            continue\n"
+         "        if status in uncertain:\n            raise UsageError(\n                \"required response mapping overwrite"),),
+     _L4_DIRECT),
+    ("C16 누락 줄의 덧글을 모든 status 에", _OD_FILE, (
+        ('"response=에서 누락" + (' + _L4_SUFFIX + ")", '"response=에서 누락 — 위 401 반환을 걷으면 이 줄도 없어진다"'),), _L4_DIRECT),
+    ("C16 틀린 선언 줄의 덧글 걷음", _OD_FILE, (
+        ('(현재 {_schema_set_text(declared_paths)})" + (' + _L4_SUFFIX + ")", '(현재 {_schema_set_text(declared_paths)})"'),), _L4_DIRECT),
+    ("A16 까닭 걷음", _CC_FILE, (("            shown + note,\n", "            shown,\n"),), _L4_NOTE),
+    ("A16 까닭을 다른 raise 에도", _CC_FILE, (
+        ("""    if "'AuthenticationError'" not in "".join(map(ast.dump, handler.body)):\n""", "    if False:\n"),), _L4_NOTE),
+    ("A16 경로 다름 까닭 걷음", _CC_FILE, (
+        ("if caught is not None and caught.origin not in auth_failures else ():", "if False else ():"),), _L4_NOTE),
+    ("A16 승인된 예외에도 경로가 다르다고 함", _CC_FILE, (
+        ("if caught is not None and caught.origin not in auth_failures else ():", "if caught is not None else ():"),), _L4_NOTE),
 )
 
 

@@ -11,7 +11,8 @@ module의 수동 OpenAPI 후처리를 차단한다.
 오류를 누가 보내든 모두 적는다. 루트 API 모듈의 정해진 클래스 하나(a) · 플러그인 정본과 프로젝트
 표(b) · 그 꼴이 없을 때 operation 마다 «경로 앞 오류가 문서에 없다»(c) · 프로젝트 미들웨어 답 ↔
 표(d) · `openapi_extra` 머리 보충(e) · 주입 응답 머리 ↔ 머리 보충(f) · 직접 반환하지 않는 4xx·5xx
-광고(g, code 레인)를 본다.
+광고(g, code 레인)를 본다. code 레인은 operation 이 401 을 BC 오류로 직접 돌려주는 것도 막는다(h — 401 은 «로그인이
+필요함» 하나이고 Ninja 가 낸다 · `response=` 선언과 무관).
 
 종료코드: 0=clean, 1=사용/분석 오류, 2=blocker.
 구조화 레코드: DJR_FINDINGS_JSON=<경로> 지정 시 findings.py(공용 모듈)가 JSON lines 를
@@ -2709,6 +2710,20 @@ def _response_findings(
 
     findings: list[Finding] = []
     for status, returned in sorted(requirements.items()):
+        if status == 401:
+            # h — 고칠 길은 선언이 아니라 반환이다. 선언 대조는 그대로 돈다(기존 401 을 두는 동안 새로 어긋난 선언을 놓치지 않게).
+            findings.append(
+                Finding(
+                    operation.relative_path,
+                    operation.decorator.lineno,
+                    "bc-authentication-failure",
+                    f"{operation.identity} 가 status 401 을 BC 오류 {_schema_set_text(returned)} 로 직접 돌려준다 — 401 은 «로그인이 필요함» "
+                    "하나이고 Ninja 가 낸다. 로그인이 필요함이면 slot 10 «인증 실패(Ninja 401)» 로 승인받아(`--auth-failure`) 그 예외의 catch 를 "
+                    "`raise AuthenticationError()` 한 문장으로 두고(catch 가 없으면 유스케이스가 예외로 알린다) `response=` 에서 401 을 뺀다 · "
+                    "틀린 비밀번호 같은 자격 거절이면 401 · 403 이 아닌 승인 status(기본 409)의 업무 오류로 답한다(implementation-django-ninja §4.1 · §6.2)",
+                    symbol=operation.function.name,
+                )
+            )
         if status in uncertain:
             raise UsageError(
                 "required response mapping overwrite 분석 불능: "
@@ -2726,7 +2741,7 @@ def _response_findings(
                     operation.decorator.lineno,
                     "missing-response",
                     f"{operation.identity} 직접 반환 오류 status {status}가 "
-                    "response=에서 누락",
+                    "response=에서 누락" + (" — 위 401 반환을 걷으면 이 줄도 없어진다" if status == 401 else ""),
                     symbol=operation.function.name,
                 )
             )
@@ -2751,7 +2766,7 @@ def _response_findings(
                     operation.decorator.lineno,
                     "wrong-response-schema",
                     f"{operation.identity} status {status}는 직접 반환하는 오류 타입 그대로 "
-                    f"{_schema_set_text(returned)} 선언 필요 (현재 {_schema_set_text(declared_paths)})",
+                    f"{_schema_set_text(returned)} 선언 필요 (현재 {_schema_set_text(declared_paths)})" + (" — 위 401 반환을 걷으면 이 줄도 없어진다" if status == 401 else ""),
                     symbol=operation.function.name,
                 )
             )

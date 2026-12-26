@@ -682,6 +682,8 @@ class Case:
     allowed_arg_issues: frozenset[str] = frozenset()
     # 주면 stdout 의 위반 줄 규칙 번호(`[#N]` — ⓓ 후보 빼고) 모음이 이것과 같아야 한다(순서 무관 · 줄 수 그대로).
     expected_rules: tuple[str, ...] | None = None
+    # 주면 출력에 이 글자가 없어야 한다.
+    forbidden_fragment: str = ""
 
 
 VIOLATION_RULE: Final = re.compile(r"^\s*\[(#\d+)\]", re.MULTILINE)
@@ -7725,6 +7727,12 @@ F496_OPENAPI_MISMATCH: Final = "직접 반환 BC 오류와 response= 선언 계�
 F4192_AUTH_FAILURE: Final = "application.lesson.domain_layer.lesson.exception.lesson_login_required.LessonLoginRequired"
 F4192_CATCH_RAISE: Final = "raise inside managed catch"
 F4192_CONTRACT: Final = "managed catch must directly construct FrameworkErrorSchema and return Status"
+# 현장 보고 밖 A16 ① — 비켜지지 못한 #125 줄 끝에 붙는 까닭(판정은 그대로). 앞은 비켜지는 조건 전부, 뒤는 이름이 같고 원 경로만 다른 승인 값.
+AUTH_FAILURE_NOTE: Final = (" — Ninja 401 로 내려면 `--auth-failure` 로 승인된(slot 10 «인증 실패(Ninja 401)» 행) 자기 BC 예외 하나를 "
+                            "`as` 없이 잡고 `ninja.errors` 의 `raise AuthenticationError()` 한 문장만 둔다")
+AUTH_FAILURE_OTHER_PATH: Final = "application.lesson.domain_layer.course.exception.lesson_login_required.LessonLoginRequired"
+AUTH_FAILURE_PATH_NOTE: Final = (f" — `--auth-failure` {AUTH_FAILURE_OTHER_PATH} 와 이 catch 의 import 경로가 다르다"
+                                 "(같은 예외면 둘 다 정의한 모듈 경로로 적는다)")
 F4192_LOGIN_REQUIRED: Final = "class LessonLoginRequired(Exception):\n    pass\n"
 F4192_CONTROLLER: Final = """from ninja import Router, Status
 from ninja.errors import AuthenticationError, HttpError
@@ -7922,7 +7930,7 @@ return result""", 1, F496_PREDICATE, "guard · 호출 뒤 다른 이름")
 
     def auth(name: str, source: str, flags: tuple[str, ...], code: int, fragment: str, note: str,
              rules: tuple[str, ...] | None = None, profile_args: tuple[str, ...] | None = None,
-             arg_issues: frozenset[str] = frozenset()) -> None:
+             arg_issues: frozenset[str] = frozenset(), forbidden: str = "") -> None:
         files = with_files(
             ("application/lesson/domain_layer/lesson/exception/lesson_login_required.py", F4192_LOGIN_REQUIRED),
             ("application/lesson/driving_layer/controller.py", source),
@@ -7930,7 +7938,7 @@ return result""", 1, F496_PREDICATE, "guard · 호출 뒤 다른 이름")
         )
         args = (*(controller_args() if profile_args is None else profile_args), *flags)
         cases.append(Case(name, files, controller, args, code, fragment, note=note, expected_rules=rules,
-                          allowed_arg_issues=arg_issues))
+                          allowed_arg_issues=arg_issues, forbidden_fragment=forbidden))
 
     def arm(text: str) -> str:
         if auth_arm not in F4192_CONTROLLER:
@@ -7986,6 +7994,17 @@ return result""", 1, F496_PREDICATE, "guard · 호출 뒤 다른 이름")
          "--auth-failure 의 BC 가 --error-bc 밖", "BC 소속")
     auth("f4192-auth-failure-duplicate", F4192_CONTROLLER, (*auth_flags, *auth_flags), 1, "반복 인자 중복: --auth-failure", "중복",
          arg_issues=frozenset({"duplicate:--auth-failure"}))
+    # A16 ① — 비켜지지 못한 까닭. 줄 끝에 붙고 판정은 위 사례 그대로다.
+    caught = "raise inside managed catch: except LessonLoginRequired"
+    auth("a16-note-no-flag", F4192_CONTROLLER, (), 2, caught + ":" + AUTH_FAILURE_NOTE + "\n", "승인 값 없음", rules=("#125",))
+    auth("a16-note-other-path", F4192_CONTROLLER, ("--auth-failure", AUTH_FAILURE_OTHER_PATH), 2, caught + ":" + AUTH_FAILURE_PATH_NOTE + "\n",
+         "이름이 같고 원 경로만 다른 승인 값", rules=("#125",))
+    auth("a16-note-approved-as", arm("    except LessonLoginRequired as exc:\n        raise AuthenticationError()\n"), auth_flags, 2,
+         caught + " as exc:" + AUTH_FAILURE_NOTE + "\n", "승인된 예외를 `as` 로 잡음 — 경로가 다르다고 하지 않는다", rules=("#125",))
+    auth("a16-note-tuple", arm("    except (LessonLoginRequired, LessonMissing):\n        raise AuthenticationError()\n"),
+         auth_flags, 2, AUTH_FAILURE_NOTE + "\n", "튜플 catch", rules=("#125",))
+    auth("a16-no-note-other-raise", arm('    except LessonLoginRequired:\n        raise HttpError(401, "Unauthorized")\n'), auth_flags, 2,
+         F4192_CATCH_RAISE, "다른 raise 에는 까닭을 붙이지 않는다", rules=("#125",), forbidden="Ninja 401 로 내려면")
     # C-8 — 차분 없는 code 프로필 선점 실행의 안내 한 줄(auto 는 무변 — C-7 바이트 비교가 박는다).
     preempt_files = with_files(("application/lesson/driving_layer/api/legacy/__init__.py", ""),
                                ("application/lesson/driving_layer/api/legacy/legacy_controller.py", F496_LEGACY_TREE_FINDING),
@@ -8051,10 +8070,130 @@ class LessonController:
     return cases
 
 
+# 현장 보고 밖 C16 — 401 은 «로그인이 필요함» 하나이고 Ninja 가 낸다(사용자 결정 2026-12-26). 컨트롤러가 BC 오류로 401 을 직접
+# 돌려주면 선언과 무관하게 #63 한 줄이고, 선언 대조(`response=`)는 그대로 돈다.
+C16_ERRORS: Final = LESSON_ERROR_OUT.replace('    CONFLICT = "lesson_conflict"\n', '''    CONFLICT = "lesson_conflict"
+    LOGIN_REQUIRED = "lesson_login_required"
+    WRONG_PASSWORD = "lesson_wrong_password"
+''') + '''
+
+class LessonLoginRequiredError(LessonErrorSchema):
+    code: LessonErrorCode = LessonErrorCode.LOGIN_REQUIRED
+    title: str = "Login required"
+    status: int = 401
+    detail: str = "Login is required."
+
+
+class LessonWrongPasswordError(LessonErrorSchema):
+    code: LessonErrorCode = LessonErrorCode.WRONG_PASSWORD
+    title: str = "Wrong password"
+    status: int = 401
+    detail: str = "The password does not match."
+'''
+C16_RESPONSE: Final = "response={200: dict, 401: LessonLoginRequiredError, 404: LessonNotFoundError}"
+C16_ARM: Final = "        error = LessonLoginRequiredError()\n        return Status(401, error)\n"
+C16_CONTROLLER: Final = f"""from http import HTTPStatus
+
+from ninja import Router, Status
+from ninja.errors import AuthenticationError
+from application.lesson.application_layer.use_cases import LessonMissing, get_lesson
+from application.lesson.domain_layer.lesson.exception.lesson_login_required import LessonLoginRequired
+from application.lesson.domain_layer.lesson.exception.lesson_wrong_password import LessonWrongPassword
+from application.lesson.driving_layer.api.bc_error_schema import (
+    LessonLoginRequiredError,
+    LessonNotFoundError,
+    LessonWrongPasswordError,
+)
+
+LOGIN_REQUIRED: int = 401
+router = Router()
+
+
+@router.get("/{{lesson_id}}", {C16_RESPONSE})
+def get_lesson_controller(request, lesson_id: int):
+    try:
+        lesson = get_lesson(lesson_id)
+    except LessonMissing:
+        error = LessonNotFoundError()
+        return Status(error.status, error)
+    except LessonLoginRequired:
+{C16_ARM}    return lesson
+"""
+C16_FILES: Final = {
+    **CONTROLLER_FILES,
+    **PRE_ROUTE_PIECES,
+    "application/lesson/driving_layer/api/bc_error_schema.py": C16_ERRORS,
+    "application/lesson/domain_layer/lesson/exception/lesson_login_required.py": F4192_LOGIN_REQUIRED,
+    "application/lesson/domain_layer/lesson/exception/lesson_wrong_password.py": "class LessonWrongPassword(Exception):\n    pass\n",
+    "application/lesson/driving_layer/controller.py": C16_CONTROLLER,
+}
+C16_ORIGIN: Final = "application.lesson.driving_layer.api.bc_error_schema."
+C16_TAIL: Final = (" 로 직접 돌려준다 — 401 은 «로그인이 필요함» 하나이고 Ninja 가 낸다. 로그인이 필요함이면 slot 10 «인증 실패(Ninja 401)» 로 "
+                   "승인받아(`--auth-failure`) 그 예외의 catch 를 `raise AuthenticationError()` 한 문장으로 두고(catch 가 없으면 유스케이스가 "
+                   "예외로 알린다) `response=` 에서 401 을 뺀다 · 틀린 비밀번호 같은 자격 거절이면 401 · 403 이 아닌 승인 status(기본 409)의 "
+                   "업무 오류로 답한다(implementation-django-ninja §4.1 · §6.2)\n")
+C16_LINE: Final = "가 status 401 을 BC 오류 " + C16_ORIGIN + "LessonLoginRequiredError" + C16_TAIL
+C16_DECLARATION_NOTE: Final = " — 위 401 반환을 걷으면 이 줄도 없어진다"
+
+
+def login_required_401_cases() -> list[Case]:
+    """C16 — 401 을 BC 오류로 직접 돌려주는 꼴마다 #63 한 줄 · 고친 꼴 셋(Ninja 401 · 409 · 401 없음)은 0."""
+    openapi = "check-openapi-error-declaration.py"
+    cases: list[Case] = []
+
+    def c16(name: str, edits: tuple[tuple[str, str], ...], code: int, fragment: str, note: str, rules: tuple[str, ...] = (),
+            forbidden: str = "", errors: str = C16_ERRORS, args: tuple[str, ...] | None = None) -> None:
+        source = C16_CONTROLLER
+        for old, new in edits:
+            if source.count(old) != 1:
+                raise ValueError(f"c16(): 갈아 끼울 자리가 한 곳이 아니다 — {name}: {old!r}")
+            source = source.replace(old, new, 1)
+        files = {**C16_FILES, "application/lesson/driving_layer/api/bc_error_schema.py": errors,
+                 "application/lesson/driving_layer/controller.py": source}
+        cases.append(Case(name, files, openapi, openapi_args() if args is None else args, code, fragment, note=note,
+                          expected_rules=rules, forbidden_fragment=forbidden))
+
+    one = ("#63",)
+    without_401 = (C16_RESPONSE, "response={200: dict, 404: LessonNotFoundError}")
+    reraise = (C16_ARM, "        raise AuthenticationError()\n")
+    c16("c16-literal", (), 2, C16_LINE, "red-first · `Status(401, error)` + 바른 선언", one)
+    c16("c16-field-value", ((C16_ARM, C16_ARM.replace("401", "error.status")),), 2, C16_LINE, "red-first · 칸 기본값 401", one)
+    c16("c16-module-constant", ((C16_ARM, C16_ARM.replace("401", "LOGIN_REQUIRED")),), 2, C16_LINE, "red-first · 모듈 상수", one)
+    c16("c16-http-status", ((C16_ARM, C16_ARM.replace("401", "HTTPStatus.UNAUTHORIZED")),), 2, C16_LINE, "red-first · 표준 상수", one)
+    c16("c16-two-arms", (
+        (C16_RESPONSE, C16_RESPONSE.replace("401: LessonLoginRequiredError", "401: LessonLoginRequiredError | LessonWrongPasswordError")),
+        (C16_ARM, C16_ARM + "    except LessonWrongPassword:\n        error = LessonWrongPasswordError()\n        return Status(401, error)\n")),
+        2, "가 status 401 을 BC 오류 " + C16_ORIGIN + "LessonLoginRequiredError | " + C16_ORIGIN + "LessonWrongPasswordError" + C16_TAIL,
+        "red-first · 두 갈래(로그인 필요 · 틀린 비밀번호)가 한 줄에", one)
+    c16("c16-none-path", ((
+        "    try:\n        lesson = get_lesson(lesson_id)\n    except LessonMissing:\n        error = LessonNotFoundError()\n"
+        "        return Status(error.status, error)\n    except LessonLoginRequired:\n" + C16_ARM,
+        "    lesson = get_lesson(lesson_id)\n    if lesson is None:\n" + C16_ARM),
+        (C16_RESPONSE, "response={200: dict, 401: LessonLoginRequiredError}")), 2, C16_LINE, "red-first · catch 없는 None 길", one)
+    c16("c16-undeclared", (without_401,), 2,
+        "직접 반환 오류 status 401가 response=에서 누락" + C16_DECLARATION_NOTE + "\n", "선언 누락 줄도 그대로 선다", one * 2)
+    c16("c16-wrong-schema", ((C16_RESPONSE, C16_RESPONSE.replace("401: LessonLoginRequiredError", "401: LessonNotFoundError")),), 2,
+        f"{C16_ORIGIN}LessonLoginRequiredError 선언 필요 (현재 {C16_ORIGIN}LessonNotFoundError)" + C16_DECLARATION_NOTE + "\n",
+        "틀린 선언 줄도 그대로 선다", one * 2)
+    c16("c16-404-undeclared-has-no-note", (without_401, reraise, ("404: LessonNotFoundError", "409: LessonNotFoundError")), 2,
+        "직접 반환 오류 status 404가 response=에서 누락\n", "401 아닌 누락 줄에는 덧글이 없다", one * 2, forbidden="401 반환을 걷으면")
+    c16("c16-advertised-only", (reraise,), 2, "LessonLoginRequiredError 선언에 직접 BC 오류 반환 없음\n", "반환은 고치고 광고만 남김 — 있던 줄 하나", one,
+        forbidden="bc-authentication-failure")
+    c16("c16-ninja-401-ok", (without_401, reraise), 0, "", "고친 꼴 — 로그인이 필요함은 Ninja 401")
+    c16("c16-refusal-409-ok", (
+        (C16_RESPONSE, "response={200: dict, 404: LessonNotFoundError, 409: LessonWrongPasswordError}"),
+        (C16_ARM, "        raise AuthenticationError()\n    except LessonWrongPassword:\n        error = LessonWrongPasswordError()\n"
+                  "        return Status(error.status, error)\n")),
+        0, "", "고친 꼴 — 틀린 비밀번호는 409 업무 오류", errors=C16_ERRORS.replace(
+            'title: str = "Wrong password"\n    status: int = 401', 'title: str = "Wrong password"\n    status: int = 409'))
+    c16("c16-auto-quiet", (), 0, "", "auto 는 반환을 읽지 않는다(code 레인 몫)", args=(TARGET_DIR, "--error-profile", "auto"))
+    return cases
+
+
 # ── C-7(2.23.1 불변식): #15 출력은 새 두 꼴이 «호출의 결과 · 별칭 · 호출 대입 이름» 을 주어로 삼은 실행에서만 바뀐다 —
 # 2.23.0(배포 커밋 고정)과 같은 픽스처에서 나란히 돌려, 다른 실행은 옛 출력에 두 분석 불능 글 가운데 하나가 있어야 한다.
 # 예외는 차분 없는 code 프로필 선점 실행의 `안내:` 한 줄과, #62 «한정» 문면을 «자기 BC 도메인 예외» 로 고친 것(F4-103 —
-# 판정 무변 · 옛 출력의 옛 문면을 새 문면으로 바꿔 대조한다)이다.
+# 판정 무변 · 옛 출력의 옛 문면을 새 문면으로 바꿔 대조한다), #125 줄 끝의 까닭(A16 ① — 판정 무변 · 새 출력에서 걷고 대조한다)이다.
 RELEASED_2230_COMMIT: Final = "2f95885b"
 F496_PREEMPTION_NOTE: Final = "[check-api-error-controller-contract] 안내: 트리 진단이 먼저 서서"
 F4103_CATCH62_OLD: Final = "catch must be direct own-BC application/domain exception"
@@ -8092,6 +8231,7 @@ def controller_invariant_failures(cases: list[Case]) -> list[str]:
             if "auto" not in case.checker_args:
                 new_stdout = "".join(line for line in new.stdout.splitlines(keepends=True)
                                      if not line.startswith(F496_PREEMPTION_NOTE))
+            new_stdout = new_stdout.replace(AUTH_FAILURE_NOTE, "")
             old_stdout = old.stdout.replace(F4103_CATCH62_OLD, F4103_CATCH62_NEW)
             if (old.returncode, old_stdout, old.stderr) == (new.returncode, new_stdout, new.stderr):
                 continue
@@ -8189,6 +8329,8 @@ def run_case(case: Case) -> tuple[bool, str, int]:
     output = f"{completed.stdout}\n{completed.stderr}"
     tracebacks = output.count("Traceback (most recent call last):")
     fragment_matches = not case.expected_fragment or case.expected_fragment in output
+    if case.forbidden_fragment and case.forbidden_fragment in output:
+        fragment_matches = False
     rules = tuple(sorted(VIOLATION_RULE.findall(completed.stdout)))
     rules_match = case.expected_rules is None or rules == tuple(sorted(case.expected_rules))
     passed = completed.returncode == case.expected_exit and fragment_matches and rules_match
@@ -8196,6 +8338,7 @@ def run_case(case: Case) -> tuple[bool, str, int]:
         return True, "", tracebacks
     return False, (
         f"[{case.name}] expected exit={case.expected_exit}, fragment={case.expected_fragment!r}, "
+        f"forbidden={case.forbidden_fragment!r}, "
         f"rules={case.expected_rules!r}; actual rules={rules!r} "
         f"actual exit={completed.returncode}\nstdout:\n{completed.stdout or '<empty>'}\n"
         f"stderr:\n{completed.stderr or '<empty>'}"
@@ -8631,6 +8774,7 @@ def main() -> int:
         *openapi_cases(),
         *success_cases(),
         *f496_cases(),
+        *login_required_401_cases(),
         *pre_route_cases(),
     ]
     passed = 0

@@ -59,8 +59,9 @@ overlap 절 — #62·#474 는 handler 행, ⓓ#125 는 route 함수 def 행 좌�
   `raise AuthenticationError`(원 경로 `ninja.errors.AuthenticationError` · 인자 없음 · `from` 없음 또는 `from None`)이면
   행6(#125 catch 안 `raise`)과 계약 줄(`managed catch must directly construct FrameworkErrorSchema and return Status`)을
   비켜 준다 — 그 raise 는 Ninja 기본 401 을 그대로 낸다. 그 밖(`--auth-failure` 없음 · 다른 예외 · 튜플 · `as` · 인자 ·
-  `HttpError(401)` · `NotAuthenticated` · 다른 문장과 섞임 · `from exc`)은 그대로 위반이다. 잡는 예외의 뜻과 «인증 틀 있는
-  operation 에서만» 은 기계 밖이다(slot 10 승인 · 리뷰어 몫).
+  `HttpError(401)` · `NotAuthenticated` · 다른 문장과 섞임 · `from exc`)은 그대로 위반이다. 원 경로만 다르거나
+  승인 값이 없으면 red 줄이 그것을 덧붙여 말한다(판정은 그대로). 잡는 예외의 뜻과 «인증 틀 있는 operation 에서만» 은
+  기계 밖이다(slot 10 승인 · 리뷰어 몫).
 
 호출 앞 입력 검사(2026-11-09 F4-130 · 사용자 결정 «나.» — code-json code lane):
   쓰임새 호출(뿌리 이름이 자기 BC `composition_root` · `application_layer` import 인 호출 · 응용 층 자료 생성 `*Command` · `*Query` ·
@@ -2498,6 +2499,7 @@ def _append_finding(
     node: ast.AST,
     category: str,
     *,
+    note: str = "",
     rule: str | None = None,
     overlap_line: int | None = None,
     requires_static_error_shape: bool = False,
@@ -2518,7 +2520,7 @@ def _append_finding(
             parsed.relative_path,
             lineno,
             category,
-            shown,
+            shown + note,
             rule=rule,
             symbol=_node_symbol(node),
             overlap_line=overlap_line,
@@ -4378,6 +4380,21 @@ def _auth_failure_reraise(
     return raised_binding is not None and raised_binding.origin == AUTHENTICATION_ERROR
 
 
+def _auth_failure_note(operation: Operation, handler: ast.ExceptHandler, auth_failures: frozenset[str]) -> str:
+    """`raise AuthenticationError` 가 비켜지지 않은 까닭(판정은 그대로) — 이름이 같고 원 경로가 다른 승인 값, 아니면 비켜지는 조건 전부.
+    줄 끝에 붙이고, 코드의 import 경로에 따라 붙었다 떨어지지 않게 글자로만 고른다 — 달라지면 앵커 기존분이 신규분으로 뜬다."""
+    if "'AuthenticationError'" not in "".join(map(ast.dump, handler.body)):
+        return ""
+    caught = operation.body_bindings.get(handler.type.id) if isinstance(handler.type, ast.Name) else None
+    for value in sorted(auth_failures) if caught is not None and caught.origin not in auth_failures else ():
+        if value.rsplit(".", 1)[-1] == caught.origin.rsplit(".", 1)[-1]:
+            return f" — `--auth-failure` {value} 와 이 catch 의 import 경로가 다르다(같은 예외면 둘 다 정의한 모듈 경로로 적는다)"
+    return (
+        " — Ninja 401 로 내려면 `--auth-failure` 로 승인된(slot 10 «인증 실패(Ninja 401)» 행) 자기 BC 예외 하나를 `as` 없이 잡고 "
+        "`ninja.errors` 의 `raise AuthenticationError()` 한 문장만 둔다"
+    )
+
+
 def _analyze_try(
     operation: Operation,
     node: ast.Try,
@@ -4467,6 +4484,7 @@ def _analyze_try(
                 operation.parsed,
                 handler,
                 "raise inside managed catch",
+                note=_auth_failure_note(operation, handler, auth_failures),
                 rule="#125",
                 overlap_line=operation.node.lineno,
             )
