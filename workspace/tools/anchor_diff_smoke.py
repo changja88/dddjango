@@ -3488,7 +3488,7 @@ class AnchorSnapshotEscapeRegression(unittest.TestCase):
                         "kind": "violation", "severity": "error"}
 
         def fake(target, sink=None, git_root=None, only=None, unclassifiable=None,
-                 committed=False, git_base=None, git_tip=None, causes=None):
+                 committed=False, git_base=None, git_tip=None, causes=None, notes=None):
             current: bool = Path(target).name == "current"                         # web 줄은 현재 쪽에만(= 귀속 후보)
             return {"check-context-isolation.py": 2 if current else 0}, ({line} if current else set()), ([record] if current else []), set()
         for kind, want_code, sister in (("plain", 0, True), ("escape", 2, False)):

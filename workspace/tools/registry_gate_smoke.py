@@ -706,7 +706,7 @@ class SisterGateRegression(unittest.TestCase):
         # 검사기 실행 경계만 대역. 실제 archive·주어 매칭·분할·출력·sidecar를 실행한다.
         records = []
         def run(target, sink=None, git_root=None, only=None, unclassifiable=None,
-                committed=False, git_base=None, git_tip=None, causes=None):
+                committed=False, git_base=None, git_tip=None, causes=None, notes=None):
             current = target.name == "current"
             lines = set()
             recs = []
