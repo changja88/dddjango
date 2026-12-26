@@ -50,7 +50,9 @@ G2 를 통과할 수 없었다(같은 게이트를 다른 레인은 «해석»�
   신규 줄을 모두 «이동 따라 옮긴 기존분» 절로 옮긴다(exit 밖 · 보고 · 빚 · 승인 유입이 먼저). 산출물 폴더의
   `build_anchor` 가 `--anchor` 와 다른 커밋이거나 `approved-merges.txt` 가 승인 머지 목록과 다르면 진단이 없는 실행도
   사용 오류다. 쌍 계산의 git 읽기가 멈추면 stderr `계측 실패(멈춤 의심): …` · exit 1. flag 가 없으면 출력은 이 채널
-  도입 전과 같다.
+  도입 전과 같다. 따라가기 뒤에도 남은 줄의 주어가 이동이 옮긴 파일 · import 를 고쳐 쓴 파일이거나 그 글이 옮긴 경로를 인용하면
+  이동 전 자리의 글로 승인 유입을 한 번 더 본다 — 묶음 창이 없었을 때와 같은 판정이다(자매 주어는 빼고 · registry_gate 와 같음).
+  창 뒤에 글이 더 바뀐 파일의 줄은 신규로 남는다 — 정렬 맞춤 창이 import 차례만 바꾼 파일도 그렇다.
 - 라인 대조는 registry_gate 와 같은 정규화만 한다: 절대 경로 echo 제거·라인번호
   `:N` 치환 — 경로 «파싱»을 하지 않는다.
 - 앵커 · 승인 유입 측정 사본은 임시 뿌리 `<기본 임시 폴더>/dddjango/` 아래 주인 표식(`owner.json`)이 붙은 폴더에
@@ -1788,22 +1790,28 @@ class _InflowSplit:
     failures: "dict[str, str]" = field(default_factory=dict)                # 커밋 sha → 왜 못 쓰는가
     renders: int = 0                                                        # 서로 다른 트리를 잰 수
     folders: "set[str]" = field(default_factory=set)                        # 주어가 폴더인 유입 줄(F4-162 · 표기만)
+    trees: "dict[str, tuple[Sample, _Baseline | None, str | None]]" = field(default_factory=dict)  # 트리 → 측정(두 판정이 같이 씀)
 
 
 def _approved_inflow_split(
     *, root: Path, anchor_sha: str, head_sha: str, merges: "list[ApprovedMerge]", new: "list[str]",
     roots: "tuple[str, ...]", td: Path, script: Path, argv: "list[str]", path_flags: "frozenset[str]",
-    baseline_collects_all: bool, chain: "list[ChainCommit]",
+    baseline_collects_all: bool, chain: "list[ChainCommit]", out: "_InflowSplit | None" = None,
+    unmove: "Unmove | None" = None,
 ) -> _InflowSplit:
     """빚 매칭 뒤 남은 «신규» 줄을 «승인 유입 ⊔ 신규(귀속 유지)» 로 가른다 — 어떤 줄도 버리지 않는다.
 
     승인 유입(ℓ) ⟺ PathFacts.classify(p) ∈ {파일, 상호작용} ∧ ∃M: L(ℓ, M) ∧ after_merge_check(ℓ, M) 통과
       L = ℓ ∈ R(M^2) ∧ ( [파일 ∧ M^1 에 p 항목 없음] ∨ [M^1 렌더가 완결 ∧ ℓ ∉ R(M^1)] )
       R(S) = 커밋 S 의 git archive 사본(사본 밖 심링크 없음)에서 같은 검사기·같은 argv 로 돌린 기준선 사다리 줄 집합
-      완결 = 사다리 1칸(조정 없는 selector 렌더)이 섰고 ∧ (exit 0 ∨ baseline_collects_all)"""
-    out: _InflowSplit = _InflowSplit([], {})
+      완결 = 사다리 1칸(조정 없는 selector 렌더)이 섰고 ∧ (exit 0 ∨ baseline_collects_all)
+    `unmove` 면 `new` 는 이 실행의 묶음 이동이 주어 파일을 옮겼거나 그 import 를 고쳐 썼거나, 주어는 두고 줄이 인용한 경로만 바꾼 줄이다
+    (`Unmove.takes`) — 주어 판정은 `Unmove.judge`(T₀′ 자리 B), R 의 줄과 ℓ 은 모두 `unmove.back` 으로 되돌린 글로 견준다(registry_gate
+    `_provenance_split` 과 같은 식). `out` 에 이어 적는다."""
+    out = out if out is not None else _InflowSplit([], {})
     active: "list[ApprovedMerge]" = sorted((m for m in merges if m.participates), key=lambda m: m.position or 0)
-    by_tree: "dict[str, tuple[Sample, _Baseline | None, str | None]]" = {}
+    by_tree: "dict[str, tuple[Sample, _Baseline | None, str | None]]" = out.trees
+    unmoved: "dict[str, Sample]" = {}   # 트리 → 줄을 되돌린 측정(unmove 때만 — `Unmove.back` 이 읽는 `<검사기> :: <줄>` 꼴)
     tree_cache: "dict[str, str]" = {}
 
     def tree_of(sha: str) -> str:
@@ -1847,6 +1855,10 @@ def _approved_inflow_split(
         out.measured.setdefault(sha, base)
         if failure is not None:
             out.failures.setdefault(sha, failure)
+        if unmove is not None and got.lines is not None:
+            if t not in unmoved:
+                unmoved[t] = Sample(frozenset(unmove.back(f"{script.name} :: {k}") for k in got.lines), got.partial)
+            got = unmoved[t]
         return got, base
 
     def sample(sha: str) -> Sample:
@@ -1874,10 +1886,13 @@ def _approved_inflow_split(
         if p is None:
             out.retained[line] = "주어 경로 없음"
             continue
-        judged: "tuple[str, ApprovedMerge | None] | str" = facts.classify(p)
+        judged: "tuple[str, ApprovedMerge | None] | str" = (
+            facts.classify(p) if unmove is None else unmove.judge(p, facts, active))
         if isinstance(judged, str):
             out.retained[line] = judged   # registry_gate 와 같은 사유 글자(같은 함수)
             continue
+        if unmove is not None:
+            key, p = unmove.back(f"{script.name} :: {key}"), unmove.origin[p]
         kind: str
         deliver: "ApprovedMerge | None"
         kind, deliver = judged
@@ -1896,7 +1911,8 @@ def _approved_inflow_split(
             if key not in incoming.lines:
                 continue
             note: "str | None" = None
-            if kind == "파일" and p in facts.head and not exists_at(m.parent1, p):
+            # 이동 따라 판정에서는 이 지름길을 쓰지 않는다 — 레인 쪽 직전에 그 파일이 새 자리에 있었을 수 있다(그때는 ^1 도 잰다).
+            if kind == "파일" and unmove is None and p in facts.head and not exists_at(m.parent1, p):
                 note = "^1 에 주어 파일 없음"   # 주어 파일이 레인 쪽 직전 트리에 없었다 — 그 파일 주어의 같은 줄은 거기서 날 수 없다
             else:
                 lane: Sample
@@ -1915,7 +1931,9 @@ def _approved_inflow_split(
                 break
             after = after or reason
         if proven is not None:
-            out.inflow.append((line, proven[0], kind, proven[1]))
+            moved: str = f"묶음 이동 따라 {p}" if unmove is not None else ""
+            out.inflow.append((line, proven[0], kind, " · ".join(x for x in (proven[1], moved) if x)))
+            out.retained.pop(line, None)
             if facts.is_dir(p):
                 out.folders.add(line)
         elif after is not None:
@@ -1958,13 +1976,16 @@ def group_folder_error(root: Path, folder: Path, anchor: "str | None", approved:
 
 @dataclass
 class GroupMoves:
-    """설계 9.4 재료 — 쌍(앵커 → 지금 · 계산 안) · 계산 밖 실제 쌍 · 레인 이동(T₀′ → 지금 · 계산 안) · T₀′ 지문 · 순수 레인 이동."""
+    """설계 9.4 재료 — 쌍(앵커 → 지금 · 계산 안) · 계산 밖 실제 쌍 · 레인 이동(T₀′ → 지금 · 계산 안) · T₀′ 지문. 뒤 셋(`pure` · `still` ·
+    `origin`)은 승인 유입을 이동 전 자리에서 다시 보는 재료다(`pure` 는 줄 대응의 꾸러미 경로 글에도 쓴다)."""
 
     pairs: "dict[str, str]"
     dropped: "dict[str, str]"
     lane: "dict[str, str]"            # T₀′ 경로 B → 지금 경로 C(계산 안 — 병합이 들인 새 파일 포함)
     base: "dict[str, str]"            # T₀′ 경로 → blob
-    pure: "set[str]"                  # 지금 글이 T₀′ 글에 같은 이동의 import 기계 치환만 한 C
+    pure: "set[str]"                  # 지금 글이 글자까지 T₀′ 글의 같은 이동 import 기계 치환인 C — 옮긴 파일 · 제자리 파일 · `still`
+    still: "set[str]"                 # T₀′ 글 그대로인 제자리 파일(글이 옮긴 경로를 인용하는 줄만 다시 본다)
+    origin: "dict[str, str]"          # C → B — 옮긴 파일 + 순수한 제자리 파일 · `still`(둘은 C = B)
 
 
 def group_pairs(root: Path, folder: Path, anchor_sha: str, merges: "list[ApprovedMerge]",
@@ -2004,19 +2025,38 @@ def group_pairs(root: Path, folder: Path, anchor_sha: str, merges: "list[Approve
     forward: "list[tuple[str, str]]" = sorted(lane.items())
     moves: "dict[str, str]" = folder_group.module_moves(forward)
     sub = folder_group.string_substituter(forward) if forward else None
-    texts: "dict[str, bytes]" = folder_group.blob_bytes(root, [t0p[b] for b in lane if b in t0p])
+    # 옮긴 모듈을 import 하는 파일은 자리가 그대로여도 이동이 import 를 고쳐 쓴다 — 옮긴 파일과 같은 자(글 = 기계 치환)로 본다.
+    kept: "list[str]" = [p for p in sorted(t0p) if p in now] if forward else []
+    still: "set[str]" = {p for p in kept if now[p] == t0p[p]}
+    stayed: "list[tuple[str, str]]" = [(p, p) for p in kept if p.endswith(".py") and p not in still]
+    texts: "dict[str, bytes]" = folder_group.blob_bytes(root, [t0p[b] for b, _c in forward + stayed if b in t0p])
     pure: "set[str]" = set()
-    for b, c in forward:
+    for b, c in forward + stayed:
         if b not in t0p or t0p[b] not in texts:
             continue
         before: str = texts[t0p[b]].decode("utf-8", "replace")
         want: str = folder_group.rewrite_source(before, b, c, moves, sub) if c.endswith(".py") else before
         if now_bytes[c].decode("utf-8", "replace") == want:
             pure.add(c)
-    return GroupMoves(pairs=pairs, dropped=dropped, lane=lane, base=t0p, pure=pure)
+    origin: "dict[str, str]" = {**{c: b for b, c in forward}, **{p: p for p in kept if p in pure or p in still}}
+    return GroupMoves(pairs=pairs, dropped=dropped, lane=lane, base=t0p, pure=pure | still, still=still, origin=origin)
 
 
-QUOTED_RE: "re.Pattern[str]" = re.compile(r"`([^`\n]*)`")
+QUOTED_RE: "re.Pattern[str]" = re.compile(r"([`'])([^`'\n]*)\1")
+STR_LIST_RE: "re.Pattern[str]" = re.compile(r"\[(?:'[^'\\\n]*'(?:, '[^'\\\n]*')*)?\]")   # 진단 글의 문자열 목록 칸 `['a', 'b']`
+_LISTS_RE: "re.Pattern[str]" = re.compile(STR_LIST_RE.pattern + r"|`[^`\n]*`(?: · `[^`\n]*`)+")   # 그 칸 · 백틱 낱말을 ` · ` 로 이은 목록
+
+
+def list_key(line: str) -> str:
+    """줄 견줌 열쇠 — 목록 칸을 정렬한다. 검사기는 경로 목록을 정렬해 찍으므로(#668 · #292) 이동이 한 경로를 바꾸면 차례도
+    바뀐다 — 치환한 옛 줄과 지금 줄을 같은 차례로 견준다(원소 하나라도 다르면 다른 줄)."""
+    return _LISTS_RE.sub(lambda m: " · ".join(sorted(m[0].split(" · "))) if m[0][0] == "`"
+                         else repr(sorted(ast.literal_eval(m[0]))), line)
+
+
+def _requote(line: str, table: "dict[str, str]") -> str:
+    """따옴표 · 백틱으로 인용한 글이 표의 옛 글과 통째로 같으면 새 글로."""
+    return QUOTED_RE.sub(lambda m: m[1] + table.get(m[2], m[2]) + m[1], line) if table else line
 
 
 def line_subject(line: str) -> "str | None":
@@ -2026,39 +2066,46 @@ def line_subject(line: str) -> "str | None":
     return _SUBJECT_LINENO_RE.sub("", subject) if subject else None
 
 
-def _relative_froms(text: str) -> "list[str] | None":
-    """상대 import 의 모듈 글(`..x` · `...`)을 문장 차례로 — 검사기가 인용하는 꼴(점 level 개 + module)."""
+def _from_texts(text: str, path: str) -> "tuple[list[str], list[str]] | None":
+    """`from` 문의 모듈 글을 문장 차례로 — 상대 문의 쓴 글(점 level 개 + module) 목록과 모든 문의 푼 절대 점 경로 목록. 검사기는 둘 가운데 하나로
+    인용한다."""
+    import folder_group
     try:
         parsed: ast.Module = ast.parse(text)
     except (SyntaxError, ValueError):
         return None
-    nodes: "list[ast.ImportFrom]" = sorted(
-        (n for n in ast.walk(parsed) if isinstance(n, ast.ImportFrom) and n.level > 0),
-        key=lambda n: (n.lineno, n.col_offset))
-    return ["." * n.level + (n.module or "") for n in nodes]
+    nodes: "list[ast.ImportFrom]" = sorted((n for n in ast.walk(parsed) if isinstance(n, ast.ImportFrom)),
+                                           key=lambda n: (n.lineno, n.col_offset))
+    package: str = folder_group.package_of(path)
+    return (["." * n.level + (n.module or "") for n in nodes if n.level],
+            [folder_group._resolve_from(package, n.level, n.module) for n in nodes])
 
 
 def depth_table(text: str, old_path: str, new_path: str, moves: "dict[str, str]") -> "dict[str, str]":
-    """그 파일 원문에 `apply` 와 같은 import 기계 치환(`folder_group.rewrite_source`)을 했을 때 상대 import 글이 어떻게 바뀌는가 —
-    옛 글 → 새 글(바뀐 것만 · 문장 수가 달라지면(나눔) 빈 표 · 한 옛 글이 두 새 글로 갈리면 그 글은 뺀다 — 결정적 깊이 치환만)."""
+    """그 파일 원문에 `apply` 와 같은 import 기계 치환(`folder_group.rewrite_source`)을 했을 때 `from` 모듈 글이 어떻게 바뀌는가 —
+    옛 글 → 새 글(안 바뀐 글은 제 글로 · 상대 글과 절대 경로를 따로 세어 문장 수가 달라진(나눔) 쪽만 비움 · 한 옛 글이 두 새 글로 갈리면
+    그 글은 뺀다 — 결정적 치환만).
+    상대 글의 깊이와, 꾸러미에서 모듈을 가져온 꼴(`from a.b import x` → `from a.b.g import x`)의 꾸러미 경로다. 옮긴 모듈 자신의 점 경로는
+    경로 치환 몫이라 싣지 않는다."""
     import folder_group
-    before: "list[str] | None" = _relative_froms(text)
-    after: "list[str] | None" = _relative_froms(folder_group.rewrite_source(text, old_path, new_path, moves))
-    if before is None or after is None or len(before) != len(after):
-        return {}
+    before: "tuple[list[str], list[str]] | None" = _from_texts(text, old_path)
+    after: "tuple[list[str], list[str]] | None" = _from_texts(folder_group.rewrite_source(text, old_path, new_path, moves), new_path)
     table: "dict[str, str]" = {}
     clash: "set[str]" = set()
-    for old, new in zip(before, after):
-        if table.get(old, new) != new:
-            clash.add(old)
-        table[old] = new
-    return {old: new for old, new in table.items() if old not in clash and old != new}
+    for olds, news in zip(before or (), after or ()):
+        for old, new in zip(olds, news) if len(olds) == len(news) else ():
+            if table.get(old, new) != new:
+                clash.add(old)
+            table[old] = new
+    return {old: new for old, new in table.items() if old not in clash and folder_group._fq(old, moves) == old}
 
 
-def _line_mover(pairs: "list[tuple[str, str]]",
-                source: "Callable[[str], str | None] | None") -> "Callable[[str], str]":
-    """옛 줄 → 이동 뒤 줄(설계 9.4 줄 대응의 결정적 치환) — 주어 파일 원문(`source`)의 상대 import 깊이 표로 백틱 인용 글을 바꾸고
-    (검토 B6 — 검사기는 상대 import 를 쓴 그대로 인용한다) «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로» 를 치환한다."""
+def _line_mover(pairs: "list[tuple[str, str]]", source: "Callable[[str], str | None] | None",
+                whole: "set[str] | frozenset[str]" = frozenset()) -> "Callable[[str], str]":
+    """옛 줄 → 이동 뒤 줄(설계 9.4 줄 대응의 결정적 치환) — «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로» 를 치환하고, 주어 파일
+    원문(`source`)의 표(`depth_table`)로 인용 글을 바꾼다(검토 B6 — 검사기는 상대 import 를 쓴 그대로 인용한다). 꾸러미 경로 글은 어느
+    모듈을 가져왔는지 말하지 않으므로, 지금 글이 기계 치환 그대로인 파일(`whole`)에서만 바꾼다(레인이 그 꾸러미의 다른 모듈로 갈아
+    끼운 줄을 옛 줄로 보지 않게)."""
     import folder_group
     subst: "Callable[[str], str]" = folder_group.string_substituter(pairs)
     moves: "dict[str, str]" = folder_group.module_moves(pairs)
@@ -2069,39 +2116,117 @@ def _line_mover(pairs: "list[tuple[str, str]]",
         if path not in tables:
             text: "str | None" = source(path) if source is not None else None
             tables[path] = depth_table(text, path, where.get(path, path), moves) if text else {}
+            if where.get(path, path) not in whole:
+                tables[path] = {old: new for old, new in tables[path].items() if old.startswith(".")}
         return tables[path]
 
     def move(line: str) -> str:
         subject: "str | None" = line_subject(line)
-        depth: "dict[str, str]" = table(subject) if subject is not None else {}
-        if depth:
-            line = QUOTED_RE.sub(lambda m: f"`{depth.get(m.group(1), m.group(1))}`", line)
-        return subst(line)
+        return _requote(subst(line), table(subject) if subject is not None else {})
     return move
 
 
 def follow_moves(attributed: "list[str]", resolved: "list[str]", pairs: "dict[str, str]",
-                 source: "Callable[[str], str | None] | None" = None
+                 source: "Callable[[str], str | None] | None" = None, whole: "set[str] | frozenset[str]" = frozenset()
                  ) -> "tuple[list[str], list[str], dict[str, str]]":
-    """설계 9.4 줄 대응 — 귀속 줄 ℓ 마다 해소 줄 ℓ′ 의 결정적 이동 치환(`_line_mover` — 주어 파일 앵커 원문 `source` 의 상대 import
-    깊이 표 + «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로»)이 ℓ 과 글자로 같으면 1:1 로 짝짓는다. 반환 (남은 귀속, 남은 해소, {ℓ: ℓ′})."""
+    """설계 9.4 줄 대응 — 귀속 줄 ℓ 마다 해소 줄 ℓ′ 의 결정적 이동 치환(`_line_mover` — 주어 파일 앵커 원문 `source` 의 `from` 글
+    표(상대 import 깊이 · 꾸러미 경로) + «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로»)이 ℓ 과 글자로 같으면(목록 칸은 차례 무관 —
+    `list_key`) 1:1 로 짝짓는다. `whole` = 지금 글이 기계 치환 그대로인 파일 — 꾸러미 경로는 그 파일의 줄에서만 옮긴다. 반환 (남은 귀속,
+    남은 해소, {ℓ: ℓ′})."""
     if not pairs:
         return attributed, resolved, {}
-    mover: "Callable[[str], str]" = _line_mover(sorted(pairs.items()), source)
+    mover: "Callable[[str], str]" = _line_mover(sorted(pairs.items()), source, whole)
     pool: "dict[str, list[str]]" = {}
     for old in resolved:
         new: str = mover(old)
         if new != old:
-            pool.setdefault(new, []).append(old)
+            pool.setdefault(list_key(new), []).append(old)
     rest: "list[str]" = []
     moved: "dict[str, str]" = {}
     for line in attributed:
-        if pool.get(line):
-            moved[line] = pool[line].pop(0)
+        olds: "list[str]" = pool.get(list_key(line), [])
+        if olds:
+            moved[line] = olds.pop(0)
         else:
             rest.append(line)
     taken: "set[str]" = set(moved.values())
     return rest, [line for line in resolved if line not in taken], moved
+
+
+def _back_mover(group: GroupMoves, base_text: "Callable[[str], str | None]") -> "Callable[[str], str]":
+    """지금 줄(이동 뒤 C 자리) → T₀′ 자리(B) 줄 — B 의 T₀′ 원문으로 낸 깊이 표(B → C)를 뒤집고(한 새 글에 옛 글 둘이면 뺀다)
+    경로 · 점 경로를 C → B 로 치환한다(검토 B1 — 승인 유입 증명은 상류 경로의 줄로 한다). 이동 전 커밋의 B 자리 줄은 그대로다.
+    앞으로 가는 치환(`_line_mover`)은 이동 뒤 커밋의 줄을 두 번 옮길 수 있어(`tide.py` → `tide/tide.py`) 쓰지 않는다."""
+    import folder_group
+    forward: "list[tuple[str, str]]" = sorted(group.lane.items())
+    moves: "dict[str, str]" = folder_group.module_moves(forward)
+    subst: "Callable[[str], str]" = folder_group.string_substituter([(c, b) for b, c in forward])
+    tables: "dict[str, dict[str, str]]" = {}
+
+    def table(c: str) -> "dict[str, str]":
+        if c not in tables:
+            text: "str | None" = base_text(group.origin[c])
+            ahead: "dict[str, str]" = depth_table(text, group.origin[c], c, moves) if text else {}
+            olds: "list[str]" = list(ahead.values())
+            tables[c] = {new: old for old, new in ahead.items() if olds.count(new) == 1}
+        return tables[c]
+
+    def move(line: str) -> str:
+        subject: "str | None" = line_subject(line)
+        return list_key(subst(_requote(line, table(subject) if subject in group.origin else {})))
+    return move
+
+
+@dataclass
+class Unmove:
+    """묶음 이동 따라 승인 유입을 다시 보는 재료(검토 B1) — 지금 경로 C → T₀′ 경로 B · 줄 되돌림(`_back_mover`) · T₀′ 지문 · 순수 이동 C
+    · 손대지 않은 C(`GroupMoves` 와 같은 뜻)."""
+
+    origin: "dict[str, str]"
+    back: "Callable[[str], str]"
+    base: "dict[str, str]"
+    pure: "set[str]"
+    still: "set[str]"
+
+    def takes(self, line: str, c: "str | None", has_sister: bool) -> bool:
+        """다시 볼 줄인가 — 이동이 주어 파일이나 글을 바꾼 줄. 자매 주어는 자매 절 몫이라 넣지 않는다(첫 판정 그대로)."""
+        return (c in self.origin and not (has_sister and sister_path(c))
+                and (c not in self.still or self.back(line) != list_key(line)))
+
+    def judge(self, c: str, facts: PathFacts,
+              active: "list[ApprovedMerge]") -> "tuple[str, ApprovedMerge | None] | str":
+        """`PathFacts.classify` 의 이동판 — «HEAD 판 = 전달 판» 을 «지금 C 글 = T₀′ B 글의 이동 치환» 으로 읽는다."""
+        b: str = self.origin[c]
+        if c not in self.pure:
+            return "묶음 이동 뒤 내용이 이동 치환만이 아니다(레인 수정)"
+        oid: "str | None" = self.base.get(b)
+        if c == b and c in facts.dirty and facts.head.get(c) != oid:
+            return "worktree 수정 중"   # 커밋된 판이 상류판이 아닌 제자리 파일 — 창이 없을 때와 같다(커밋하면 다시 본다)
+        deliver: "ApprovedMerge | None" = next(
+            (m for m in active if facts.blobs(m.parent1).get(b) != facts.blobs(m.sha).get(b)
+             and facts.blobs(m.sha).get(b) == facts.blobs(m.parent2).get(b) == oid), None)
+        if deliver is not None:
+            return ("파일", deliver)
+        if oid is not None and oid == facts.anchor.get(b):
+            return ("상호작용", None)
+        return facts.retained_reason(b)
+
+
+def unmove_of(root: Path, group: GroupMoves) -> Unmove:
+    """이동 따라 승인 유입의 재료 — registry_gate 와 scope 렌더 다섯이 같이 쓴다."""
+    import folder_group
+    texts: "dict[str, bytes]" = folder_group.blob_bytes(
+        root, [group.base[b] for c, b in group.origin.items() if b in group.base and c not in group.still])
+
+    def base_text(b: str) -> "str | None":
+        data: "bytes | None" = texts.get(group.base.get(b, ""))
+        return data.decode("utf-8", "replace") if data is not None else None
+    return Unmove(origin=group.origin, back=_back_mover(group, base_text), base=group.base, pure=group.pure, still=group.still)
+
+
+def moved_reason(first: str, second: str) -> str:
+    """이동 따라 다시 보고도 증명하지 못한 줄의 사유 — 첫 판정의 사유를 남기고 뒤에 잇는다. 잴 수 없어 남긴 사유는 그것만(측정 실패가 먼저다)."""
+    return second if unmeasured(second) or second == first else f"{first} — 묶음 이동 따라: {second}"
 
 
 def snapshot_reader(base: "Path | None") -> "Callable[[str], str | None] | None":
@@ -2221,7 +2346,7 @@ def partition_exit(
             now_keys: "set[str]" = {_normalize(finding, roots) for finding in findings}
             paired: "dict[str, str]" = follow_moves(sorted({prefix + _normalize(line, roots) for line in new}),
                                                     sorted(prefix + key for key in anchor_set - now_keys),
-                                                    group.pairs, snapshot_reader(snap))[2]
+                                                    group.pairs, snapshot_reader(snap), group.pure)[2]
             rest = []
             for line in new:
                 key: str = prefix + _normalize(line, roots)
@@ -2230,6 +2355,23 @@ def partition_exit(
                 else:
                     rest.append(line)
             new = rest
+            if split is not None and new and group.lane:
+                # 승인 병합이 들인 줄을 이 실행의 묶음 이동이 바꾼 몫 — T₀′ 자리에서 승인 유입으로 다시 판정한다(registry_gate 와 같음).
+                try:
+                    unmove: Unmove = unmove_of(resolved_target, group)
+                except folder_group.FolderGroupStall as exc:
+                    print(f"계측 실패(멈춤 의심): {GROUP_MOVES_FLAG} 이동 따라 승인 유입 판정 — {exc}", file=sys.stderr)
+                    return 1
+                again: "list[str]" = [line for line in new if unmove.takes(
+                    prefix + _normalize(line, roots), _subject_file(_normalize(line, roots)), has_sister)]
+                first: "dict[str, str]" = dict(split.retained)
+                _approved_inflow_split(
+                    root=resolved_target, anchor_sha=sha, head_sha=head_sha, merges=merges, new=again,
+                    roots=roots, td=Path(td), script=script, argv=argv, path_flags=path_flags,
+                    baseline_collects_all=baseline_collects_all, chain=chain, out=split, unmove=unmove)
+                proven = {line for line, _m, _k, _n in split.inflow}
+                new = [line for line in new if line not in proven]
+                split.retained.update({line: moved_reason(first[line], split.retained[line]) for line in again if line not in proven})
 
     sister: "list[str]" = []
     if has_sister and normal_measurement:

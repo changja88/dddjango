@@ -3374,6 +3374,50 @@ class GroupMoveGateRegression(unittest.TestCase):
         self.assertEqual(_rule_tags(inflow), ["#2", "#8"], out)   # 서비스 칸 — #298 은 값 객체 칸 규칙
         self.assertEqual(data["attributed_lines"], [])
 
+    def test_long_chain_reason_and_sister_subject_after_the_window(self) -> None:
+        # 사슬이 한도(64)를 넘는 저장소 — 창이 import 를 고쳐 쓴 상류 화면의 #668 은 옮기기 전 자리에서 다시 봐도 잴 수 없어 귀속이고, 사유는
+        # «측정 생략» 하나다(못 잰 것을 레인 탓으로 적지 않는다). 같은 창이 고쳐 쓴 자매(web) 파일의 줄은 다시 보지 않아 자매 절에 남는다
+        # (다시 보면 «측정 생략» 이 되어 통과하던 저장소가 붉어진다).
+        page: str = "application/orders/driven_layer/django_orders/admin/order/feature/tide_page.py"
+        web: str = "web/application/tide_board/tide_page.py"
+        repo, _pre = _make_repo(self.td, "long-chain")
+        for rel, text in {_SV + "tide_low.py": _fg_vo("tide_low"), _SV + "moon_phase.py": _fg_vo("moon_phase"),
+                          ".dddjango-web/keep": "x\n", page.rsplit("/", 1)[0] + "/__init__.py": "",
+                          "manage.py": 'import os\n\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.local")\n'}.items():
+            _write(repo, rel, text)
+        anchor: str = _commit_all(repo, "앵커")
+        _git(repo, "checkout", "-q", "-b", "lane")
+        _write(repo, "lane_note.md", "레인\n")
+        _commit_all(repo, "레인 시작")
+        _git(repo, "checkout", "-q", "main")
+        value: str = f"from {_SV_PKG}.tide_low import TideLow\n"
+        _write(repo, page, f'"""화면."""\n{value}\nKEEP: object = TideLow\n')
+        _write(repo, web, f'"""화면."""\n{value}\n\ndef page(x):\n    y = TideLow\n    return y\n')
+        _commit_all(repo, "상류")
+        _git(repo, "checkout", "-q", "lane")
+        proc: "subprocess.CompletedProcess[str]" = _git(repo, "merge", "-q", "--no-ff", "-m", "M main 받음", "main")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        folder: Path = _fg_folder(repo, "long-chain", anchor, merges=(_head(repo),))
+        tip: str = _commit_all(repo, "산출물 폴더")
+        trees: "list[str]" = [_git(repo, "rev-parse", f"{rev}^{{tree}}").stdout.strip() for rev in ("HEAD~1", "HEAD")]
+        for i in range(66):   # 두 트리를 번갈아 커밋해 사슬만 늘린다(끝은 HEAD 와 같은 트리)
+            tip = _git(repo, "commit-tree", trees[i % 2], "-p", tip, "-m", f"레인 {i}").stdout.strip()
+        _git(repo, "update-ref", "HEAD", tip)
+        for stem in ("tide_mid", "tide_high"):
+            _write(repo, _SV + f"{stem}.py", _fg_vo(stem))
+        _commit_all(repo, "레인 — tide 셋째")
+        rc, out = _fg_tool("apply", repo, "--run", folder, "--run-moves")
+        self.assertEqual(rc, 0, out)
+        _commit_all(repo, "끝 맞춤 묶음 창")
+        self.assertIn(".tide.tide_low import TideLow", (repo / web).read_text(encoding="utf-8"))
+        code, out, _data = self.gate(repo, anchor, folder, "--approved-merge-file", str(folder / "approved-merges.txt"))
+        self.assertEqual(code, 2, out)
+        attributed: "list[str]" = _section(out, "귀속(N∖L)").splitlines()
+        self.assertEqual(_rule_tags(_top_lines("\n".join(attributed))), ["#668"], out)
+        self.assertIn(page, attributed[0])
+        self.assertRegex(attributed[1], r"^    ↳ 귀속 유지: 측정 생략\(사슬 커밋 \d+ > 한도 64\) — [0-9a-f]{12}$")
+        self.assertTrue(any(web in ln for ln in _top_lines(_section(out, "자매 플러그인 영역"))), out)
+
     def test_line_matching_is_one_to_one(self) -> None:
         gate: ModuleType = _gate_module()
         pairs: "dict[str, str]" = {"app/x.py": "app/g/x.py"}

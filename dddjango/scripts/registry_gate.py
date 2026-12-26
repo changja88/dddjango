@@ -121,7 +121,7 @@ provenance 차분 — 귀속의 분할이지 재정의가 아니다
   `folder_group.expected_moves`(앵커 · 승인 병합 · `refactor-scope.md` 결정 · 이관 빚 목록)로 계산한 «앵커 자리 → 끝 자리»와
   실제 이동(병합 몫 `앵커 → T₀′` 과 레인 이동 `T₀′ → 지금` 을 이은 `A → C` — 같은 `actual_moves`)의 교집합이 쌍이다. 실제에만
   있는 쌍은 버리고 «계산 밖 이동» 으로 싣는다(그 파일의 옛 위반은 귀속). 정규화 · F4-99 · 빚 · 승인 유입 **뒤** 남은 귀속 줄 ℓ 마다
-  해소(L∖N) 줄 ℓ′ 의 «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로» 치환이 ℓ 과 글자로 같으면 1:1 로 짝지어 «이동 따라 옮긴
+  해소(L∖N) 줄 ℓ′ 의 «옛 경로 → 새 경로 · 옛 점 경로 → 새 점 경로» 치환이 ℓ 과 같으면(목록 칸은 차례 무관) 1:1 로 짝지어 «이동 따라 옮긴
   legacy» 절로 보낸다(exit 밖 · 항상 보고 · sidecar `group_moves`). 산출물 폴더의 `build_anchor` 는 `--anchor` 와 같은 커밋 ·
   `approved-merges.txt` 는 `--approved-merge-file` 과 같은 목록이어야 한다(아니면 사용 오류). flag 가 없으면 출력 · sidecar 무변.
   이 채널의 git 읽기(`folder_group` — 묶음 이동 계산 · 이동 따라 승인 유입 판정)가 한 부름에 `folder_group.GIT_TIMEOUT_SECONDS`
@@ -344,9 +344,6 @@ def _normalize(line: str, prefixes: "tuple[str, ...]") -> str:
     return _LINENO_RE.sub(":N", _strip_snapshot(line, prefixes))
 
 
-_STR_LIST_RE: "re.Pattern[str]" = re.compile(r"\[(?:'[^'\\\n]*'(?:, '[^'\\\n]*')*)?\]")
-
-
 _COUNT_RE: "re.Pattern[str]" = re.compile(r"(?<![A-Za-z0-9_`.])\d+(?![A-Za-z0-9_.])")  # 낱말 · 코드 이름 안 숫자는 빼고
 
 
@@ -360,8 +357,8 @@ def _list_shrunk(new: "list[str]", gone: "list[str]", counts: bool = False,
     file_level: "re.Pattern[str]" = re.compile(r"^\S+ :: \[(?:ⓓ)?#\d+\] [^:\s]+: ")
 
     def split(line: str) -> "tuple[str, list[set[str]], list[int]]":
-        found: "list[set[str]]" = [set(ast.literal_eval(m.group(0))) for m in _STR_LIST_RE.finditer(line)]
-        key: str = _STR_LIST_RE.sub("[…]", line)
+        found: "list[set[str]]" = [set(ast.literal_eval(m.group(0))) for m in anchor_diff.STR_LIST_RE.finditer(line)]
+        key: str = anchor_diff.STR_LIST_RE.sub("[…]", line)
         if not counts:
             return key, found, []
         head: "re.Match[str] | None" = file_level.match(key)
@@ -838,58 +835,22 @@ def _run_registry(target: Path,
     return exits, lines, records, cands
 
 
-def _back_mover(lane: "dict[str, str]", base_text: "Callable[[str], str | None]") -> "Callable[[str], str]":
-    """지금 줄(이동 뒤 C 자리) → T₀′ 자리(B) 줄 — B 의 T₀′ 원문으로 낸 깊이 표(B → C)를 뒤집고(한 새 글에 옛 글 둘이면 뺀다)
-    경로 · 점 경로를 C → B 로 치환한다(검토 B1 — 승인 유입 증명은 상류 경로의 줄로 한다). 이동 전 커밋의 B 자리 줄은 그대로다."""
-    import folder_group
-    forward: "list[tuple[str, str]]" = sorted(lane.items())
-    moves: "dict[str, str]" = folder_group.module_moves(forward)
-    subst: "Callable[[str], str]" = folder_group.string_substituter([(c, b) for b, c in forward])
-    origin: "dict[str, str]" = {c: b for b, c in forward}
-    tables: "dict[str, dict[str, str]]" = {}
-
-    def table(c: str) -> "dict[str, str]":
-        if c not in tables:
-            text: "str | None" = base_text(origin[c])
-            ahead: "dict[str, str]" = anchor_diff.depth_table(text, origin[c], c, moves) if text else {}
-            seen: "dict[str, int]" = {}
-            for new in ahead.values():
-                seen[new] = seen.get(new, 0) + 1
-            tables[c] = {new: old for old, new in ahead.items() if seen[new] == 1}
-        return tables[c]
-
-    def move(line: str) -> str:
-        subject: "str | None" = anchor_diff.line_subject(line)
-        depth: "dict[str, str]" = table(subject) if subject in origin else {}
-        if depth:
-            line = anchor_diff.QUOTED_RE.sub(lambda m: f"`{depth.get(m.group(1), m.group(1))}`", line)
-        return subst(line)
-    return move
-
-
 def _moved_inflow(root: Path, anchor_sha: str, head_sha: str, merges: "list[anchor_diff.ApprovedMerge]",
                   chain: "list[anchor_diff.ChainCommit]", attributed: "list[str]", records: "list[dict]",
                   prefixes: "tuple[str, ...]", td: Path, group: anchor_diff.GroupMoves,
-                  provenance: _ProvenanceResult) -> "list[str]":
-    """검토 B1 — 이동 채널 뒤에도 남은 귀속 줄 가운데 이 실행이 옮긴(계산 안 · 순수) 파일의 줄을 T₀′ 자리에서 승인 유입으로 다시
-    판정한다(설계 :255 «병합이 들인 void_b 도 옮긴다» — 옮기지 않았으면 유입이었을 줄). 증명된 줄은 provenance 에 합쳐 «승인 유입»
-    절로 가고(`묶음 이동 따라 <B>`), 나머지는 귀속 그대로다. 반환: 남은 귀속."""
-    import folder_group
+                  provenance: _ProvenanceResult, has_sister: bool) -> "list[str]":
+    """검토 B1 — 이동 채널 뒤에도 남은 귀속 줄 가운데 이 실행의 이동이 주어 파일이나 글을 바꾼 줄(`Unmove.takes`)을 T₀′ 자리에서 승인
+    유입으로 다시 판정한다(설계 :255 «병합이 들인 void_b 도 옮긴다» — 옮기지 않았으면 유입이었을 줄). 증명된 줄은 provenance 에 합쳐
+    «승인 유입» 절로 가고(`묶음 이동 따라 <B>`), 나머지는 귀속 그대로다. 반환: 남은 귀속."""
     paths: "dict[str, str | None]" = _line_paths(attributed, records, prefixes)
-    origin: "dict[str, str]" = {c: b for b, c in group.lane.items()}
-    lines: "list[str]" = [line for line in attributed if paths.get(line) in origin]
+    unmove: anchor_diff.Unmove = anchor_diff.unmove_of(root, group)
+    lines: "list[str]" = [line for line in attributed if unmove.takes(line, paths.get(line), has_sister)]
     if not lines:
         return attributed
-    texts: "dict[str, bytes]" = folder_group.blob_bytes(root, [group.base[b] for b in group.lane if b in group.base])
-
-    def base_text(b: str) -> "str | None":
-        data: "bytes | None" = texts.get(group.base.get(b, ""))
-        return data.decode("utf-8", "replace") if data is not None else None
     work: Path = td / "moved-inflow"
     work.mkdir(exist_ok=True)
     extra: _ProvenanceResult = _provenance_split(
-        root, anchor_sha, head_sha, merges, chain, lines, records, prefixes, work,
-        unmove=_Unmove(origin=origin, back=_back_mover(group.lane, base_text), base=group.base, pure=group.pure))
+        root, anchor_sha, head_sha, merges, chain, lines, records, prefixes, work, unmove=unmove)
     provenance.absorb(extra)
     return [line for line in attributed if line not in extra.inflow_lines]
 
@@ -1049,11 +1010,11 @@ class _ProvenanceResult:
         return {line for line, _m, _k in self.inflow}
 
     def absorb(self, other: "_ProvenanceResult") -> None:
-        """묶음 이동 따라 다시 판정한 결과(같은 줄의 둘째 판정)를 합친다 — 그 줄의 귀속 유지 사유는 둘째 판정이 정한다."""
+        """묶음 이동 따라 다시 판정한 결과(같은 줄의 둘째 판정)를 합친다 — 귀속 유지 사유는 `anchor_diff.moved_reason` 이 잇는다."""
         self.inflow.extend(other.inflow)
         for line in other.inflow_lines:
             self.retained.pop(line, None)
-        self.retained.update(other.retained)
+        self.retained.update({line: anchor_diff.moved_reason(self.retained[line], why) for line, why in other.retained.items()})
         self.snapshot_failures.update(other.snapshot_failures)
         self.snapshots_run += other.snapshots_run
         self.checker_runs += other.checker_runs
@@ -1148,33 +1109,6 @@ def _line_paths(attributed: "list[str]", records: "list[dict]",
 
 
 @dataclass
-class _Unmove:
-    """묶음 이동 따라 승인 유입을 판정하는 재료(검토 B1) — 이 실행이 옮긴(계산 안) 파일의 지금 경로 C → T₀′ 경로 B · 줄 되돌림
-    (`_back_mover`) · T₀′ 지문 · 순수 이동 C(지금 글 = T₀′ 글의 같은 이동 import 기계 치환)."""
-
-    origin: "dict[str, str]"
-    back: "Callable[[str], str]"
-    base: "dict[str, str]"
-    pure: "set[str]"
-
-    def judge(self, c: str, facts: anchor_diff.PathFacts,
-              active: "list[anchor_diff.ApprovedMerge]") -> "tuple[str, anchor_diff.ApprovedMerge | None] | str":
-        """`PathFacts.classify` 의 이동판 — «HEAD 판 = 전달 판» 을 «지금 C 글 = T₀′ B 글의 이동 치환» 으로 읽는다."""
-        b: str = self.origin[c]
-        if c not in self.pure:
-            return "묶음 이동 뒤 내용이 이동 치환만이 아니다(레인 수정)"
-        oid: "str | None" = self.base.get(b)
-        deliver: "anchor_diff.ApprovedMerge | None" = next(
-            (m for m in active if facts.blobs(m.parent1).get(b) != facts.blobs(m.sha).get(b)
-             and facts.blobs(m.sha).get(b) == facts.blobs(m.parent2).get(b) == oid), None)
-        if deliver is not None:
-            return ("파일", deliver)
-        if oid is not None and oid == facts.anchor.get(b):
-            return ("상호작용", None)
-        return facts.retained_reason(b)
-
-
-@dataclass
 class _SampleCache:
     """출처 재실행의 사본 · 실행 캐시(트리 단위) — 위반 줄과 ⓓ 줄의 증명이 이것만 같이 쓴다(결과 · 진단은 따로)."""
 
@@ -1190,7 +1124,7 @@ def _provenance_split(root: Path, anchor_sha: str, head_sha: str,
                       chain: "list[anchor_diff.ChainCommit]",
                       attributed: "list[str]", records: "list[dict]",
                       prefixes: "tuple[str, ...]", td: Path,
-                      unmove: "_Unmove | None" = None,
+                      unmove: "anchor_diff.Unmove | None" = None,
                       cache: "_SampleCache | None" = None) -> _ProvenanceResult:
     """빚 매칭 뒤 남은 귀속을 «승인 유입 ⊔ 귀속(잔여)» 로 분할한다 — 어떤 라인도 버려지지 않는다.
 
@@ -1199,7 +1133,7 @@ def _provenance_split(root: Path, anchor_sha: str, head_sha: str,
     (iv) L 탐색 — F1 은 전달 머지 먼저·다음 first-parent 순 · L(ℓ ∈ R(M^2) ∖ R(M^1)) 이 서면
     `anchor_diff.after_merge_check`(ⓒ 뒤 미승인 머지 없음 · ⓑ 뒤 승인 머지 ^2 에도 있음 · ⓓ M 부터 HEAD 커밋까지
     사슬마다 있음)까지 통과해야 유입이다. 측정 무효는 그 머지의 증명 기회만 잃는다(∃M).
-    `unmove`(검토 B1)면 줄은 이 실행이 옮긴 파일(지금 C)의 것이다 — 주어 판정은 `_Unmove.judge`(T₀′ 경로 B), L 탐색 · 사슬의
+    `unmove`(검토 B1)면 줄은 이 실행의 이동이 주어 파일(지금 C)이나 글을 바꾼 것이다 — 주어 판정은 `anchor_diff.Unmove.judge`(T₀′ 경로 B), L 탐색 · 사슬의
     줄은 모두 `unmove.back`(C 자리 → B 자리)으로 되돌린 글로 견준다(이동 뒤 커밋의 C 줄도 B 줄로 읽힌다).
     ⓓ 신규 라인도 이 식 그대로 가른다(표본에 ⓓ 줄도 실린다). `cache` 는 `unmove` 없는 두 부름만 같이 쓴다(줄 되돌림이 없다).
     """
@@ -1802,18 +1736,18 @@ def main(argv: "list[str]") -> int:
 
         moved: "dict[str, str]" = {}
         cand_moved: "dict[str, str]" = {}
-        if group_pairs is not None:
+        if group is not None and group_pairs is not None:
             source: "Callable[[str], str | None] | None" = anchor_diff.snapshot_reader(pair_root)
-            attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source)
+            attributed, resolved, moved = anchor_diff.follow_moves(attributed, resolved, group_pairs, source, group.pure)
             # ⓓ 후보 줄도 같은 쌍 · 같은 치환으로 따라간다(검토 SB1 — 옮긴 파일의 옛 ⓓ 줄은 «ⓓ 신규» 가 아니다).
             cand_new, _cand_gone, cand_moved = anchor_diff.follow_moves(
-                cand_new, sorted((l_cands - n_cands) - set(cand_shrunk.values())), group_pairs, source)
+                cand_new, sorted((l_cands - n_cands) - set(cand_shrunk.values())), group_pairs, source, group.pure)
             cand_legacy += len(cand_moved)
             cand_resolved -= len(cand_moved)
             if provenance is not None and group is not None and group.lane and attributed:
                 try:
                     attributed = _moved_inflow(root, anchor_sha, head, merges, chain, attributed, n_records,
-                                               cur_prefixes, Path(td), group, provenance)
+                                               cur_prefixes, Path(td), group, provenance, has_sister)
                 except folder_group.FolderGroupStall as exc:
                     print(f"계측 실패(멈춤 의심): --group-moves 이동 따라 승인 유입 판정 — {exc}", file=sys.stderr)
                     return 1
