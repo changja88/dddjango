@@ -69,6 +69,7 @@ import ast as _ast
 import re
 import sys
 from pathlib import Path
+from typing import Callable
 
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -106,42 +107,30 @@ def _entries(d: Path) -> tuple[list[Path], list[Path]]:
     return dirs, files
 
 
-def _no_real_files(d: Path) -> bool:
-    """실파일이 없는 폴더인가 — 비었거나 `.DS_Store` · `__pycache__` 아래 캐시만 있다(`__init__.py` · `.gitkeep` 같은 점 파일 ·
-    링크는 실파일이다)."""
-    for p in d.iterdir():
-        if p.is_symlink():
-            return False
-        if p.is_dir():
-            if p.name != "__pycache__" and not _no_real_files(p):
-                return False
-        elif p.name != ".DS_Store":
-            return False
-    return True
-
-
+_FIXED_NO_INIT: str = "고정 칸 폴더에 `__init__.py` 가 없다"
 # 실파일 없는 폴더의 처방 — 위 «만든다 · 둔다» 줄만 내면 지우거나 옮긴 뒤 남은 빈 폴더를 유령 골격 · 유령 묶음으로 채운다.
 _LEFTOVER_NOTE: str = "에 실파일이 없다 — 지우거나 옮긴 뒤 남은 폴더면 위 줄대로 채우지 말고 그 폴더를 지운다"
 
 
 def _leftover_notes(target: Path, bcs: "list[Path]", findings: Findings) -> "list[str]":
-    """실파일 없는 폴더마다 안내 한 줄 — BC 뿌리 전체(그 BC 의 #488 줄) · `__init__.py` 없는 #655 묶음 폴더 · #490 폴더.
+    """실파일 없는 폴더마다 안내 한 줄 — 줄마다 그 주어 폴더(없는 경로면 부모)에서 위로, 실파일 없는 가장 위 폴더(BC 뿌리까지).
 
     `[#N]` 줄 밖에 낸다 — 줄 글은 게이트 차분의 열쇠라, 폴더 상태에 매인 글을 넣으면 위반은 그대로인데 앵커 · 지금 사이에
     앵커에도 있던 줄이 귀속으로 뒤집힌다. 실파일 있는 BC 안의 빈 고정 칸은 «비어도 만든다» 가 맞아 안내하지 않는다."""
-    folders: "list[Path]" = [bc for bc in bcs if _no_real_files(bc)]
-    for entry in findings.entries:
-        where: Path = Path(entry.where)
-        if entry.rule == "#655" and where.name == "__init__.py" and not where.exists():
-            folder: Path = where.parent
-        elif entry.rule == "#490" and where.is_dir() and not where.is_symlink():
-            folder = where
-        else:
+    empty: "Callable[[Path], bool]" = checker_target.no_real_files
+    roots: "list[Path]" = [*bcs, *(p for p in (target / "framework", target / "cross_context") if p.is_dir())]
+    found: "list[Path]" = [p for p in roots if empty(p)]
+    wheres: "list[tuple[Path, str]]" = [(Path(e.where), e.msg) for e in findings.entries]
+    fixed: "set[Path]" = {w.parent if w.name == "__init__.py" else w for w, msg in wheres if msg == _FIXED_NO_INIT}
+    for where, _msg in wheres:
+        folder: Path = where if where.is_dir() else where.parent
+        if folder in fixed or not folder.is_dir() or not empty(folder):
             continue
-        if not any(folder == seen or seen in folder.parents for seen in folders) and _no_real_files(folder):
-            folders.append(folder)
+        while folder not in roots and folder.parent not in fixed and empty(folder.parent):
+            folder = folder.parent
+        found.append(folder)
     notes: "list[str]" = []
-    for folder in folders:
+    for folder in (p for i, p in enumerate(found) if p not in found[:i] and not any(q in p.parents for q in found)):
         try:
             shown: str = folder.relative_to(target).as_posix()
         except ValueError:
@@ -757,7 +746,7 @@ def _check_level(dir_path: Path, row: "tree.Row", bindings: dict[str, str], out:
             continue
         if not (sub / "__init__.py").is_file():
             missing = sub / "__init__.py" if checker_target.adapter_bundle(dir_path) else sub
-            out.add("#488", missing, "고정 칸 폴더에 `__init__.py` 가 없다")
+            out.add("#488", missing, _FIXED_NO_INIT)
         _check_level(sub, crow, bindings, out, cand)
     for name, crow in fixed_files.items():
         target = dir_path / name
@@ -900,7 +889,7 @@ def _check_framework(fw_dir: Path, out: Findings) -> None:
             out.add("#488", sub, f"고정 칸 `{name}/` 부재 (트리 {crow.r}행)")
             continue
         if not (sub / "__init__.py").is_file():
-            out.add("#488", sub, "고정 칸 폴더에 `__init__.py` 가 없다")
+            out.add("#488", sub, _FIXED_NO_INIT)
         _check_framework_fixed(sub, crow, out)
     # <capability>/·<technology>/ 는 이름으로 못 가른다 — 존재만 허용하고 내용은 여기서 안 본다
 
@@ -916,7 +905,7 @@ def _check_framework_fixed(dir_path: Path, row: "tree.Row", out: Findings) -> No
                 out.add("#488", target, f"고정 칸 `{name}/` 부재 (트리 {c.r}행)")
             else:
                 if not (target / "__init__.py").is_file():
-                    out.add("#488", target, "고정 칸 폴더에 `__init__.py` 가 없다")
+                    out.add("#488", target, _FIXED_NO_INIT)
                 _check_framework_fixed(target, c, out)
         elif not target.is_file():
             out.add("#488", target, f"고정 파일 부재 (트리 {c.r}행)")
@@ -968,7 +957,7 @@ def _cross_context_row() -> "tree.Row":
 def _check_cross_context(cc_dir: Path, out: Findings, cand: Candidates) -> None:
     """#488 · #490 — 칸 자체의 존재는 묻지 않고(있을 때만 부른다) 그 아래를 BC 와 같은 트리 대조에 건다."""
     if not (cc_dir / "__init__.py").is_file():
-        out.add("#488", cc_dir, "고정 칸 폴더에 `__init__.py` 가 없다")
+        out.add("#488", cc_dir, _FIXED_NO_INIT)
     _check_level(cc_dir, _cross_context_row(), {}, out, cand)
 
 

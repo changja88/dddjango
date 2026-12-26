@@ -258,6 +258,22 @@ def cache_only_instance(path: Path) -> bool:
     return found
 
 
+def no_real_files(d: Path) -> bool:
+    """실파일이 없는 폴더인가 — 비었거나 `.DS_Store` · `__pycache__`(그 안은 보지 않는다)뿐이다. `__init__.py` ·
+    `.gitkeep` 같은 점 파일 · 링크 · 자신이 링크인 폴더는 실파일이 있는 것으로 센다."""
+    if d.is_symlink():
+        return False
+    for p in d.iterdir():
+        if p.is_symlink():
+            return False
+        if p.is_dir():
+            if p.name != "__pycache__" and not no_real_files(p):
+                return False
+        elif p.name != ".DS_Store":
+            return False
+    return True
+
+
 def skeleton_placeholder(path: Path) -> bool:
     """빈 골격 파일인가 — docstring 밖 문장이 0개(0바이트·공백·주석-only·docstring-only).
 

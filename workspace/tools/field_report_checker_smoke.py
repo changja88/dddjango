@@ -11521,9 +11521,10 @@ class PortFailureValueObjectRegression(_CheckerToyCase):
 
 class EmptyFolderHintRegression(_RosterToyCase):
     """B13 · B14(현장 보고 밖 ②) — 실파일 없는 폴더는 «채워라» 줄 뒤에 «주의: <폴더>/ 에 실파일이 없다 — … 지운다» 안내를
-    폴더마다 한 줄 낸다: BC 뿌리 전체에 실파일이 없을 때(그 BC 의 #488 줄들 — 실파일 있는 BC 의 빈 고정 칸은 «비어도 만든다» 가
-    맞아 안내 없음) · `__init__.py` 없는 #655 묶음 폴더 · #490 폴더. `[#N]` 줄 글은 옛 글 그대로다(줄 글은 게이트 차분의
-    열쇠 — 폴더 상태에 매인 글을 넣으면 legacy 줄이 귀속으로 뒤집힌다 · 구현 검토 K1). `.gitkeep` · `__init__.py` 는 실파일."""
+    폴더마다 한 줄 낸다: 줄마다 그 주어 폴더에서 위로 실파일 없는 가장 위 폴더(BC · `framework/` · `cross_context/` 뿌리까지 —
+    실파일 있는 BC 의 빈 고정 칸은 «비어도 만든다» 가 맞아 안내 없음). `[#N]` 줄 글은 옛 글 그대로다(줄 글은 게이트 차분의
+    열쇠 — 폴더 상태에 매인 글을 넣으면 legacy 줄이 귀속으로 뒤집힌다 · 구현 검토 K1). `.gitkeep` · `__init__.py` · 링크는
+    실파일."""
 
     VO: str = "application/orders/domain_layer/domain_service"
     AGG: str = "application/orders/domain_layer/order"
@@ -11584,6 +11585,43 @@ class EmptyFolderHintRegression(_RosterToyCase):
         self.assertIn(f"[#490] {self.AGG}/stale_group: 트리에 없는 칸이다 — 반환", lines)
         self.assertIn("[#488] application/orders/driven_layer: 고정 칸 폴더에 `__init__.py` 가 없다", lines)
         self.assertTrue(self.of(lines, "application/orders/driven_layer/"), lines)
+        self.assertEqual(notes, [])
+
+    def test_optional_and_promoted_folders_get_one_note_at_the_topmost_empty_folder(self) -> None:
+        """선택 칸(애그리거트 · 유스케이스 · 포트 능력 · 창구 · 기술 어댑터)과 승격 폴더 — 규칙 번호로 고르지 않는다. 빈 폴더가
+        겹치면(뼈대만 남은 애그리거트 · 제 줄이 없는 영역 폴더) 가장 위 하나만 말한다."""
+        base: str = "application/orders/"
+        empty: "list[str]" = [base + rel for rel in (
+            "application_layer/order/cancel_order", "application_layer/order/place_order/place_order_use_case",
+            "application_layer/port/sms_sender", "driven_layer/adapter/email_sender/smtp_adapter", "driving_layer/open_host_service/refund_lookup")]
+        for rel in (*empty, base + "domain_layer/refund/entity/__pycache__", base + "application_layer/refund/pay_back"):
+            (self.root / rel).mkdir(parents=True)
+        lines, notes = self.skeleton()
+        self.assertCountEqual(notes, [self.note(rel) for rel in (*empty, base + "domain_layer/refund", base + "application_layer/refund")])
+        self.assertFalse(self.of(lines, base + "application_layer/refund:"), lines)   # 영역 폴더는 제 줄이 없다
+
+    def test_emptied_top_folders_get_a_note_but_emptied_fixed_folders_do_not(self) -> None:
+        """파일을 모두 지운 `framework/` · `cross_context/` 는 뿌리 하나로, 실파일 있는 뼈대 안의 고정 칸은 안내하지 않는다."""
+        for rel in ("framework/broker/internal", "cross_context/backoffice/test/integration"):
+            (self.root / rel).mkdir(parents=True)
+        self.assertCountEqual(self.skeleton()[1], [self.note("framework"), self.note("cross_context")])
+        for rel in ("framework/__init__.py", "cross_context/__init__.py"):
+            self.write(rel)
+        lines, notes = self.skeleton()
+        self.assertTrue(self.of(lines, "framework/broker"), lines)
+        self.assertEqual(notes, [])
+
+    def test_linked_folders_get_no_note(self) -> None:
+        """빈 폴더를 가리키는 링크는 그 자신이 실물이다 — BC · 애그리거트 · 칸 밖 폴더, 그리고 링크 하나만 든 유스케이스."""
+        (self.root / "elsewhere").mkdir()
+        for rel in ("application/ghost", "application/orders/domain_layer/refund", f"{self.AGG}/stale_group"):
+            (self.root / rel).symlink_to(self.root / "elsewhere")
+        case: Path = self.root / "application/orders/application_layer/order/cancel_order"
+        case.mkdir()
+        (case / "link").symlink_to("../place_order")
+        lines, notes = self.skeleton()
+        self.assertEqual(len(self.of(lines, "application/ghost/")), 7, lines)
+        self.assertTrue(self.of(lines, "application/orders/application_layer/order/cancel_order/"), lines)
         self.assertEqual(notes, [])
 
 
@@ -12710,29 +12748,39 @@ _MUTATIONS: tuple[tuple[str, str, tuple[tuple[str, str], ...], tuple[str, ...]],
     ("F4-221 고리를 참으로", _CI_FILE, (
         ("    if key in busy:\n        return False\n    busy.add(key)", "    if key in busy:\n        return True\n    busy.add(key)"),),
      _PD_RED),
-    # 현장 보고 밖 ② B13 · B14 — 실파일 없는 폴더의 안내 줄(`[#N]` 줄 밖 · 구현 검토 K1) · M1(BC 는 뿌리 전체가 비었을 때만).
-    ("B13 빈 폴더 조건 걷음(늘 안내)", "check-layer-skeleton.py", (
+    # 현장 보고 밖 ② B13 · B14 — 실파일 없는 폴더의 안내 줄(`[#N]` 줄 밖 · 구현 검토 K1) · M1(빈 고정 칸은 BC 뿌리 전체가 비었을 때만).
+    ("B13 빈 폴더 조건 걷음(늘 안내)", "checker_target.py", (
         ("    for p in d.iterdir():\n        if p.is_symlink():\n            return False\n",
          "    for p in ():\n        if p.is_symlink():\n            return False\n"),), ("EmptyFolderHintRegression",)),
     ("B13 `_entries` 로 셈(`__init__.py` · 점 파일을 실파일로 안 셈)", "check-layer-skeleton.py", (
-        ("    for p in d.iterdir():\n        if p.is_symlink():\n            return False\n",
-         "    sub_dirs, real = _entries(d)\n    return not real and all(_no_real_files(x) for x in sub_dirs)\n"
-         "    for p in d.iterdir():\n        if p.is_symlink():\n            return False\n"),), ("EmptyFolderHintRegression",)),
+        ('    empty: "Callable[[Path], bool]" = checker_target.no_real_files\n',
+         "    def empty(d: Path) -> bool:\n        sub_dirs, real = _entries(d)\n"
+         "        return not real and all(empty(x) for x in sub_dirs)\n"),), ("EmptyFolderHintRegression",)),
+    ("B13 링크 폴더도 빈 폴더로 셈", "checker_target.py", (
+        ("    if d.is_symlink():\n        return False\n    for p in d.iterdir():\n", "    for p in d.iterdir():\n"),),
+     ("EmptyFolderHintRegression",)),
     ("B13 안내 줄 걷음", "check-layer-skeleton.py", (
         ("        for note in _leftover_notes(target, bcs, findings):\n            print(note)\n", ""),), ("EmptyFolderHintRegression",)),
-    ("B13 #655 묶음 안내 걷음", "check-layer-skeleton.py", (
-        ('        if entry.rule == "#655" and where.name == "__init__.py" and not where.exists():',
-         '        if False:'),), ("EmptyFolderHintRegression",)),
-    ("B13 #490 폴더 안내 걷음", "check-layer-skeleton.py", (
-        ('        elif entry.rule == "#490" and where.is_dir() and not where.is_symlink():', "        elif False:"),),
+    ("B13 없는 경로 줄(#655 묶음 · 선택 칸)의 안내 걷음", "check-layer-skeleton.py", (
+        ("        folder: Path = where if where.is_dir() else where.parent\n",
+         "        folder: Path = where\n"),), ("EmptyFolderHintRegression",)),
+    ("B13 폴더 줄(#490)의 안내 걷음", "check-layer-skeleton.py", (
+        ("        folder: Path = where if where.is_dir() else where.parent\n",
+         "        folder: Path = where.parent\n"),), ("EmptyFolderHintRegression",)),
+    ("B13 가장 위 빈 폴더로 오르지 않음", "check-layer-skeleton.py", (
+        ("        while folder not in roots and folder.parent not in fixed and empty(folder.parent):", "        while False:"),),
      ("EmptyFolderHintRegression",)),
-    ("M1 BC 뿌리 대신 #488 줄의 부모 폴더로 잼", "check-layer-skeleton.py", (
-        ('    folders: "list[Path]" = [bc for bc in bcs if _no_real_files(bc)]',
-         '    folders: "list[Path]" = list(dict.fromkeys(Path(e.where).parent for e in findings.entries if e.rule == "#488" '
-         'and Path(e.where).parent.is_dir() and _no_real_files(Path(e.where).parent)))'),), ("EmptyFolderHintRegression",)),
+    ("B13 `framework/` · `cross_context/` 뿌리 뺌", "check-layer-skeleton.py", (
+        ('[*bcs, *(p for p in (target / "framework", target / "cross_context") if p.is_dir())]', "[*bcs]"),),
+     ("EmptyFolderHintRegression",)),
+    ("B13 안내한 폴더 아래 폴더도 안내", "check-layer-skeleton.py", (
+        ("if p not in found[:i] and not any(q in p.parents for q in found)):", "if p not in found[:i]):"),),
+     ("EmptyFolderHintRegression",)),
+    ("M1 실파일 있는 BC 의 빈 고정 칸도 안내", "check-layer-skeleton.py", (
+        (" for w, msg in wheres if msg == _FIXED_NO_INIT}", " for w, msg in wheres if False}"),), ("EmptyFolderHintRegression",)),
     ("K1 처방을 `[#N]` 줄 글에 다시 붙임", "check-layer-skeleton.py", (
         ("비어도 `__init__.py` 로 만든다 (트리 {crow.r}행)\")",
-         "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if _no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
+         "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if checker_target.no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
      ("EmptyFolderHintRegression",)),
     # 현장 보고 밖 ③-1 — C9 · C11 · C12 · C2(+ 검토 S1) · C17(+ 검토 M2) · C13: 고침을 되돌린 것과 설계 · 검토가 «변이를 죽인다» 고 적은 넓힘.
     ("③ C9 주석 대입 걷음", _BK_FILE, (("(ast.Assign, ast.AnnAssign, ast.NamedExpr)", "(ast.Assign, ast.NamedExpr)"),), _PB_CLASS),

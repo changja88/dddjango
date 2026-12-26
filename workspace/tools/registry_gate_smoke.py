@@ -1707,6 +1707,132 @@ class LeftoverHintGateRegression(unittest.TestCase):
                 self.assertEqual(code, 0, out)
                 self.assertEqual((code, _mask(out)), (old_code, _mask(old_out)))
 
+    def test_notes_reach_the_gate_only_for_attributed_folders_without_real_files(self) -> None:
+        """사본은 `dist` · `build` · `venv` 같은 이름과 점 파일을 빼므로 원 트리에 실파일이 없는 폴더만 말한다. 앵커에도 있던 줄만
+        남은 폴더(귀속 아님)는 말하지 않는다. `[#N]` 귀속 줄은 2.46.13 과 같다."""
+        repo, _pre = _make_repo(self.td, "notes")
+        base: str = "application/orders/"
+        _write(repo, ".gitignore", "build/\n.DS_Store\n__pycache__/\n")
+        _write(repo, base + "domain_layer/legacy/.gitkeep", "")
+        anchor: str = _commit_all(repo, "anchor")
+        (repo / base / "domain_layer/legacy/.gitkeep").unlink()                 # 줄은 앵커에도 있다
+        _write(repo, "application/webclient/dist/app.js", "x\n")                # 추적됨
+        _commit_all(repo, "lane")
+        _write(repo, base + "domain_layer/invoice/build/out.txt", "x\n")        # 무시됨
+        _write(repo, base + "application_layer/order/ship_order/venv/pyvenv.cfg", "x\n")   # 미추적
+        os.symlink("../shared", repo / "application/linked")
+        (repo / "shared").mkdir()
+        empty: "list[str]" = ["application/ghost", base + "application_layer/order/cancel_order", base + "domain_layer/refund"]
+        for rel in empty:
+            (repo / rel).mkdir()
+        _write(repo, base + "domain_layer/refund/.DS_Store", "x")
+        code, out = _gate(repo, anchor)
+        old_code, old_out = _gate(repo, anchor, gate=_released_gate(self.td, _RELEASED_24613_COMMIT))
+        self.assertEqual((code, old_code), (2, 2), out)
+        attributed: str = out.split("== 귀속(N∖L)", 1)[1].split("\n== ", 1)[0]
+        for folder in (*empty, "application/webclient", base + "domain_layer/invoice", "application/linked",
+                       base + "application_layer/order/ship_order"):
+            self.assertIn(f"] {folder}/", attributed)
+        self.assertEqual([line for line in out.splitlines() if "실파일이 없다" in line], [
+            f"  주의: `{folder}/` 에 실파일이 없다 — 지우거나 옮긴 뒤 남은 폴더면 위 줄대로 채우지 말고 그 폴더를 지운다"
+            for folder in empty])
+        self.assertEqual("\n".join(line for line in _mask(out).splitlines() if not line.startswith("  주의: ")), _mask(old_out))
+
+
+# 현장 보고 밖(git 이 싣지 않는 빈 영역 폴더 · 게이트 안내) 바로 앞 배포판(dddjango 2.46.13).
+_RELEASED_24613_COMMIT: str = "5bed71de"
+
+
+class EmptyAreaGateRegression(unittest.TestCase):
+    """현장 보고 밖 — 유스케이스를 옮기거나 지우고 남은 빈 `application_layer/<area>/` 는 제 줄이 없고 «있음» 만으로 입구의 짝(#121 ·
+    #188)을 채웠다: 2.46.13 은 그 작업 트리를 green, 커밋한 새 클론은 red 로 봤다(입구도 지우면 거꾸로). git 이 싣는 파일이 없는
+    영역 폴더는 사본에서 빼 새 클론과 같은 판정을 낸다."""
+
+    AREA: str = "application/orders/application_layer/order"
+    ENTRANCE: str = "application/orders/driving_layer/api/order"
+    NOTE: str = (f"  주의: 디스크의 `{AREA}/` 에는 git 이 싣는 파일이 없어 없는 폴더로 봤다 — 옮기거나 지운 뒤 남은 폴더면 빈 "
+                 f"`__init__.py` 로 채우지 말고 입구 `{ENTRANCE}/` 를 그 영역이 간 곳에 맞춰 옮기거나 지운다")
+
+    def setUp(self) -> None:
+        self.temp: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory(prefix="gate-empty-area-")
+        self.addCleanup(self.temp.cleanup)
+        self.td: Path = Path(self.temp.name)
+        self.repo, _pre = _make_repo(self.td, "repo")
+        _write(self.repo, ".gitignore", "__pycache__/\n.DS_Store\n.coverage\nbuild/\n*.local.md\n")
+        api: str = "application/orders/driving_layer/api/payment/"    # 남는 영역 하나 — 지운 뒤에도 BC 가 정상 꼴이게
+        for rel in ("__init__.py", "payment_controller.py", "schema/__init__.py", "schema/schema_in.py", "schema/schema_out.py"):
+            _write(self.repo, api + rel, "")
+        use_case: str = "application/orders/application_layer/payment/pay/"
+        for rel in ("../__init__.py", "__init__.py", "pay_use_case.py", "pay_command.py", "pay_query.py", "pay_result.py"):
+            _write(self.repo, use_case + rel, "")
+        self.anchor: str = _commit_all(self.repo, "anchor")
+
+    def red_lines(self, out: str) -> "list[str]":
+        return sorted(line for line in out.split("== 귀속(N∖L)", 1)[1].split("\n== ", 1)[0].splitlines() if "] application/" in line)
+
+    def test_area_folder_left_on_disk_reads_like_a_fresh_clone(self) -> None:
+        old: Path = _released_gate(self.td, _RELEASED_24613_COMMIT)
+        shutil.rmtree(self.repo / self.AREA)     # 셸 rm — git 목록(index)에는 이름이 남는다
+        _write(self.repo, self.AREA + "/.DS_Store", "x")
+        _write(self.repo, self.AREA + "/place_order/__pycache__/old.pyc", "x")
+        code, out = _gate(self.repo, self.anchor)
+        self.assertEqual(code, 2, out)
+        self.assertEqual(_gate(self.repo, self.anchor, gate=old)[0], 0)
+        self.assertTrue(any(line.startswith(f"  check-api-error-controller-contract.py :: [#121] {self.ENTRANCE}/: ")
+                            for line in self.red_lines(out)), out)
+        self.assertEqual([line for line in out.splitlines() if "주의: " in line], [self.NOTE])
+        _commit_all(self.repo, "lane")
+        clone: Path = self.td / "clone"
+        self.assertEqual(_git(self.td, "clone", "-q", str(self.repo), str(clone)).returncode, 0)
+        clone_code, clone_out = _gate(clone, self.anchor)
+        self.assertEqual((clone_code, self.red_lines(clone_out)), (2, self.red_lines(out)), clone_out)
+        self.assertNotIn("주의: ", clone_out)     # 폴더가 정말 없으면 까닭 줄도 없다
+        # 입구도 지웠으면 옮김이 끝난 것이다 — 남은 빈 폴더가 거꾸로 막지 않는다.
+        shutil.rmtree(self.repo / self.ENTRANCE)
+        code, out = _gate(self.repo, self.anchor)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(_gate(self.repo, self.anchor, gate=old)[0], 2)
+
+    def test_only_area_folders_git_does_not_carry_are_dropped(self) -> None:
+        """사본에서 빼는 폴더만 잰다(게이트 한 벌은 위 시험) — 무시된 보통 파일 · 하위 빈 폴더가 남은 영역은 사본에 남을 것이 있어
+        전처럼 싣고, 제 줄이 있는 칸(빈 애그리거트)은 빼지 않는다."""
+        from pregate_fixture_run import _load_module
+        sys.path.insert(0, str(GATE.parent))
+        gate = _load_module(GATE, "empty_area_gate")
+        area: Path = self.repo / self.AREA
+
+        def put(rel: str) -> None:
+            _write(self.repo, f"{self.AREA}/{rel}", "x")
+
+        def tracked(rel: str) -> None:
+            put(rel)
+            _git(self.repo, "add", "-f", f"{self.AREA}/{rel}")
+
+        def dropped() -> "list[str]":
+            return sorted(p.as_posix() for p in gate._snapshot_cache_instances(self.repo))
+
+        for name, fill, gone in [
+            ("빔", lambda: None, True), ("무시된 점 파일", lambda: put(".coverage"), True), ("무시된 build/", lambda: put("build/out.txt"), True),
+            ("추적된 .DS_Store", lambda: tracked(".DS_Store"), False), (".gitkeep", lambda: put(".gitkeep"), False),
+            ("미추적 venv/", lambda: put("venv/pyvenv.cfg"), False), ("무시된 보통 파일", lambda: put("notes.local.md"), False),
+            ("하위 빈 폴더", (area / "place_order").mkdir, False),
+        ]:
+            with self.subTest(content=name):
+                _git(self.repo, "rm", "-rqf", "--ignore-unmatch", self.AREA)
+                shutil.rmtree(area, ignore_errors=True)
+                area.mkdir()
+                fill()
+                self.assertEqual(dropped(), [self.AREA] if gone else [])
+        shutil.rmtree(area)
+        area.mkdir()
+        for rel in ("driven_layer/adapter/sms_sender", "driven_layer/adapter/external_system/toss",
+                    "driven_layer/adapter/anticorruption_layer/member", "domain_layer/refund", "application_layer/payment/refund"):
+            (self.repo / "application/orders" / rel).mkdir(parents=True)
+        self.assertEqual(dropped(), [self.AREA, *(f"application/orders/driven_layer/adapter/{rel}" for rel in (
+            "anticorruption_layer/member", "external_system/toss", "sms_sender"))])
+        shutil.rmtree(self.repo / ".git")   # git 이 답하지 못하면 싣는다
+        self.assertEqual(dropped(), [])
+
 
 _CRASH_MARK: str = "config/legacy_shape.txt"
 # 대상에 표지가 있으면 check-naming 이 죽는다 — 메시지에 사본 경로 · 레코드 조각 경로(임시 폴더)를 실어 원인 줄 걷기를 본다.
@@ -4155,6 +4281,9 @@ _LANE_FILES: str = 'lane: "list[str]" = sorted(q for q in added if not any(q in 
 _COUNT_FOLDER: str = "folder=any(rule in line for rule in _FOLDER_COUNT_RULES)))"
 _CAND: str = "ApprovedCandidateRegression."
 _BC_GATE: str = "BcFolderGateRegression."
+_EMPTY_AREA: str = "EmptyAreaGateRegression."
+_EMPTY_AREA_FORMS: str = _EMPTY_AREA + "test_only_area_folders_git_does_not_carry_are_dropped"
+_LEFTOVER_GATE_NOTES: str = "LeftoverHintGateRegression.test_notes_reach_the_gate_only_for_attributed_folders_without_real_files"
 _ISOLATED: str = "IsolatedToolRegression."
 _DANGLING: str = "DanglingLinkSnapshotRegression."
 _UNMEASURED: str = "UnmeasuredResidualRegression."
@@ -4278,7 +4407,8 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
         ("unclassifiable=unclassifiable_l, committed=True)", "unclassifiable=unclassifiable_l)"),),
      "registry_gate_smoke.py", (_TOUCH + "test_unrelated_change_leaves_no_false_resolution",)),
     ("F4-28 지금 사본의 앵커 대비 건드림 걷기", "registry_gate.py", (
-        ("                        git_base=anchor_sha, causes=causes_n)", "                        causes=causes_n)"),),
+        ("                        git_base=anchor_sha, causes=causes_n, notes=notes_n)",
+         "                        causes=causes_n, notes=notes_n)"),),
      "registry_gate_smoke.py", (_TOUCH + "test_lane_migration_and_new_flat_app_are_attributed_committed_or_not",
                                 _TOUCH + "test_idempotency_touch_is_measured_from_the_anchor")),
     ("F4-28 커밋 트리 표지의 경로 대조 걷기", "checker_target.py", (
@@ -4571,8 +4701,8 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
         ('(str(root) + "/", "")', '(str(root) + "/", str(root) + "/")'),),
      "registry_gate_smoke.py", (_DANGLING + "test_unreadable_file_is_a_measurement_failure_without_traceback",)),
     ("B10 사본 실패 원인 줄 걷음(traceback)", "registry_gate.py", (
-        ("        try:\n            _snapshot_current(root, cur)\n        except OSError as exc:",
-         "        _snapshot_current(root, cur)\n        if False:\n            exc = OSError()"),),
+        ("        try:\n            omitted: \"set[Path]\" = _snapshot_current(root, cur)\n        except OSError as exc:",
+         "        omitted = _snapshot_current(root, cur)\n        if False:\n            exc = OSError()"),),
      "registry_gate_smoke.py", (_DANGLING + "test_unreadable_file_is_a_measurement_failure_without_traceback",)),
     ("B12 측정 실패 줄 안 찍음", "registry_gate.py", (("    _print_unmeasured(unmeasured_residual, causes_n)\n", ""),),
      "registry_gate_smoke.py", (_UNMEASURED + "test_a_same_crash_on_both_sides_is_a_measurement_failure_not_green",)),
@@ -4605,8 +4735,32 @@ _BASELINE_MUTATIONS: "tuple[tuple[str, str, tuple[tuple[str, str], ...], str, tu
      "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
     ("K1 빈 폴더 처방을 `[#N]` 줄 글에 다시 붙임(게이트 두 쪽 줄이 갈림)", "check-layer-skeleton.py", (
         ("비어도 `__init__.py` 로 만든다 (트리 {crow.r}행)\")",
-         "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if _no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
+         "비어도 `__init__.py` 로 만든다{' · 실파일이 없다' if checker_target.no_real_files(dir_path) else ''} (트리 {crow.r}행)\")"),),
      "registry_gate_smoke.py", ("LeftoverHintGateRegression.test_folder_state_changes_do_not_flip_legacy_lines",)),
+    # 현장 보고 밖 — git 이 싣지 않는 빈 영역 폴더 · 게이트가 찍는 «실파일이 없다» 안내.
+    ("빈 영역: 지운 추적 파일의 이름을 안 뺌", "registry_gate.py", (('"-c", "-o", "-d", "--exclude-standard"', '"-c", "-o", "--exclude-standard"'),),
+     "registry_gate_smoke.py", (_EMPTY_AREA + "test_area_folder_left_on_disk_reads_like_a_fresh_clone",)),
+    ("빈 영역: git 이 답하지 못해도 뺌", "registry_gate.py", (("    return asked.returncode != 0 or any(name", "    return any(name"),),
+     "registry_gate_smoke.py", (_EMPTY_AREA_FORMS,)),
+    ("빈 영역: git 에 안 물음(.gitkeep · 추적된 점 파일도 뺌)", "registry_gate.py", (("and not _git_carries(child):", "and True:"),),
+     "registry_gate_smoke.py", (_EMPTY_AREA_FORMS,)),
+    ("빈 영역: 하위 폴더를 걷기 전에 물음", "registry_gate.py", (
+        ("            walk(child, optional, values)\n            # 자식이", "            # 자식이"),
+        ("                    and not _git_carries(child):\n                omitted.add(child.relative_to(root))\n",
+         "                    and not _git_carries(child):\n                omitted.add(child.relative_to(root))\n"
+         "            walk(child, optional, values)\n")),
+     "registry_gate_smoke.py", (_EMPTY_AREA + "test_area_folder_left_on_disk_reads_like_a_fresh_clone",)),
+    ("빈 영역: 제 줄이 있는 칸(빈 애그리거트)도 뺌", "registry_gate.py", (
+        ('            if all(c.kind == "placeholder" for c in tree.children(optional)) \\', "            if True \\"),),
+     "registry_gate_smoke.py", (_EMPTY_AREA_FORMS,)),
+    ("빈 영역: 까닭 줄을 폴더가 없어도 찍음", "registry_gate.py", (
+        ('        if Path(bc, "application_layer", area) in omitted:', "        if True:"),),
+     "registry_gate_smoke.py", (_EMPTY_AREA + "test_area_folder_left_on_disk_reads_like_a_fresh_clone",)),
+    ("게이트 안내: 원 트리를 다시 안 봄", "registry_gate.py", (("if checker_target.no_real_files(root / folder)", "if True"),),
+     "registry_gate_smoke.py", (_LEFTOVER_GATE_NOTES,)),
+    ("게이트 안내: 귀속 아닌 줄의 폴더도 말함", "registry_gate.py", (
+        ('            and any(re.search(rf"(?:\\]|::) (?:- )?{re.escape(folder)}[/:]", line) for line in attributed)]', "            ]"),),
+     "registry_gate_smoke.py", (_LEFTOVER_GATE_NOTES,)),
     ("S5 BC 뿌리 목록 --full-tree 걷음", "anchor_diff.py", (('"ls-tree", "--full-tree", "-d", "--name-only"', '"ls-tree", "-d", "--name-only"'),),
      "anchor_diff_smoke.py", (_INFLOW_SCOPE + "test_S5_subfolder_target_reads_upstream_bc_rename",)),
     # 현장 보고 밖 ③-4(C10 남은 틈) — 두 쪽 다 못 읽는 파일을 이 실행이 바꾼 `[#parse-fail]` 잔존 = 측정 실패.
@@ -4728,7 +4882,8 @@ def _main() -> int:
                                             SubfolderProjectRegression, ApprovedCandidateRegression,
                                             BcFolderGateRegression, IsolatedToolRegression,
                                             DanglingLinkSnapshotRegression, UnmeasuredResidualRegression,
-                                            ParseFailResidualRegression, LeftoverHintGateRegression) + _GROUP_CASES)
+                                            ParseFailResidualRegression, LeftoverHintGateRegression,
+                                            EmptyAreaGateRegression) + _GROUP_CASES)
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     if not result.wasSuccessful():
         return 2

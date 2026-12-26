@@ -128,6 +128,9 @@ provenance 차분 — 귀속의 분할이지 재정의가 아니다
   (300초)를 넘기면 끊고 stderr `계측 실패(멈춤 의심): …` · exit 1 이다(판정 · sidecar 없음 — 같은 명령을 한 번 다시 돌린다).
 - **묶음 부모의 캐시만 남은 폴더**: 값 객체 · 엔티티 · 이벤트 · 예외 · 서비스 칸의 하위 폴더에 캐시만 남았으면 현재 사본에서
   뺀다(지운 묶음이 빈 폴더로 남아 거짓 위반을 내지 않게 — 설계 7.4 의 21).
+- **git 이 싣지 않는 빈 폴더**: `application_layer/<area>/` 처럼 자식이 모두 자리표시자인 선택 칸은 그 안에 추적 파일도 무시되지
+  않은 미추적 파일도 없으면 현재 사본에서 뺀다(«있음» 만으로 #121 · #188 의 짝을 채우지 않게 — 커밋한 새 클론과 같은 판정).
+  그 까닭과 검사기의 «실파일이 없다» 안내는 귀속 절 끝에 `주의:` 줄로 낸다(`[#N]` 줄 · exit · sidecar 무변).
 
 사용: python3 registry_gate.py <저장소 루트> --anchor <ref> [--legacy-debt-file <path>]
       [--approved-merge-file <path>] [--introduced-json <path>] [--contract-json <path>]
@@ -170,6 +173,7 @@ import findings  # noqa: E402  — sink 환경변수 이름·라인 재구성 �
 from checker_registry import REGISTRY, checker_argv  # noqa: E402
 
 _FINDING_RE: "re.Pattern[str]" = re.compile(r"^\s*(\[#\d+\].*)$")
+_LEFTOVER_RE: "re.Pattern[str]" = re.compile(r"^주의: `(.+)/` 에 실파일이 없다")  # check-layer-skeleton 안내 줄
 _CANDIDATE_RE: "re.Pattern[str]" = re.compile(r"^\s*(\[ⓓ#\d+\].*)$")  # ⓓ 후보 — 앵커 차분 · 승인 유입(exit 불산입)
 _LINENO_RE: "re.Pattern[str]" = re.compile(r":\d+")
 _IGNORE_COPY: "tuple[str, ...]" = (
@@ -190,10 +194,21 @@ class _UsageParser(argparse.ArgumentParser):
         raise SystemExit(1)
 
 
+def _git_carries(folder: Path) -> bool:
+    """작업 트리를 그대로 커밋한 새 클론에 그 폴더가 있나 — 디스크에 있는 추적 파일이나 무시되지 않은 미추적 파일이 하나라도 있다.
+    git 이 답하지 못하면(git 저장소 아님 등) 있다고 본다. 지운 추적 파일은 `H` · `R` 두 줄로 나와 뺀다."""
+    asked: "subprocess.CompletedProcess[bytes]" = subprocess.run(
+        ["git", "-C", str(folder), "ls-files", "-z", "-t", "-c", "-o", "-d", "--exclude-standard"], capture_output=True)
+    files: "list[tuple[bytes, bytes]]" = [(raw[:1], raw[2:]) for raw in asked.stdout.split(b"\0") if raw]
+    removed: "set[bytes]" = {name for tag, name in files if tag == b"R"}
+    return asked.returncode != 0 or any(name not in removed for _tag, name in files)
+
+
 def _snapshot_cache_instances(root: Path) -> set[Path]:
     """원 작업 트리에서 캐시만 남은 BC 자리(`application/` 직계 — F4-182)와 골격의 BC 내부 선택 폴더 칸을 수집한다."""
     omitted: set[Path] = set()
     token = re.compile(r"<([a-z_]+)>")
+    ignore = shutil.ignore_patterns(*_IGNORE_COPY)
 
     def walk(directory: Path, row: tree.Row, bindings: dict[str, str]) -> None:
         if directory.is_symlink() or not directory.is_dir():
@@ -228,8 +243,13 @@ def _snapshot_cache_instances(root: Path) -> set[Path]:
             for name in token.findall(pattern):
                 values[name] = child.name.removesuffix("_adapter") if pattern.endswith("_adapter") else child.name
             walk(child, optional, values)
+            # 자식이 모두 자리표시자인 칸(`application_layer/<area>/` 등)은 비면 제 줄이 없고 «있음» 만 짝 규칙(#121 · #188)을 채운다 —
+            # git 이 싣지 않는 빈 폴더는 없는 폴더다(새 클론과 같게). 사본에 남을 것이 없을 때만 git 에 묻는다.
+            if all(c.kind == "placeholder" for c in tree.children(optional)) \
+                    and all(p.name in ignore(str(child), [p.name]) or p.relative_to(root) in omitted for p in child.iterdir()) \
+                    and not _git_carries(child):
+                omitted.add(child.relative_to(root))
 
-    ignore = shutil.ignore_patterns(*_IGNORE_COPY)
     for application in sorted(root.rglob("application")):
         if not application.is_dir() or application.is_symlink() \
                 or ignore(str(root), list(application.relative_to(root).parts)):
@@ -245,8 +265,8 @@ def _snapshot_cache_instances(root: Path) -> set[Path]:
     return omitted
 
 
-def _snapshot_current(root: Path, dest: Path) -> None:
-    """working tree 를 비-git 사본으로 복사한다(무거운 비-소스 디렉터리 제외)."""
+def _snapshot_current(root: Path, dest: Path) -> set[Path]:
+    """working tree 를 비-git 사본으로 복사한다(무거운 비-소스 디렉터리 제외) — 뺀 선택 폴더를 돌려준다."""
     omitted = _snapshot_cache_instances(root)
     ignore = shutil.ignore_patterns(*_IGNORE_COPY)
 
@@ -279,6 +299,7 @@ def _snapshot_current(root: Path, dest: Path) -> None:
                 target = dest / source.relative_to(root)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
+    return omitted
 
 
 def _copy_failure(root: Path, temp: Path, exc: OSError) -> str:
@@ -654,6 +675,13 @@ def _crash_cause(stderr: str, target: Path) -> str:
     return last[:200]
 
 
+def _leftover_notes(root: Path, notes: "list[str]", attributed: "list[str]") -> "list[str]":
+    """귀속 줄의 주어가 든 실파일 없는 폴더의 안내 줄 — 사본은 점 파일 · `build` · `venv` 등을 빼므로 원 트리에서 다시 확인한다."""
+    folders: "dict[str, str]" = {_LEFTOVER_RE.match(note)[1]: note for note in notes}  # type: ignore[index]
+    return [note for folder, note in folders.items() if checker_target.no_real_files(root / folder)
+            and any(re.search(rf"(?:\]|::) (?:- )?{re.escape(folder)}[/:]", line) for line in attributed)]
+
+
 def _print_unmeasured(unmeasured: "list[str]", causes: "dict[str, str]") -> None:
     """잔존 절 끝의 측정 실패 줄 — 합성 줄 글자 그대로(R-0373 이 인용하는 글자) · 원인 · 반송 뒤 나갈 길. 두 쪽 다 못 읽는
     파일을 이 실행이 바꾼 `[#parse-fail]` 줄은 나갈 길이 달라 따로 묶는다."""
@@ -711,12 +739,14 @@ def _run_registry(target: Path,
                   git_base: "str | None" = None,
                   git_tip: "str | None" = None,
                   causes: "dict[str, str] | None" = None,
+                  notes: "list[str] | None" = None,
                   ) -> "tuple[dict[str, int], set[str], list[dict], set[str]]":
     """로스터 전체(또는 `only` 의 검사기만)를 돌려 (검사기별 exit, 정규화 위반 라인 집합, 구조화 레코드)를 낸다.
 
     `only` 는 provenance 차분의 스냅숏 재실행 전용이다(후보 라인의 검사기 집합만 — 비용 한정).
     `unclassifiable` 에는 원 출력·레코드 채널이 무효인 검사기를 기록한다(자매 분류만 금지).
     `causes` 에는 합성 줄로 남긴 검사기의 원인 줄(`_crash_cause`)을 기록한다(잔존 측정 실패 줄 밑에 찍는다).
+    `notes` 에는 실파일 없는 폴더의 안내 줄(check-layer-skeleton)을 모은다(귀속 절 끝에 찍는다).
 
     **sink 격리(T2-3)**: 검사기 서브프로세스는 부모 환경을 상속하므로, 격리하지 않으면
     앵커 실행과 현재 실행의 레코드가 **같은 파일에 뒤섞여** 소비자가 legacy 와 신규를
@@ -801,6 +831,8 @@ def _run_registry(target: Path,
         exits[script] = proc.returncode
         parsed: int = 0
         for raw in (proc.stdout + "\n" + proc.stderr).splitlines():
+            if notes is not None and _LEFTOVER_RE.match(raw):
+                notes.append(raw)
             m: "re.Match[str] | None" = _FINDING_RE.match(raw)
             if m is None:
                 mc: "re.Match[str] | None" = _CANDIDATE_RE.match(raw)
@@ -1562,7 +1594,7 @@ def main(argv: "list[str]") -> int:
     with anchor_diff.owned_tempdir("registry-gate") as td:
         cur: Path = Path(td) / "current"
         try:
-            _snapshot_current(root, cur)
+            omitted: "set[Path]" = _snapshot_current(root, cur)
         except OSError as exc:  # shutil.Error 도 OSError 다 — 항목별 실패 목록을 싣는다
             print(f"계측 실패: 지금 작업 트리 사본을 만들지 못했다 — {_copy_failure(root, Path(td), exc)} — 대상 저장소의 파일을 "
                   "지우거나 바꾸지 말고 이 줄을 사용자에게 알린다(대상 파일 읽기 · 임시 폴더 쓰기 어느 쪽 실패인지는 사유 칸이 "
@@ -1577,6 +1609,7 @@ def main(argv: "list[str]") -> int:
         anc_prefixes: "tuple[str, ...]" = ()
         unclassifiable_n: "set[str]" = set()
         unclassifiable_l: "set[str]" = set()
+        notes_n: "list[str]" = []         # 지금 쪽 «실파일 없는 폴더» 안내 — 귀속 절 끝에
         causes_n: "dict[str, str]" = {}   # 지금 쪽 합성 줄 검사기의 원인 줄 — 잔존 측정 실패 줄 밑에
         anchor_escape: "str | None" = None
         pair_root: "Path | None" = None   # 목록 짝을 지을 앵커 사본(정상 차분일 때만)
@@ -1677,7 +1710,7 @@ def main(argv: "list[str]") -> int:
                         _run_registry, anc, sink_l, unclassifiable=unclassifiable_l, committed=True)
                     current_run: "Future[tuple[dict[str, int], set[str], list[dict], set[str]]]" = sides.submit(
                         _run_registry, cur, sink_n, git_root=root, unclassifiable=unclassifiable_n,
-                        git_base=anchor_sha, causes=causes_n)
+                        git_base=anchor_sha, causes=causes_n, notes=notes_n)
                     exits_l, l_set, _l_records, l_cands = anchor_run.result()
                     exits_n, n_set, n_records, n_cands = current_run.result()
                 l_records = _l_records
@@ -1806,6 +1839,12 @@ def main(argv: "list[str]") -> int:
         print(f"  {line}")
         if provenance is not None:
             print(f"    ↳ 귀속 유지: {provenance.retained.get(line, '판정 미도달')}")
+    for bc, area in sorted({m.groups() for m in (re.match(r"\S+ :: \[#(?:121|188)\] (\S+)/driving_layer/api/(\w+)[/:]", s) for s in attributed) if m}):
+        if Path(bc, "application_layer", area) in omitted:
+            print(f"  주의: 디스크의 `{bc}/application_layer/{area}/` 에는 git 이 싣는 파일이 없어 없는 폴더로 봤다 — 옮기거나 지운 뒤 "
+                  f"남은 폴더면 빈 `__init__.py` 로 채우지 말고 입구 `{bc}/driving_layer/api/{area}/` 를 그 영역이 간 곳에 맞춰 옮기거나 지운다")
+    for note in _leftover_notes(root, notes_n, attributed):
+        print(f"  {note}")
     if debt:
         print(f"\n== 이관 빚(승인 목록 매칭 — exit 제외·기록 의무) {len(debt)}건 ==")
         for line in debt:
